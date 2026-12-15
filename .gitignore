@@ -9,6 +9,12 @@ node_modules/
 bindings/typescript/dist/
 bindings/typescript/src/wasm.ts
 
+# Python binding: virtual environments, build output and what the interpreter caches.
+.venv/
+__pycache__/
+*.egg-info/
+bindings/python/dist/
+
 # MISRA rule texts are licensed material and are never committed.
 scripts/misra/misra2012
 scripts/misra/.results/

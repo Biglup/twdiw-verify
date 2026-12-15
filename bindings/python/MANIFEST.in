@@ -1,0 +1,3 @@
+include build_extension.py
+include THIRD-PARTY-NOTICES.md
+recursive-include tests *.py

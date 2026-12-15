@@ -27,6 +27,7 @@
 #include <twdiw/crypto/es256.h>
 #include <twdiw/error.h>
 #include <twdiw/export.h>
+#include <twdiw/jose/jws_view.h>
 #include <twdiw/typedefs.h>
 
 /* CONSTANTS *****************************************************************/
@@ -57,51 +58,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
-
-/**
- * \brief The three parts of a JWS in compact serialization (RFC 7515 section 7.1).
- *
- * The parts are not copied. They point into the token that was parsed, so the token must
- * outlive the view. Each part is unpadded base64url text without a null terminator.
- */
-typedef struct
-{
-    /**
-     * \brief The encoded JOSE header. It is the start of the token.
-     */
-    const char* header;
-
-    /**
-     * \brief Number of characters in \c header.
-     */
-    size_t header_length;
-
-    /**
-     * \brief The encoded payload.
-     */
-    const char* payload;
-
-    /**
-     * \brief Number of characters in \c payload.
-     */
-    size_t payload_length;
-
-    /**
-     * \brief The encoded signature.
-     */
-    const char* signature;
-
-    /**
-     * \brief Number of characters in \c signature.
-     */
-    size_t signature_length;
-
-    /**
-     * \brief Number of characters the signature covers: the header, the separator and the
-     *        payload, counted from \c header.
-     */
-    size_t signing_input_length;
-} twdiw_jws_t;
 
 /**
  * \brief Splits a JWS in compact serialization into its header, payload and signature.

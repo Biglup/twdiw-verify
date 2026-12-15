@@ -12,6 +12,7 @@ SET (TWDIW_VERIFY_SOURCES
   src/jose/jws.c
   src/json/json.c
   src/sdjwt/sd_jwt.c
+  src/simple/simple.c
   src/status/status_list.c)
 
 # HACL* is vendored, formally verified code. It is built apart from the library sources so it
@@ -65,6 +66,32 @@ IF (NOT MSVC)
   SET_SOURCE_FILES_PROPERTIES (src/crypto/sha256.c PROPERTIES COMPILE_OPTIONS -Wno-cast-qual)
 ENDIF ()
 
+# The sources take the version from include/twdiw/version.h, so that they know it when they are
+# built without CMake. That header and the VERSION file must say the same.
+SET_PROPERTY (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/VERSION ${CMAKE_CURRENT_SOURCE_DIR}/include/twdiw/version.h)
+
+FILE (READ include/twdiw/version.h TWDIW_VERSION_HEADER)
+
+SET (TWDIW_VERSION_HEADER_NUMBERS "")
+
+FOREACH (part MAJOR MINOR PATCH)
+  IF (NOT TWDIW_VERSION_HEADER MATCHES "#define TWDIW_VERSION_${part} ([0-9]+)U\n")
+    MESSAGE (FATAL_ERROR "include/twdiw/version.h does not define TWDIW_VERSION_${part} as a number.")
+  ENDIF ()
+
+  LIST (APPEND TWDIW_VERSION_HEADER_NUMBERS ${CMAKE_MATCH_1})
+ENDFOREACH ()
+
+LIST (JOIN TWDIW_VERSION_HEADER_NUMBERS "." TWDIW_VERSION_HEADER_NUMBERS)
+
+IF (NOT TWDIW_VERSION_HEADER MATCHES "#define TWDIW_VERSION_STRING \"([^\"\n]*)\"\n")
+  MESSAGE (FATAL_ERROR "include/twdiw/version.h does not define TWDIW_VERSION_STRING as a text.")
+ENDIF ()
+
+IF (NOT CMAKE_MATCH_1 STREQUAL TWDIW_VERIFY_VERSION OR NOT TWDIW_VERSION_HEADER_NUMBERS STREQUAL TWDIW_VERIFY_VERSION)
+  MESSAGE (FATAL_ERROR "include/twdiw/version.h gives the version as \"${CMAKE_MATCH_1}\" and as ${TWDIW_VERSION_HEADER_NUMBERS}, and the VERSION file as ${TWDIW_VERIFY_VERSION}. They must be the same.")
+ENDIF ()
+
 IF (COVERAGE_ENABLED)
   TARGET_COMPILE_OPTIONS (twdiw-verify PRIVATE --coverage -O0 -g)
   TARGET_LINK_OPTIONS (twdiw-verify PUBLIC --coverage)
@@ -107,12 +134,16 @@ IF (TESTING_ENABLED)
     tests/jose/jws.cpp
     tests/json/json.cpp
     tests/sdjwt/sd_jwt.cpp
+    tests/simple/simple.cpp
     tests/status/status_list.cpp)
 
   # The C source checks that the umbrella header alone compiles as strict C99.
   IF (NOT MSVC)
     SET_SOURCE_FILES_PROPERTIES (tests/twdiw_c.c PROPERTIES COMPILE_OPTIONS "${TWDIW_C_WARNINGS}")
   ENDIF ()
+
+  # The tests of the binding layer read the shared test data and the VERSION file.
+  TARGET_COMPILE_DEFINITIONS (twdiw-verify-tests PRIVATE TWDIW_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
   TARGET_LINK_LIBRARIES (twdiw-verify-tests PRIVATE twdiw-verify GTest::gtest GTest::gtest_main)
 

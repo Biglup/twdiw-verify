@@ -15,9 +15,10 @@ repository.
 |------|----------|-----------|
 | 15.5: A function should have a single point of exit at the end | Advisory | Argument checks return early so the main logic of each function stays unindented and easy to review. |
 | 11.8: A cast shall not remove any const or volatile qualification from the type pointed to by a pointer | Required | HACL* declares the message it hashes as a non-const pointer, although it only reads from it. The SHA-256 wrapper in `lib/src/crypto/sha256.c` takes the message as const and casts the qualifier away in the single call that hands it to HACL*. The cast is suppressed on that line only, and `-Wcast-qual` is turned off for that file only. |
+| 11.4: A conversion should not be performed between a pointer to object and an integer type | Advisory | The functions of `twdiw/simple/simple.h` take one work buffer of bytes, at any address, and carve the arrays of structures the library decodes into out of it, so that a language binding has a single block of memory to manage and no alignment to arrange. `carve` in `lib/src/simple/simple.c` converts the address of the buffer to `uintptr_t` once, rounds it up to the strictest alignment among those structures, and converts the rounded address plus an offset that is a multiple of that alignment back to a pointer for each of the three kinds of structure. Going through the integer is what makes the rounding possible, and it keeps the deviation to this advisory rule: a cast between the pointer types would break the required rule 11.3. The conversions are suppressed on those four lines only. |
 
-Rule 15.5 is suppressed for the whole library. Rule 11.8 is the only deviation from a required rule and applies to
-one line. There are no deviations from mandatory rules.
+Rule 15.5 is suppressed for the whole library. Rule 11.4 applies to four lines of one function. Rule 11.8 is the
+only deviation from a required rule and applies to one line. There are no deviations from mandatory rules.
 
 ## Design choices that keep the deviation list short
 

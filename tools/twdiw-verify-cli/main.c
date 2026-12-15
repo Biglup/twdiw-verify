@@ -39,12 +39,23 @@
 #define MAX_INPUT_SIZE (256U * 1024U)
 
 /**
+ * \brief Largest number of status list files the tool takes.
+ */
+#define MAX_STATUS_LISTS 8U
+
+/**
+ * \brief Largest key id, in bytes, the tool reads from the header of a status list.
+ */
+#define MAX_KEY_ID_SIZE 256U
+
+/**
  * \brief Exit code when every check the library does has passed.
  */
 #define EXIT_CODE_VALID 0
 
 /**
- * \brief Exit code when the library refused the input.
+ * \brief Exit code when the library refused the input, or a status list that was given says a
+ *        credential is revoked or suspended or could not be used to tell.
  */
 #define EXIT_CODE_INVALID 1
 
@@ -140,6 +151,28 @@ typedef struct
     bool skip_nonce_check;
 
     /**
+     * \brief Paths of the files that hold the status lists to check the credentials against.
+     */
+    const char* status_list_paths[MAX_STATUS_LISTS];
+
+    /**
+     * \brief Number of entries in \c status_list_paths.
+     */
+    size_t status_list_count;
+
+    /**
+     * \brief Path of the file that holds the key the status lists must be signed with, as a
+     *        JWK or as a key set, or NULL when none was given.
+     */
+    const char* status_key_path;
+
+    /**
+     * \brief The key id of the status list key in a key set, or NULL to take the key each
+     *        status list names in its header.
+     */
+    const char* status_key_id;
+
+    /**
      * \brief Whether the caller asked for the usage text.
      */
     bool show_help;
@@ -162,6 +195,98 @@ typedef struct
 } code_point_range_t;
 
 /**
+ * \brief One status list the caller gave, ready to be checked.
+ */
+typedef struct
+{
+    /**
+     * \brief The file as read, with its white space.
+     */
+    char* input;
+
+    /**
+     * \brief The status list token inside the file.
+     */
+    twdiw_slice_t token;
+
+    /**
+     * \brief The key the list must be signed with: X then Y, 32 bytes each.
+     */
+    byte_t key[TWDIW_ES256_PUBLIC_KEY_SIZE];
+
+    /**
+     * \brief Whether the list turned out to be the list of a status entry.
+     */
+    bool is_used;
+} status_list_t;
+
+/**
+ * \brief The status lists of a run and what checking the status entries against them gave.
+ */
+typedef struct
+{
+    /**
+     * \brief The status lists.
+     */
+    status_list_t lists[MAX_STATUS_LISTS];
+
+    /**
+     * \brief Number of entries in \c lists. Nothing is checked when it is zero.
+     */
+    size_t list_count;
+
+    /**
+     * \brief The memory the library checks a status list in.
+     */
+    twdiw_status_list_workspace_t workspace;
+
+    /**
+     * \brief The time to check at, in seconds since the Unix epoch.
+     */
+    int64_t now;
+
+    /**
+     * \brief Number of seconds the validity period of a status list is widened by.
+     */
+    uint32_t clock_skew;
+
+    /**
+     * \brief Number of status entries the verified credentials carry.
+     */
+    size_t entry_count;
+
+    /**
+     * \brief Number of status entries one of the lists is the list of.
+     */
+    size_t checked_count;
+
+    /**
+     * \brief Whether the bit of a revocation entry is set.
+     */
+    bool is_revoked;
+
+    /**
+     * \brief Whether the bit of a suspension entry is set.
+     */
+    bool is_suspended;
+
+    /**
+     * \brief Whether the bit of an entry with another purpose is set.
+     */
+    bool is_flagged;
+
+    /**
+     * \brief Whether the list of a status entry was refused, so that its bit is not known.
+     */
+    bool is_unknown;
+
+    /**
+     * \brief What the library returned for the first list that was refused.
+     */
+    twdiw_error_t failure;
+} status_check_t;
+
+/**
  * \brief Everything the tool allocates for one run.
  */
 typedef struct
@@ -170,6 +295,21 @@ typedef struct
      * \brief The input as read, with its white space.
      */
     char* input;
+
+    /**
+     * \brief The status key file as read, with its white space.
+     */
+    char* status_key;
+
+    /**
+     * \brief Storage for the JSON values of the status key file.
+     */
+    twdiw_json_token_t* status_key_tokens;
+
+    /**
+     * \brief The status lists and the outcome of their checks.
+     */
+    status_check_t status;
 
     /**
      * \brief The memory the library works in.
@@ -256,18 +396,35 @@ print_usage(void)
     "  --nonce <text>          The nonce a presentation must carry: the nonce of that request.\n"
     "  --skip-audience-check   Accept a presentation made for any audience.\n"
     "  --skip-nonce-check      Accept a presentation with any nonce.\n"
+    "  --status-list <file>    A status list downloaded from the address a status entry names:\n"
+    "                          the answer of the issuer or the token inside it. Every status\n"
+    "                          entry the list belongs to is checked against it. The option can\n"
+    "                          be given up to 8 times, once for each list. It needs --status-key.\n"
+    "                          When several lists belong to one entry, all of them are read and\n"
+    "                          the bit is set when any of them has it set. A status entry no\n"
+    "                          list was given for is reported as NOT CHECKED and does not make\n"
+    "                          the result invalid.\n"
+    "  --status-key <file>     The key the status lists must be signed with, as a JWK or as a\n"
+    "                          key set, which is what the issuer serves at the address the jku\n"
+    "                          of a status list header names. Whether the key is to be trusted\n"
+    "                          is for you to decide: the tool takes it as given.\n"
+    "  --status-kid <text>     The key id of the status list key in a key set. The default is\n"
+    "                          the kid of the header of each status list. It is an error when\n"
+    "                          the file given with --status-key is a single JWK.\n"
     "  --help                  Show this text.\n"
     "\n"
     "A presentation needs --audience and --nonce, unless the matching skip option is given.\n"
     "\n"
     "The last line of the output is 'RESULT: VALID' or 'RESULT: INVALID (<reason>)'.\n"
-    "Exit code: 0 valid, 1 invalid, 2 the verification could not be run.\n"
+    "Exit code: 0 valid, 1 invalid, 2 the verification could not be run. A credential whose\n"
+    "bit is set in a status list that was given, or whose status list was refused, is invalid.\n"
     "\n"
     "Text taken from the input is written with its control characters and its invisible\n"
     "characters as escape sequences, such as \\u001B.\n"
     "\n"
-    "Issuer trust, revocation, suspension and the credential schema are NOT checked. They need\n"
-    "the network, which this tool does not use.\n",
+    "Issuer trust and the credential schema are NOT checked. Revocation and suspension are NOT\n"
+    "checked either, unless the status lists are given with --status-list. The tool does not\n"
+    "use the network, so it downloads nothing.\n",
     stdout);
 }
 
@@ -396,7 +553,8 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
     }
     else if (
       (strcmp(argument, "--now") == 0) || (strcmp(argument, "--clock-skew") == 0) || (strcmp(argument, "--audience") == 0) ||
-      (strcmp(argument, "--nonce") == 0))
+      (strcmp(argument, "--nonce") == 0) || (strcmp(argument, "--status-list") == 0) || (strcmp(argument, "--status-key") == 0) ||
+      (strcmp(argument, "--status-kid") == 0))
     {
       if (!has_value)
       {
@@ -413,6 +571,25 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
       else if (strcmp(argument, "--nonce") == 0)
       {
         arguments->nonce = argv[i];
+      }
+      else if (strcmp(argument, "--status-key") == 0)
+      {
+        arguments->status_key_path = argv[i];
+      }
+      else if (strcmp(argument, "--status-kid") == 0)
+      {
+        arguments->status_key_id = argv[i];
+      }
+      else if (strcmp(argument, "--status-list") == 0)
+      {
+        if (arguments->status_list_count == (size_t)MAX_STATUS_LISTS)
+        {
+          (void)fputs("error: more than 8 status lists\n", stderr);
+          return false;
+        }
+
+        arguments->status_list_paths[arguments->status_list_count] = argv[i];
+        ++arguments->status_list_count;
       }
       else if (strcmp(argument, "--clock-skew") == 0)
       {
@@ -462,6 +639,18 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
   if ((arguments->nonce != NULL) && arguments->skip_nonce_check)
   {
     (void)fputs("error: --nonce and --skip-nonce-check cannot be used together\n", stderr);
+    return false;
+  }
+
+  if ((arguments->status_list_count > 0U) && (arguments->status_key_path == NULL))
+  {
+    (void)fputs("error: --status-list needs --status-key, the key the status lists must be signed with\n", stderr);
+    return false;
+  }
+
+  if ((arguments->status_list_count == 0U) && ((arguments->status_key_path != NULL) || (arguments->status_key_id != NULL)))
+  {
+    (void)fputs("error: --status-key and --status-kid are for the status lists given with --status-list\n", stderr);
     return false;
   }
 
@@ -527,10 +716,11 @@ is_white_space(const char c)
 }
 
 /**
- * \brief Reads the whole input into memory.
+ * \brief Reads the whole input, or another file the tool takes, into memory.
  *
  * A problem is reported on the standard error stream.
  *
+ * \param[in] what What is read, for the report of a problem.
  * \param[in] path Path of the file to read, or NULL to read the standard input.
  * \param[out] input Receives the memory that holds the input, to be released with free. It is
  *             NULL on failure.
@@ -541,7 +731,7 @@ is_white_space(const char c)
  * \return true if the input was read, is not larger than \ref MAX_INPUT_SIZE and is not empty.
  */
 static bool
-read_input(const char* path, char** input, const char** text, size_t* length)
+read_input(const char* what, const char* path, char** input, const char** text, size_t* length)
 {
   FILE* stream = stdin;
   char* buffer = NULL;
@@ -557,7 +747,7 @@ read_input(const char* path, char** input, const char** text, size_t* length)
 
     if (stream == NULL)
     {
-      (void)fputs("error: the input file cannot be opened\n", stderr);
+      (void)fprintf(stderr, "error: %s file cannot be opened\n", what);
       return false;
     }
   }
@@ -575,12 +765,12 @@ read_input(const char* path, char** input, const char** text, size_t* length)
 
     if (ferror(stream) != 0)
     {
-      (void)fputs("error: the input cannot be read\n", stderr);
+      (void)fprintf(stderr, "error: %s cannot be read\n", what);
       is_ok = false;
     }
     else if (size > (size_t)MAX_INPUT_SIZE)
     {
-      (void)fputs("error: the input is larger than 256 KiB\n", stderr);
+      (void)fprintf(stderr, "error: %s is larger than 256 KiB\n", what);
       is_ok = false;
     }
     else
@@ -599,7 +789,7 @@ read_input(const char* path, char** input, const char** text, size_t* length)
 
       if (size == start)
       {
-        (void)fputs("error: the input is empty\n", stderr);
+        (void)fprintf(stderr, "error: %s is empty\n", what);
         is_ok = false;
       }
       else
@@ -633,6 +823,17 @@ static void
 release_memory(memory_t* memory)
 {
   free(memory->input);
+  free(memory->status_key);
+  free(memory->status_key_tokens);
+  free(memory->status.workspace.text);
+  free(memory->status.workspace.tokens);
+  free(memory->status.workspace.bytes);
+
+  for (size_t i = 0U; i < (size_t)MAX_STATUS_LISTS; ++i)
+  {
+    free(memory->status.lists[i].input);
+  }
+
   free(memory->workspace.text);
   free(memory->workspace.tokens);
   free(memory->workspace.disclosures);
@@ -677,6 +878,270 @@ allocate_workspace(const size_t length, memory_t* memory)
     (void)fputs("error: not enough memory\n", stderr);
     return false;
   }
+
+  return true;
+}
+
+/**
+ * \brief Allocates the memory the library checks a status list in.
+ *
+ * The sizes are the upper bounds the library documents for the largest file the tool reads,
+ * so the workspace cannot be too small for a status list.
+ *
+ * A problem is reported on the standard error stream.
+ *
+ * \param[out] workspace Receives the workspace.
+ *
+ * \return true if the memory was allocated.
+ */
+static bool
+allocate_status_workspace(twdiw_status_list_workspace_t* workspace)
+{
+  workspace->text_size   = TWDIW_STATUS_LIST_MAX_TEXT_SIZE((size_t)MAX_INPUT_SIZE);
+  workspace->tokens_size = TWDIW_STATUS_LIST_MAX_TOKENS((size_t)MAX_INPUT_SIZE);
+  workspace->bytes_size  = TWDIW_STATUS_LIST_MAX_BYTES_SIZE((size_t)MAX_INPUT_SIZE);
+
+  workspace->text   = (char*)malloc(workspace->text_size);
+  workspace->tokens = (twdiw_json_token_t*)malloc(workspace->tokens_size * sizeof(twdiw_json_token_t));
+  workspace->bytes  = (byte_t*)malloc(workspace->bytes_size);
+
+  if ((workspace->text == NULL) || (workspace->tokens == NULL) || (workspace->bytes == NULL))
+  {
+    (void)fputs("error: not enough memory\n", stderr);
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * \brief Reads and parses the file that holds the status list key.
+ *
+ * A problem is reported on the standard error stream.
+ *
+ * \param[in] path Path of the file.
+ * \param[in,out] memory Receives the file and the storage of its JSON values.
+ * \param[out] keys Receives the parsed file, a JSON object. It refers to \p memory.
+ *
+ * \return true if the file was read and is a JSON object.
+ */
+static bool
+load_status_key(const char* path, memory_t* memory, twdiw_json_t* keys)
+{
+  const char* text   = NULL;
+  size_t      length = 0U;
+
+  if (!read_input("the status key", path, &memory->status_key, &text, &length))
+  {
+    return false;
+  }
+
+  memory->status_key_tokens = (twdiw_json_token_t*)malloc(length * sizeof(twdiw_json_token_t));
+
+  if (memory->status_key_tokens == NULL)
+  {
+    (void)fputs("error: not enough memory\n", stderr);
+    return false;
+  }
+
+  if ((twdiw_json_parse(text, length, memory->status_key_tokens, length, keys) != TWDIW_SUCCESS) || (keys->tokens[0].type != TWDIW_JSON_TYPE_OBJECT))
+  {
+    (void)fputs("error: the status key is not a JWK or a key set: it is not a JSON object\n", stderr);
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * \brief Reads the key id a status list names in its header.
+ *
+ * The header is not trusted. The key id only chooses among the keys the caller gave, and the
+ * signature of the list is then verified with the key it chose.
+ *
+ * \param[in] token The status list token.
+ * \param[in] workspace Memory to decode the header in.
+ * \param[out] key_id Buffer of \ref MAX_KEY_ID_SIZE bytes that receives the key id.
+ * \param[out] key_id_length Receives the number of bytes of the key id.
+ *
+ * \return true if the header has a \c kid member that is a string and fits \p key_id.
+ */
+static bool
+read_key_id(const twdiw_slice_t token, const twdiw_status_list_workspace_t* workspace, char* key_id, size_t* key_id_length)
+{
+  static const char kid_name[] = "kid";
+
+  twdiw_jws_t  jws           = { 0 };
+  twdiw_json_t header        = { 0 };
+  size_t       header_length = 0U;
+  size_t       kid_index     = 0U;
+
+  if (twdiw_jws_parse(token.text, token.length, &jws) != TWDIW_SUCCESS)
+  {
+    return false;
+  }
+
+  if (twdiw_jws_decode_header(&jws, workspace->text, workspace->text_size, &header_length) != TWDIW_SUCCESS)
+  {
+    return false;
+  }
+
+  if (twdiw_json_parse(workspace->text, header_length, workspace->tokens, workspace->tokens_size, &header) != TWDIW_SUCCESS)
+  {
+    return false;
+  }
+
+  if (twdiw_json_object_get(&header, 0U, kid_name, sizeof(kid_name) - 1U, &kid_index) != TWDIW_SUCCESS)
+  {
+    return false;
+  }
+
+  return twdiw_json_string_copy(&header, kid_index, key_id, (size_t)MAX_KEY_ID_SIZE, key_id_length) == TWDIW_SUCCESS;
+}
+
+/**
+ * \brief Takes the key a status list must be signed with from the status key file.
+ *
+ * A file that is one JWK gives its key to every list, and a key id the caller named along
+ * with it is refused, because there is no key set to look it up in. A key set gives the key
+ * with the key id the caller named, or else with the key id the list names in its header.
+ *
+ * A problem is reported on the standard error stream.
+ *
+ * \param[in] keys The parsed status key file, a JSON object.
+ * \param[in] key_id The key id the caller named, or NULL.
+ * \param[in] workspace Memory to decode the header of the list in.
+ * \param[in] number Position of the list on the command line, starting at one, for the report
+ *            of a problem.
+ * \param[in,out] list The status list. Receives the key.
+ *
+ * \return true if the key was found and is a P-256 public key.
+ */
+static bool
+find_status_key(
+  const twdiw_json_t*                  keys,
+  const char*                          key_id,
+  const twdiw_status_list_workspace_t* workspace,
+  const size_t                         number,
+  status_list_t*                       list)
+{
+  static const char keys_name[] = "keys";
+
+  char        header_key_id[MAX_KEY_ID_SIZE] = { 0 };
+  const char* wanted                         = key_id;
+  size_t      wanted_length                  = 0U;
+  size_t      keys_index                     = 0U;
+
+  if (twdiw_json_object_get(keys, 0U, keys_name, sizeof(keys_name) - 1U, &keys_index) == TWDIW_ERROR_ELEMENT_NOT_FOUND)
+  {
+    if (key_id != NULL)
+    {
+      (void)fputs("error: --status-kid names a key in a key set, but the status key file is a single JWK\n", stderr);
+      return false;
+    }
+
+    if (twdiw_jwk_to_es256_public_key(keys, 0U, list->key, sizeof(list->key)) != TWDIW_SUCCESS)
+    {
+      (void)fputs("error: the status key is not a key set and not a P-256 public key as a JWK\n", stderr);
+      return false;
+    }
+
+    return true;
+  }
+
+  if (wanted != NULL)
+  {
+    wanted_length = strlen(wanted);
+  }
+  else if (read_key_id(list->token, workspace, header_key_id, &wanted_length))
+  {
+    wanted = header_key_id;
+  }
+  else
+  {
+    (void)fprintf(stderr, "error: status list %lu names no key id in its header, give the key id with --status-kid\n", (unsigned long)number);
+    return false;
+  }
+
+  const twdiw_error_t result = twdiw_jwk_set_get_es256_public_key(keys, 0U, wanted, wanted_length, list->key, sizeof(list->key));
+
+  if (result == TWDIW_ERROR_ELEMENT_NOT_FOUND)
+  {
+    (void)fprintf(stderr, "error: the status key file has no key with the key id of status list %lu\n", (unsigned long)number);
+    return false;
+  }
+
+  if (result != TWDIW_SUCCESS)
+  {
+    (void)fprintf(stderr, "error: the key of status list %lu cannot be read from the status key file (%s)\n", (unsigned long)number, twdiw_error_to_string(result));
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * \brief Reads the status lists and the status list key named on the command line.
+ *
+ * Nothing is verified here. Each list is only located in its file and given the key it must
+ * be signed with.
+ *
+ * A problem is reported on the standard error stream.
+ *
+ * \param[in] arguments The command line.
+ * \param[in,out] memory Receives the files, the workspace and the lists.
+ *
+ * \return true if no status list was given, or if every file was read and every list has its
+ *         key.
+ */
+static bool
+load_status_lists(const arguments_t* arguments, memory_t* memory)
+{
+  status_check_t* status = &memory->status;
+  twdiw_json_t    keys   = { 0 };
+
+  if (arguments->status_list_count == 0U)
+  {
+    return true;
+  }
+
+  if (!allocate_status_workspace(&status->workspace))
+  {
+    return false;
+  }
+
+  if (!load_status_key(arguments->status_key_path, memory, &keys))
+  {
+    return false;
+  }
+
+  for (size_t i = 0U; i < arguments->status_list_count; ++i)
+  {
+    status_list_t* list   = &status->lists[i];
+    const char*    text   = NULL;
+    size_t         length = 0U;
+
+    if (!read_input("the status list", arguments->status_list_paths[i], &list->input, &text, &length))
+    {
+      return false;
+    }
+
+    if (twdiw_status_list_get_token(text, length, status->workspace.tokens, status->workspace.tokens_size, &list->token) != TWDIW_SUCCESS)
+    {
+      (void)fprintf(
+        stderr,
+        "error: status list %lu is not a status list: it is neither a JWS in compact serialization nor a JSON object with one as its statusList member\n",
+        (unsigned long)(i + 1U));
+      return false;
+    }
+
+    if (!find_status_key(&keys, arguments->status_key_id, &status->workspace, i + 1U, list))
+    {
+      return false;
+    }
+  }
+
+  status->list_count = arguments->status_list_count;
 
   return true;
 }
@@ -964,14 +1429,151 @@ print_key(const char* label, const byte_t* key)
 }
 
 /**
- * \brief Writes what a verified credential says.
+ * \brief Records that the bit of a status entry is set.
  *
- * A claim is written as its name and its value, both as the JSON text of its disclosure.
- *
- * \param[in] credential The credential.
+ * \param[in] entry The status entry.
+ * \param[in,out] status The outcome of the status checks.
  */
 static void
-print_credential(const twdiw_credential_t* credential)
+record_set_bit(const twdiw_credential_status_t* entry, status_check_t* status)
+{
+  static const char revocation[] = "revocation";
+  static const char suspension[] = "suspension";
+
+  if ((entry->purpose.length == (sizeof(revocation) - 1U)) && (memcmp(entry->purpose.text, revocation, entry->purpose.length) == 0))
+  {
+    status->is_revoked = true;
+  }
+  else if ((entry->purpose.length == (sizeof(suspension) - 1U)) && (memcmp(entry->purpose.text, suspension, entry->purpose.length) == 0))
+  {
+    status->is_suspended = true;
+  }
+  else
+  {
+    status->is_flagged = true;
+  }
+}
+
+/**
+ * \brief Checks a status entry against the status lists the caller gave and writes what its
+ *        bit is.
+ *
+ * Every list is tried. A list with another address or another purpose is not the list of the
+ * entry and is passed over. Every list the library accepts for the entry is read: the bit of
+ * the entry is set when any of them has it set, so a list in which the bit is clear cannot
+ * hide another in which it is set, whatever the order they were given in. A list the library
+ * refuses for another reason, such as its signature or its validity period, cannot be told
+ * apart from the list of the entry, so when no list is accepted the bit is reported as
+ * unknown, which makes the result invalid.
+ *
+ * \param[in] entry The status entry of a verified credential.
+ * \param[in,out] status The status lists and the outcome of the checks.
+ */
+static void
+check_status_entry(const twdiw_credential_status_t* entry, status_check_t* status)
+{
+  twdiw_status_list_options_t options        = { 0 };
+  twdiw_error_t               failure        = TWDIW_SUCCESS;
+  size_t                      failure_number = 0U;
+  size_t                      accepted_count = 0U;
+  size_t                      clear_number   = 0U;
+  size_t                      set_number     = 0U;
+
+  options.clock_skew = status->clock_skew;
+
+  ++status->entry_count;
+
+  for (size_t i = 0U; i < status->list_count; ++i)
+  {
+    status_list_t* list   = &status->lists[i];
+    bool           is_set = true;
+
+    const twdiw_error_t result = twdiw_status_list_check(
+      list->token.text,
+      list->token.length,
+      list->key,
+      sizeof(list->key),
+      entry,
+      status->now,
+      &options,
+      &status->workspace,
+      &is_set);
+
+    if (result == TWDIW_SUCCESS)
+    {
+      list->is_used = true;
+      ++accepted_count;
+
+      if (is_set && (set_number == 0U))
+      {
+        set_number = i + 1U;
+      }
+      else if (!is_set && (clear_number == 0U))
+      {
+        clear_number = i + 1U;
+      }
+    }
+    else if ((result != TWDIW_ERROR_STATUS_LIST_MISMATCH) && (failure_number == 0U))
+    {
+      failure        = result;
+      failure_number = i + 1U;
+    }
+  }
+
+  if (accepted_count > 0U)
+  {
+    ++status->checked_count;
+
+    if (set_number != 0U)
+    {
+      record_set_bit(entry, status);
+
+      (void)printf("    Status: bit 1, SET in status list %lu\n", (unsigned long)set_number);
+    }
+    else
+    {
+      (void)printf("    Status: bit 0, not set in status list %lu\n", (unsigned long)clear_number);
+    }
+
+    if (accepted_count > 1U)
+    {
+      (void)printf(
+        "    Status lists: %lu of the lists given are the list of this entry. The bit is set when any of them has it set.\n",
+        (unsigned long)accepted_count);
+    }
+  }
+  else if (failure_number != 0U)
+  {
+    ++status->checked_count;
+
+    if (!status->is_unknown)
+    {
+      status->is_unknown = true;
+      status->failure    = failure;
+    }
+
+    status->lists[failure_number - 1U].is_used = true;
+
+    (void)printf("    Status: UNKNOWN, status list %lu was refused (%s)\n", (unsigned long)failure_number, twdiw_error_to_string(failure));
+  }
+  else
+  {
+    (void)fputs("    Status: NOT CHECKED, none of the status lists given is the list of this entry\n", stdout);
+  }
+}
+
+/**
+ * \brief Writes what a verified credential says.
+ *
+ * A claim is written as its name and its value, both as the JSON text of its disclosure. When
+ * status lists were given, each status entry is checked against them and its bit is written
+ * after it.
+ *
+ * \param[in] credential The credential.
+ * \param[in,out] status The status lists and the outcome of their checks.
+ */
+static void
+print_credential(const twdiw_credential_t* credential, status_check_t* status)
 {
   print_slice("  Issuer DID", credential->issuer);
   print_slice("  Holder DID", credential->subject);
@@ -1001,6 +1603,11 @@ print_credential(const twdiw_credential_t* credential)
     print_slice("    List URL", credential->status[i].list);
     print_slice("    Index", credential->status[i].index);
     print_slice("    Purpose", credential->status[i].purpose);
+
+    if (status->list_count > 0U)
+    {
+      check_status_entry(&credential->status[i], status);
+    }
   }
 
   (void)printf("  Disclosed claims: %lu\n", (unsigned long)credential->claim_count);
@@ -1025,9 +1632,10 @@ print_credential(const twdiw_credential_t* credential)
  *
  * \param[in] presentation The presentation.
  * \param[in] arguments The command line, for the checks the caller chose to skip.
+ * \param[in,out] status The status lists and the outcome of their checks.
  */
 static void
-print_presentation(const twdiw_presentation_t* presentation, const arguments_t* arguments)
+print_presentation(const twdiw_presentation_t* presentation, const arguments_t* arguments, status_check_t* status)
 {
   (void)fputs("Presentation\n", stdout);
   print_slice("  Holder DID", presentation->holder);
@@ -1051,19 +1659,42 @@ print_presentation(const twdiw_presentation_t* presentation, const arguments_t* 
   for (size_t i = 0U; i < presentation->credential_count; ++i)
   {
     (void)printf("\nCredential %lu of %lu\n", (unsigned long)(i + 1U), (unsigned long)presentation->credential_count);
-    print_credential(&presentation->credentials[i]);
+    print_credential(&presentation->credentials[i], status);
   }
 }
 
 /**
  * \brief Writes what neither the tool nor the library checks, and how to check it by hand.
+ *
+ * Revocation and suspension are among it unless a status entry was checked against a status
+ * list the caller gave. What stays unchecked then is whether the key of the caller is the
+ * status list key of the issuer, and the entries no list was given for.
+ *
+ * \param[in] status The outcome of the status checks.
  */
 static void
-print_not_checked(void)
+print_not_checked(const status_check_t* status)
 {
+  const bool   is_status_checked = status->checked_count > 0U;
+  const size_t unchecked_count   = status->entry_count - status->checked_count;
+
+  if (!is_status_checked)
+  {
+    (void)fputs("\nNOT CHECKED: issuer trust, revocation, suspension and the credential schema.\n", stdout);
+  }
+  else if (unchecked_count > 0U)
+  {
+    (void)printf(
+      "\nNOT CHECKED: issuer trust, the origin of the status list key, %lu of %lu status entries and the credential schema.\n",
+      (unsigned long)unchecked_count,
+      (unsigned long)status->entry_count);
+  }
+  else
+  {
+    (void)fputs("\nNOT CHECKED: issuer trust, the origin of the status list key and the credential schema.\n", stdout);
+  }
+
   (void)fputs(
-    "\n"
-    "NOT CHECKED: issuer trust, revocation, suspension and the credential schema.\n"
     "This tool and the library do not use the network. A valid result means the input is\n"
     "authentic and well formed. It does not mean it is to be accepted. To finish the checks:\n"
     "  - Issuer trust: look each issuer DID up in the trust registry with an HTTP GET of\n"
@@ -1071,30 +1702,85 @@ print_not_checked(void)
     "    where the registry URL ends in /api/did/. The wallet uses\n"
     "      <registry host>/api/did/<issuer DID>\n"
     "    Accept the issuer only when data.status of the answer is 1 (0 not yet on chain,\n"
-    "    1 effective, 2 revoked, 3 failed qualification).\n"
-    "  - Revocation and suspension: download the list of each status entry, verify it and\n"
-    "    read the bit at the index of the entry. A bit of 1 means revoked or suspended.\n"
+    "    1 effective, 2 revoked, 3 failed qualification).\n",
+    stdout);
+
+  if (is_status_checked)
+  {
+    (void)fputs(
+      "  - Status list key: the status lists were verified with the key given with\n"
+      "    --status-key. Whether that key is the status list key of the issuer is for you to\n"
+      "    make sure of, from where you took it. Whether a list is the newest one the issuer\n"
+      "    published cannot be told either: a list is accepted until its validity period ends.\n",
+      stdout);
+  }
+
+  if (!is_status_checked || (unchecked_count > 0U))
+  {
+    (void)fputs(
+      "  - Revocation and suspension: download the list of each status entry, verify it and\n"
+      "    read the bit at the index of the entry. A bit of 1 means revoked or suspended.\n",
+      stdout);
+  }
+
+  (void)fputs(
     "  - Schema: download the schema and check the disclosed claims against it.\n"
     "\n",
     stdout);
+
+  for (size_t i = 0U; i < status->list_count; ++i)
+  {
+    if (!status->lists[i].is_used)
+    {
+      (void)printf("Status list %lu is not the list of any status entry that was read and was not used.\n", (unsigned long)(i + 1U));
+    }
+  }
 }
 
 /**
  * \brief Writes the last line of the output.
  *
- * \param[in] result What the library returned.
+ * An input the library accepted is still invalid when a status list says one of its
+ * credentials is revoked or suspended, or when the list of a status entry was refused, so that
+ * the status is not known.
+ *
+ * \param[in] result What the library returned for the input.
+ * \param[in] status The outcome of the status checks.
+ *
+ * \return true if the result written is valid.
  */
-static void
-print_result(const twdiw_error_t result)
+static bool
+print_result(const twdiw_error_t result, const status_check_t* status)
 {
-  if (result == TWDIW_SUCCESS)
-  {
-    (void)fputs("RESULT: VALID\n", stdout);
-  }
-  else
+  bool is_valid = false;
+
+  if (result != TWDIW_SUCCESS)
   {
     (void)printf("RESULT: INVALID (%s)\n", twdiw_error_to_string(result));
   }
+  else if (status->is_revoked)
+  {
+    (void)fputs("RESULT: INVALID (Revoked: the bit of a revocation entry is set in its status list.)\n", stdout);
+  }
+  else if (status->is_suspended)
+  {
+    (void)fputs("RESULT: INVALID (Suspended: the bit of a suspension entry is set in its status list.)\n", stdout);
+  }
+  else if (status->is_flagged)
+  {
+    (void)fputs("RESULT: INVALID (The bit of a status entry is set in its status list.)\n", stdout);
+  }
+  else if (status->is_unknown)
+  {
+    (void)printf("RESULT: INVALID (Status unknown, a status list was refused: %s)\n", twdiw_error_to_string(status->failure));
+  }
+  else
+  {
+    (void)fputs("RESULT: VALID\n", stdout);
+    is_valid = true;
+  }
+
+  return is_valid;
 }
 
 /**
@@ -1104,12 +1790,12 @@ print_result(const twdiw_error_t result)
  * \param[in] length Number of characters in \p text.
  * \param[in] now The time to verify at.
  * \param[in] clock_skew Number of seconds the validity period is widened by on both sides.
- * \param[in] memory The workspace.
+ * \param[in,out] memory The workspace, and the status lists with the outcome of their checks.
  *
  * \return What the library returned.
  */
 static twdiw_error_t
-verify_credential(const char* text, const size_t length, const int64_t now, const uint32_t clock_skew, const memory_t* memory)
+verify_credential(const char* text, const size_t length, const int64_t now, const uint32_t clock_skew, memory_t* memory)
 {
   twdiw_credential_options_t options    = { 0 };
   twdiw_credential_t         credential = { 0 };
@@ -1121,7 +1807,7 @@ verify_credential(const char* text, const size_t length, const int64_t now, cons
   if (result == TWDIW_SUCCESS)
   {
     (void)fputs("Credential\n", stdout);
-    print_credential(&credential);
+    print_credential(&credential, &memory->status);
   }
 
   return result;
@@ -1136,7 +1822,8 @@ verify_credential(const char* text, const size_t length, const int64_t now, cons
  * \param[in] arguments The command line, for the audience and the nonce to compare and for the
  *            clock skew, which widens the validity period of the presentation and of every
  *            credential it carries.
- * \param[in] memory The workspace and the credential array.
+ * \param[in,out] memory The workspace and the credential array, and the status lists with
+ *                the outcome of their checks.
  *
  * \return What the library returned.
  */
@@ -1146,7 +1833,7 @@ verify_presentation(
   const size_t       length,
   const int64_t      now,
   const arguments_t* arguments,
-  const memory_t*    memory)
+  memory_t*          memory)
 {
   twdiw_presentation_options_t options      = { 0 };
   twdiw_presentation_t         presentation = { 0 };
@@ -1180,14 +1867,14 @@ verify_presentation(
 
   if (result == TWDIW_SUCCESS)
   {
-    print_presentation(&presentation, arguments);
+    print_presentation(&presentation, arguments, &memory->status);
   }
 
   return result;
 }
 
 /**
- * \brief Reads the input, verifies it and writes the report.
+ * \brief Reads the input and the status lists, verifies the input and writes the report.
  *
  * \param[in] arguments The command line.
  * \param[in,out] memory Receives everything the run allocates. The caller releases it.
@@ -1215,7 +1902,7 @@ run(const arguments_t* arguments, memory_t* memory)
     now = (int64_t)system_time;
   }
 
-  if (!read_input(arguments->path, &memory->input, &text, &length))
+  if (!read_input("the input", arguments->path, &memory->input, &text, &length))
   {
     return EXIT_CODE_FAILURE;
   }
@@ -1224,6 +1911,14 @@ run(const arguments_t* arguments, memory_t* memory)
   {
     return EXIT_CODE_FAILURE;
   }
+
+  if (!load_status_lists(arguments, memory))
+  {
+    return EXIT_CODE_FAILURE;
+  }
+
+  memory->status.now        = now;
+  memory->status.clock_skew = arguments->clock_skew;
 
   if (kind == INPUT_KIND_UNKNOWN)
   {
@@ -1266,10 +1961,9 @@ run(const arguments_t* arguments, memory_t* memory)
     (void)fputs("Nothing is shown from an input that failed verification.\n", stdout);
   }
 
-  print_not_checked();
-  print_result(result);
+  print_not_checked(&memory->status);
 
-  return (result == TWDIW_SUCCESS) ? EXIT_CODE_VALID : EXIT_CODE_INVALID;
+  return print_result(result, &memory->status) ? EXIT_CODE_VALID : EXIT_CODE_INVALID;
 }
 
 /* DEFINITIONS ***************************************************************/
@@ -1280,8 +1974,8 @@ run(const arguments_t* arguments, memory_t* memory)
  * \param[in] argc Number of entries in \p argv.
  * \param[in] argv The command line.
  *
- * \return 0 if the input is valid, 1 if the library refused it, 2 if the verification could
- *         not be run.
+ * \return 0 if the input is valid, 1 if the library refused it or a status list that was given
+ *         makes it invalid, 2 if the verification could not be run.
  */
 int
 main(int argc, char** argv)

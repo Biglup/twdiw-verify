@@ -1,0 +1,24 @@
+{
+  "name": "twdiw-verify-example-verifier",
+  "version": "0.1.0",
+  "description": "Example verifier for Taiwan Digital Identity Wallet presentations, with the TypeScript binding of twdiw-verify.",
+  "license": "Apache-2.0",
+  "author": "Biglup Labs",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/verifier.js"
+  },
+  "dependencies": {
+    "@biglup/twdiw-verify": "file:../../bindings/typescript"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

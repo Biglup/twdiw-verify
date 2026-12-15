@@ -505,6 +505,20 @@ $ ../build/tools/twdiw-verify-cli --json --status-check inputs/status-list-revoc
 {"valid":true,"error":"TWDIW_SUCCESS","error_code":0,"message":"Successful operation.","set":false}
 ```
 
+## Examples
+
+[examples](examples) has a small verifier service for the Python binding and one for the TypeScript binding.
+It shows a link and a QR code, receives the presentation a wallet sends in answer, verifies it with the
+binding and stores the result in a SQLite database. Each is a few files, and both follow one description,
+[examples/SPEC.md](examples/SPEC.md). A mock wallet in [e2e](e2e) runs every example through the same
+scenarios, and the document an example stores is compared byte for byte with the one the command line tool
+writes for the same presentation.
+
+**The examples are demonstrations, not services to deploy.** They are not hardened, are not registered with
+any trust registry, check neither issuer trust nor revocation, and must not be exposed to the Internet as they
+are. They have been run with the mock wallet only, not with a real wallet.
+[examples/README.md](examples/README.md) says how to run them.
+
 ## What is checked and what is not
 
 Checked, offline, for a credential:

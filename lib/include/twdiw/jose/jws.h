@@ -102,7 +102,13 @@ TWDIW_EXPORT twdiw_error_t twdiw_jws_parse(const char* token, size_t length, twd
  * Nothing is allocated. The decoded header and its JSON values live on the stack while the
  * header is checked: \ref TWDIW_JWS_MAX_HEADER_SIZE bytes plus a terminator for the text and
  * \ref TWDIW_JWS_MAX_HEADER_VALUES tokens of 48 bytes each for the values, which is about 2
- * kilobytes on a 64 bit target. The signature check runs after that storage is released.
+ * kilobytes on a 64 bit target. The signature check of \ref twdiw_es256_verify runs after the
+ * header is checked and needs more than twice that. A compiler may release the storage of the
+ * header before the signature check or keep both at once, so the total differs between
+ * compilers: counting the functions it calls, the function was measured at 4.9 to 7 kilobytes
+ * of stack when the library is built with optimization and at about 8 kilobytes when it is
+ * built without. \ref twdiw_es256_verify says how the figures were measured. They are
+ * measurements on one platform and not guarantees.
  *
  * \param[in] jws The token, as split by \ref twdiw_jws_parse.
  * \param[in] public_key The signer's public key: X then Y, 32 bytes each, big endian.

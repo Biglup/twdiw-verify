@@ -86,7 +86,10 @@ extern "C" {
  * stack while the key is read: \ref TWDIW_DID_KEY_MAX_JWK_SIZE bytes plus the key type prefix
  * for the text and \ref TWDIW_DID_KEY_MAX_JWK_VALUES \ref twdiw_json_token_t for the values. The
  * tokens take most of that space, so the total follows the size of \ref twdiw_json_token_t on
- * the target.
+ * the target. Counting the functions it calls, the function was measured at about 2.6
+ * kilobytes of stack when the library is built with optimization and at about 3 kilobytes
+ * when it is built without. \ref twdiw_es256_verify says how the figures were measured. They
+ * are measurements on one platform and not guarantees.
  *
  * \param[in] did The identifier. It does not need to be null terminated.
  * \param[in] did_length Number of characters in \p did.

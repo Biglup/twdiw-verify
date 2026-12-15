@@ -110,10 +110,15 @@ extern "C" {
  * -# \c vc.credentialSchema, when the credential has one, is an object whose \c id is a string
  *    that is not empty.
  *
- * Nothing is allocated and the function keeps no large object on its own stack: everything it
- * decodes lives in the workspace. The stack it needs is that of the deepest function it
- * calls, which is \ref twdiw_did_key_to_es256_public_key or \ref twdiw_jws_verify_es256. Both
- * document the working storage they keep on the stack.
+ * Nothing is allocated. Everything the function decodes lives in the workspace, but the
+ * functions it calls keep working storage on the stack: \ref twdiw_did_key_to_es256_public_key
+ * for the key of an identifier and \ref twdiw_jws_verify_es256 for the header and for the
+ * signature check, which is the deepest. Counting the functions it calls, the function was
+ * measured with a wallet credential at 5.5 to 7.5 kilobytes of stack when the library is built
+ * with optimization and at about 9 kilobytes when it is built without. The measurements were
+ * taken on x86-64 Linux with gcc 11 and clang 14, see \ref twdiw_es256_verify. They are
+ * measurements on one platform and not guarantees: the need changes with the compiler, its
+ * options and the target, so measure on the target when the stack is tight.
  *
  * \param[in] text The credential in SD-JWT compact form. It does not need a null terminator.
  * \param[in] length Number of characters in \p text.
@@ -127,7 +132,9 @@ extern "C" {
  *
  * \return \ref TWDIW_SUCCESS only if every check passes. \ref TWDIW_ERROR_POINTER_IS_NULL if a
  *         required pointer or a required array of the workspace is NULL.
- *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p now is negative.
+ *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p now is negative, or if the signed part of
+ *         the credential, which is its header, a period and its payload, or one of its
+ *         disclosures has 4 GiB of characters or more, which is more than the hash takes.
  *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if an array of the workspace is too small.
  *         \ref TWDIW_ERROR_DECODING if the text is not an SD-JWT, a part is not valid base64url
  *         or not valid JSON, a claim listed above is missing, repeated, empty or of the wrong
@@ -157,6 +164,9 @@ TWDIW_EXPORT twdiw_error_t twdiw_credential_verify(
  *
  * To visit every claim, call this function with each position from zero up to the
  * \c claim_count of the credential.
+ *
+ * Only the claims that come with a disclosure can be read. A claim the issuer wrote in clear
+ * inside \c vc.credentialSubject is not returned, see \ref twdiw_credential_t.
  *
  * \param[in] credential The credential, as verified by \ref twdiw_credential_verify or
  *            \ref twdiw_presentation_verify.
@@ -223,9 +233,13 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  * has to be a deliberate choice: nothing then ties the presentation to this verifier or to
  * this moment, other than its validity period.
  *
- * Nothing is allocated and the function keeps no large object on its own stack, see
- * \ref twdiw_credential_verify. The payload of the presentation, where its credentials are
- * read from, stays in the workspace next to what each credential needs.
+ * Nothing is allocated. The payload of the presentation, where its credentials are read from,
+ * stays in the workspace next to what each credential needs. The stack is used as
+ * \ref twdiw_credential_verify describes, a little deeper because each credential is verified
+ * from inside this function: counting the functions it calls, the function was measured with
+ * a wallet presentation of one credential at 6 to 8 kilobytes of stack when the library is
+ * built with optimization and at about 9.6 kilobytes when it is built without. The same
+ * caution applies: they are measurements on one platform and not guarantees.
  *
  * \param[in] text The presentation JWT. It does not need a null terminator.
  * \param[in] length Number of characters in \p text.
@@ -243,8 +257,10 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *
  * \return \ref TWDIW_SUCCESS only if every check passes. \ref TWDIW_ERROR_POINTER_IS_NULL if a
  *         pointer or a required array of the workspace is NULL.
- *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p now is negative, or the options ask for the
- *         audience or the nonce to be checked and give none to compare with.
+ *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p now is negative, the options ask for the
+ *         audience or the nonce to be checked and give none to compare with, or the signed
+ *         part of the presentation, which is its header, a period and its payload, has 4 GiB
+ *         of characters or more, which is more than the hash takes.
  *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if an array of the workspace is too small
  *         or the presentation carries more credentials than \p credentials can hold.
  *         \ref TWDIW_ERROR_DECODING if the text is not a JWS, a part is not valid base64url or

@@ -67,6 +67,10 @@ extern "C" {
  *   into the text storage of the workspace, where the presentation is decoded, and the
  *   presentation text given to \ref twdiw_presentation_verify is not needed after it returns.
  *
+ * Only the claims that come with a disclosure are returned. A claim the issuer wrote in clear
+ * inside \c vc.credentialSubject is accepted, and the signature of the issuer covers it, but
+ * the result does not hold it.
+ *
  * When the verification fails every pointer is NULL and every number and every key byte is
  * zero.
  */
@@ -137,7 +141,8 @@ typedef struct
     const twdiw_sd_jwt_disclosure_t* disclosures;
 
     /**
-     * \brief Number of claims the credential discloses.
+     * \brief Number of claims the credential discloses. Claims the subject holds in clear are
+     *        not counted.
      */
     size_t claim_count;
 

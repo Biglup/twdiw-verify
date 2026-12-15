@@ -559,6 +559,24 @@
       "expected": "expected/credential_claim_white_space.json"
     },
     {
+      "name": "credential_claim_normalization_forms",
+      "operation": "credential",
+      "input": "inputs/credential-claim-normalization-forms.txt",
+      "now": 1781000000,
+      "clock_skew": 0,
+      "audience": null,
+      "nonce": null,
+      "skip_audience_check": false,
+      "skip_nonce_check": false,
+      "key": null,
+      "key_id": null,
+      "status_list": null,
+      "status_index": null,
+      "status_purpose": null,
+      "result": "TWDIW_SUCCESS",
+      "expected": "expected/credential_claim_normalization_forms.json"
+    },
+    {
       "name": "credential_claim_depth_at_limit",
       "operation": "credential",
       "input": "inputs/credential-claim-depth-limit.txt",
@@ -2177,6 +2195,24 @@
       "status_purpose": "revocation",
       "result": "TWDIW_ERROR_EXPIRED",
       "expected": "expected/status_list_time_beyond_32_bits.json"
+    },
+    {
+      "name": "status_list_deflate_stream_cut_short",
+      "operation": "status_list",
+      "input": "inputs/status-list-deflate-cut-short.txt",
+      "now": 1781000000,
+      "clock_skew": 0,
+      "audience": null,
+      "nonce": null,
+      "skip_audience_check": false,
+      "skip_nonce_check": false,
+      "key": "inputs/status-keys.json",
+      "key_id": "key-2",
+      "status_list": "https://issuer.example/api/status-list/ExampleMemberCredential/r0",
+      "status_index": "7",
+      "status_purpose": "revocation",
+      "result": "TWDIW_ERROR_DECODING",
+      "expected": "expected/status_list_deflate_stream_cut_short.json"
     },
     {
       "name": "status_list_too_large",

@@ -11,7 +11,8 @@
 開發初期。本函式庫已可離線驗證憑證與憑證出示（presentation）：簽章、有效期間、持有人綁定、Disclosure，
 以及出示內容的 audience 與 nonce。呼叫端提供已下載的狀態清單與自己信任的狀態清單金鑰時，函式庫也會驗證該清單，
 並讀出憑證是否已被撤銷或停用。另附一個命令列工具，可將檔案中的憑證或憑證出示交給函式庫驗證；若提供狀態清單
-檔案，也會一併查驗。
+檔案，也會一併查驗。在這些函式之上另有一層精簡的介面，輸入是文字，輸出是一份 JSON 文件，方便其他程式語言包裝
+本函式庫，詳見[給各語言的綁定使用](#給各語言的綁定使用)。
 
 **本函式庫不使用網路，所以不檢查發行端是否受信任，撤銷與停用也只依呼叫端提供的狀態清單查驗。** 驗證成功時會回傳
 發行端識別碼與每張憑證的狀態清單項目。下載各份狀態清單、取得簽署清單的金鑰，以及判斷該金鑰是否可信，仍由
@@ -116,7 +117,8 @@ puff（zlib 的 contrib 目錄所附的 inflate 實作）：
   用掉的。以數位憑證皮夾的狀態清單實測，`twdiw_status_list_check` 在開啟最佳化時使用 5.3 到 7.5 KB，不開時約為
   8.7 KB：它最深的部分同樣是簽章驗證，而在簽章驗證之後執行的解壓縮用得比較少，開啟最佳化時為 2 到 2.7 KB，
   不開時為 1.3 到 2.1 KB。這些數字是在 x86-64 Linux 上以 gcc 11 與 clang 14 量測的，不是保證值：實際需求會隨編譯器、編譯選項與
-  目標平台而變，堆疊空間吃緊時請在目標平台上實際量測。各函式的數字請見標頭檔。
+  目標平台而變，堆疊空間吃緊時請在目標平台上實際量測。各函式的數字請見標頭檔。給各語言綁定使用的函式，比它們
+  所呼叫的函式多用 0.2 到 0.8 KB。
 - **測試過的平台。** 只測試過 x86-64 Linux 上的 gcc 11 與 clang 14。MSVC、32 位元、big-endian 與 freestanding
   的目標平台都沒有測試過，雖然建置檔中有針對 MSVC 的分支。
 
@@ -275,6 +277,87 @@ true，這張憑證的狀態才算正常。
 [lib/include/twdiw/status/status_list.h](lib/include/twdiw/status/status_list.h) 依執行順序列出每一項檢查，以及各項
 失敗時回傳的錯誤碼。
 
+### 給各語言的綁定使用
+
+上述函式回傳的是結構，結構裡的指標指向呼叫端管理的記憶體，要從其他程式語言包裝相當繁瑣。
+[lib/include/twdiw/simple/simple.h](lib/include/twdiw/simple/simple.h) 是架在它們之上的一層精簡介面，各語言的綁定
+（binding）都只包裝這一層。這些函式的參數只有數字，以及附帶長度的文字指標，不傳遞結構，也不使用 callback，
+結果則是一份 JSON 文件。所有文字都是 UTF-8，所有長度都是位元組數，不是字元數：
+
+| 函式 | 功能 |
+|------|------|
+| `twdiw_simple_credential_verify` | 驗證一張憑證。 |
+| `twdiw_simple_presentation_verify` | 驗證一份憑證出示與其中的憑證。可用旗標略過 audience 或 nonce 的比對。最多接受 16 張憑證。 |
+| `twdiw_simple_status_list_check` | 依一份狀態清單查驗一個狀態清單項目。清單可以是發行端回應的內容或其中的 token，金鑰可以是單一 JWK 或 JWK Set。 |
+| `twdiw_simple_*_get_work_size`、`twdiw_simple_*_get_json_size` | 依輸入的長度算出兩個緩衝區的大小。 |
+| `twdiw_simple_initialize` | 讓函式庫可以在多執行緒的程式中使用。 |
+| `twdiw_simple_get_version`、`twdiw_simple_get_error_name` | 回傳函式庫的版本，以及結果代碼的名稱。版本取自 [lib/include/twdiw/version.h](lib/include/twdiw/version.h)，所以不論用什麼方式建置原始碼都能得知。 |
+
+**兩個緩衝區。** 每次呼叫需要一個工作緩衝區和一個存放文件的緩衝區，都由呼叫端提供。先向計算大小的函式取得
+大小，配置記憶體，呼叫，讀取文件，再釋放：
+
+```c
+size_t  work_size   = twdiw_simple_credential_get_work_size(length);
+size_t  json_size   = twdiw_simple_credential_get_json_size(length);
+byte_t* work        = malloc(work_size);
+char*   json        = malloc(json_size);
+size_t  json_length = 0U;
+
+int32_t result = twdiw_simple_credential_verify(text, length, now, 0U, work, work_size, json, json_size, &json_length);
+```
+
+這些大小是上限：憑證的每個位元組約需 82 位元組的工作緩衝區與 12 位元組的文件空間，所以依這些大小呼叫時，
+絕不會回報緩衝區太小。工作緩衝區只是暫存空間：它必須是可寫入的記憶體，大小至少是要求的大小，而且呼叫期間
+不能有其他程式碼讀取或寫入。原本設想的用法是向記憶體配置器要一塊記憶體。它可以從任何位址開始，因為函式庫會
+自行對齊放在裡面的資料；它不需要初始化，呼叫結束後也沒有任何東西指向它。工作緩衝區比要求的小時，函式會拒絕，
+而且完全不會寫入。存放文件的緩衝區太小時，得到的是空字串，絕不會是被截斷的文件。
+
+**一份文件。** 文件是一個只有一行、不含多餘空白字元的 JSON 物件，成員的順序固定，所以兩份文件可以逐位元組
+比對。文件的開頭是
+`valid`、`error`、`error_code` 與 `message`。`valid` 為 `false` 時就只有這四個成員：被函式庫拒絕的輸入，其內容
+絕不會寫進文件。
+
+```json
+{"valid":false,"error":"TWDIW_ERROR_INVALID_SIGNATURE","error_code":6,"message":"Invalid signature."}
+```
+
+`valid` 為 `true` 時，後面接著驗證過的資料。以下是憑證的文件，經過刪節並折行：
+
+```json
+{"valid":true,"error":"TWDIW_SUCCESS","error_code":0,"message":"Successful operation.",
+ "issuer":"did:key:z2dmzD81...","subject":"did:key:z2dmzD81...","id":"https://issuer.example/api/credential/...",
+ "not_before":1767225600,"expires_at":1798761599,"types":["VerifiableCredential","ExampleMemberCredential"],
+ "schema":"https://issuer.example/api/schema/ExampleMemberCredential",
+ "status":[{"list":"https://issuer.example/api/status-list/ExampleMemberCredential/r0","index":"7","purpose":"revocation"}],
+ "holder_public_key":"4267411d...","claims":[{"name":"memberId","value":"A000000001"},{"name":"age","value":30}]}
+```
+
+`claims` 陣列依照憑證裡 Disclosure 的順序排列。欄位的值就是 Disclosure 裡的 JSON 值，不會再包成字串。它是
+發行端寫出的 JSON，函式庫只是複製，不會重新寫過。唯一的更動是去掉字串以外的空白字元，也就是 JSON 允許出現在
+值的各部分之間的空格、Tab、換行（LF）與歸位（CR）。其餘內容逐位元組保留：數字維持原本的寫法，字串維持原本的
+跳脫序列與字串裡的空白字元，物件的成員維持原本的順序，重複的成員名稱也照樣保留。因此，值裡可能有 JSON 讀取器
+無法原樣保存的內容，例如超出 double 範圍的數字 `1e999`，或出現兩次的同一個成員名稱；需要完全依照原樣取得值的
+綁定，應該把它當成文字保存。值最多可以有 32 層巢狀的陣列與物件，從值本身算起。憑證若有更深的值，會以
+`TWDIW_ERROR_UNSUPPORTED` 拒絕，所以每份文件都不超過 37 層，是常見的 JSON 讀取器在預設設定下都能接受的深度。
+
+憑證出示的文件有 `holder`、`audience`、
+`nonce`、`id`、`not_before`、`expires_at`、`holder_public_key` 與 `credentials`；`credentials` 是物件的陣列，
+每個物件有憑證文件中從 `issuer` 開始的成員。狀態清單查驗的文件多一個成員 `set`。這時 `valid` 表示查驗本身是否
+成功，只有查驗成功而且位元為 0 時，`set` 才是 `false`：任何失敗都會讓 `set` 為 `true`，所以只看 `set` 的呼叫端
+在失敗時也會採取保守的結果。
+
+每個函式的回傳值就是文件裡的 `error_code`。和底層的函式一樣，文件有效並不代表應該接受：發行端是否受信任、
+schema，以及狀態清單與金鑰的下載，仍由呼叫端負責，詳見[檢查與未檢查的項目](#檢查與未檢查的項目)。
+
+**執行緒。** 多執行緒的程式必須先由一個執行緒呼叫一次 `twdiw_simple_initialize`，之後其他執行緒才可以呼叫
+`twdiw_simple_status_list_check`。在那之後，每個函式都可以由多個執行緒同時呼叫，只要每次呼叫使用各自的緩衝區。
+單執行緒的程式不需要呼叫它。
+
+**共用的測試資料。** [testdata](testdata) 資料夾裡有輸入檔、一份列出各個案例及其參數的清單（manifest），
+以及每個案例預期得到的文件。單元測試把每個案例交給 C 函式執行，命令列工具的測試則以 `--json` 執行。每一種語言的
+綁定都必須逐位元組產生相同的文件，這樣各語言的判定結果才會一致。格式請見
+[testdata/README.md](testdata/README.md)（英文）。
+
 ### 在命令列使用
 
 ```bash
@@ -312,6 +395,9 @@ RESULT: INVALID (Invalid signature.)
 | `--status-list <檔案>` | 從狀態清單項目所列位址下載的狀態清單：發行端回應的內容，或其中的 JWT。屬於這份清單的每一個狀態清單項目都會依它查驗，項目下方的 `Status:` 那一行會說明其位元是否已設定。這個選項最多可以給 8 次，每份清單一次，並且必須搭配 `--status-key`。若有好幾份清單屬於同一個項目，工具會全部讀取，只要其中任何一份的位元已設定，該項目的位元就算已設定。 |
 | `--status-key <檔案>` | 狀態清單必須以它簽署的金鑰：單一 JWK，或金鑰集（也就是發行端在狀態清單標頭的 `jku` 位址所提供的內容）。工具直接採用這把金鑰，它是否可信由使用者自行判斷。 |
 | `--status-kid <文字>` | 狀態清單金鑰在金鑰集中的金鑰識別碼。預設採用各份狀態清單標頭的 `kid`。若 `--status-key` 給的檔案是單一 JWK，使用這個選項會被視為錯誤，因為沒有金鑰集可以查找這個識別碼。 |
+| `--json` | 只輸出一行 JSON，不輸出其他內容：也就是函式庫對同一份輸入交給各語言綁定的文件，詳見[給各語言的綁定使用](#給各語言的綁定使用)。結束代碼不變。這時不會連同憑證一併查驗狀態清單，所以不接受 `--status-list`。這時若以負號給定 Unix epoch 之前的時間，工具會把它交給函式庫，由文件指出錯誤。 |
+| `--status-check` | 輸入是一份狀態清單（發行端回應的內容或其中的 token），要依它查驗一個狀態清單項目。必須搭配 `--json`、`--status-key`、`--entry-list`、`--entry-index` 與 `--entry-purpose`，也可以加上 `--status-kid`。只有清單被接受而且該項目的位元未設定時，結束代碼才是 0。 |
+| `--entry-list <文字>`、`--entry-index <數字>`、`--entry-purpose <文字>` | 以 `--status-check` 查驗狀態清單時所依據的狀態清單項目：清單的位址、索引與用途。 |
 
 沒有 `--status-list` 時，工具不查驗任何狀態清單，並會如實說明。有這個選項時，工具從檔案讀取清單，把每張憑證的
 每一個狀態清單項目，拿去和位址與用途都相符的那份清單比對；只要有位元已設定，或清單被拒絕而使狀態不明，結果就是
@@ -349,6 +435,18 @@ RESULT: INVALID (Revoked: the bit of a revocation entry is set in its status lis
 被拒絕；2 表示無法進行驗證：參數錯誤、檔案無法讀取、輸入是空的、輸入超過 256 KiB、未指定種類而輸入既不是憑證
 也不是憑證出示、狀態清單檔案中沒有狀態清單，或無法從狀態金鑰檔案取得金鑰。憑證內容中的控制字元、不可見字元與改變文字方向的
 字元，會以 `\u202E` 這類跳脫序列印出。這個工具不使用網路。
+
+加上 `--json` 時，工具輸出的是函式庫的文件，而不是上述的報告：
+
+```
+$ cd testdata
+$ ../build/tools/twdiw-verify-cli --json inputs/credential-tampered.txt --now 1781000000
+{"valid":false,"error":"TWDIW_ERROR_INVALID_SIGNATURE","error_code":6,"message":"Invalid signature."}
+$ ../build/tools/twdiw-verify-cli --json --status-check inputs/status-list-revocation.json \
+    --status-key inputs/status-keys.json --now 1781000000 --entry-index 7 --entry-purpose revocation \
+    --entry-list https://issuer.example/api/status-list/ExampleMemberCredential/r0
+{"valid":true,"error":"TWDIW_SUCCESS","error_code":0,"message":"Successful operation.","set":false}
+```
 
 ## 檢查與未檢查的項目
 

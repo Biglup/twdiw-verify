@@ -47,7 +47,7 @@ extern "C" {
  *
  * WHAT IS NOT CHECKED. A success means the credential is authentic and well formed. It does
  * not mean the credential is to be accepted. Three checks need the network, are not done by
- * the library and are left to the caller:
+ * this function and are left to the caller:
  *
  * - Issuer trust. The key that verifies the signature comes from the issuer identifier inside
  *   the credential, so anyone can issue a credential that verifies. The caller must look the
@@ -55,8 +55,10 @@ extern "C" {
  *   its status is 1, effective. The other values are 0, not yet on chain, 2, revoked, and 3,
  *   failed qualification.
  * - Revocation and suspension. The caller must fetch every status list named in the \c status
- *   entries of the result, verify it and test the bit at the index of the entry. A credential
- *   is to be refused when any of those bits is 1.
+ *   entries of the result and the key it is signed with, and give each entry with its list to
+ *   \ref twdiw_status_list_check, which verifies the list and tests the bit at the index of
+ *   the entry. A credential is to be refused when any of those bits is 1 and when any of those
+ *   checks fails.
  * - The schema of the credential type. The caller must download the schema the \c schema of
  *   the result names and check the disclosed claims against it.
  *
@@ -192,9 +194,9 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *
  * WHAT IS NOT CHECKED. As with \ref twdiw_credential_verify, a success does not mean the
  * credentials are to be accepted. Issuer trust, revocation, suspension and the schema need
- * the network, are not checked by the library and are left to the caller, for every credential
- * of the result. The library also keeps no record of the nonces it has seen: the caller must
- * issue a new nonce for every request and accept it once.
+ * the network, are not checked by this function and are left to the caller, for every
+ * credential of the result. The library also keeps no record of the nonces it has seen: the
+ * caller must issue a new nonce for every request and accept it once.
  *
  * The key that verifies the presentation is the one its \c sub identifier carries. The \c jwk
  * member of the header is not read.

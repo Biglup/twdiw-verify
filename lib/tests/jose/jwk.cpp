@@ -24,9 +24,12 @@
 
 #include <twdiw/crypto/es256.h>
 
+#include "../fixtures/status_lists.h"
+
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -357,6 +360,75 @@ expect_key(const std::vector<uint8_t>& key, const std::vector<uint8_t>& x, const
   EXPECT_EQ(key, expected);
 }
 
+/**
+ * \brief Parses a JSON text for the lifetime of the object.
+ */
+class Document
+{
+  public:
+
+    /**
+     * \brief Parses a text.
+     *
+     * \param[in] text The JSON text.
+     */
+    explicit Document(std::string text)
+    : m_text(std::move(text))
+    , m_tokens(m_text.size() + 1U)
+    {
+      m_result = twdiw_json_parse(m_text.data(), m_text.size(), m_tokens.data(), m_tokens.size(), &m_json);
+    }
+
+    /**
+     * \brief Gives the parsed document.
+     *
+     * \return The document.
+     */
+    const twdiw_json_t*
+    get() const
+    {
+      EXPECT_EQ(m_result, TWDIW_SUCCESS);
+
+      return &m_json;
+    }
+
+  private:
+
+    std::string                     m_text;
+    std::vector<twdiw_json_token_t> m_tokens;
+    twdiw_json_t                    m_json {};
+    twdiw_error_t                   m_result = TWDIW_ERROR_GENERIC;
+};
+
+/**
+ * \brief Reads a key from a key set into a buffer filled with a marker.
+ *
+ * \param[in] text The JSON text of the key set.
+ * \param[in] key_id The key id to look for.
+ * \param[out] key Receives the 64 bytes of the buffer.
+ *
+ * \return The result of \ref twdiw_jwk_set_get_es256_public_key.
+ */
+twdiw_error_t
+key_of(const std::string& text, const std::string& key_id, std::vector<uint8_t>& key)
+{
+  const Document document(text);
+
+  key.assign(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U);
+
+  return twdiw_jwk_set_get_es256_public_key(document.get(), 0U, key_id.data(), key_id.size(), key.data(), key.size());
+}
+
+/**
+ * A P-256 key as a JWK without its closing brace, so that a test can add members.
+ */
+const std::string OPEN_JWK = "{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU\",\"y\":\"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0\"";
+
+/**
+ * Sixty-four bytes of zero, which is what a key holds after a failure.
+ */
+const std::vector<uint8_t> NO_KEY(TWDIW_ES256_PUBLIC_KEY_SIZE, 0U);
+
 } // namespace
 
 /* UNIT TESTS ****************************************************************/
@@ -534,4 +606,132 @@ TEST(twdiw_jwk_to_es256_public_key, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_jwk_to_es256_public_key(nullptr, 0U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(twdiw_jwk_to_es256_public_key(&json, 0U, nullptr, key.size()), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, FILLER));
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, readsEachKeyOfTheKeySetOfTheIssuer)
+{
+  std::vector<uint8_t> key;
+
+  ASSERT_EQ(key_of(FIXTURE_KEY_SET, FIXTURE_STATUS_KEY_ID, key), TWDIW_SUCCESS);
+  EXPECT_EQ(key, std::vector<uint8_t>(FIXTURE_STATUS_PUBLIC_KEY, FIXTURE_STATUS_PUBLIC_KEY + 64));
+
+  ASSERT_EQ(key_of(FIXTURE_KEY_SET, FIXTURE_ISSUER_KEY_ID, key), TWDIW_SUCCESS);
+  EXPECT_EQ(key, std::vector<uint8_t>(FIXTURE_STATUS_ISSUER_PUBLIC_KEY, FIXTURE_STATUS_ISSUER_PUBLIC_KEY + 64));
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, readsASetNestedInADocument)
+{
+  const std::string    text = std::string("[1,") + FIXTURE_KEY_SET + "]";
+  const Document       document(text);
+  std::vector<uint8_t> key(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U);
+
+  ASSERT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 2U, FIXTURE_STATUS_KEY_ID, std::strlen(FIXTURE_STATUS_KEY_ID), key.data(), key.size()), TWDIW_SUCCESS);
+  EXPECT_EQ(key, std::vector<uint8_t>(FIXTURE_STATUS_PUBLIC_KEY, FIXTURE_STATUS_PUBLIC_KEY + 64));
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, matchesTheKeyIdAfterDecodingItsEscapeSequences)
+{
+  std::vector<uint8_t> key;
+
+  EXPECT_EQ(key_of("{\"keys\":[" + OPEN_JWK + ",\"kid\":\"key\\u002d2\"}]}", "key-2", key), TWDIW_SUCCESS);
+  EXPECT_NE(key, NO_KEY);
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, passesOverKeysWithoutAUsableKeyId)
+{
+  const std::string    set = "{\"keys\":[" + OPEN_JWK + "}," + OPEN_JWK + ",\"kid\":7},{\"kid\":\"other\"}," + OPEN_JWK + ",\"kid\":\"wanted\"}]}";
+  std::vector<uint8_t> key;
+
+  EXPECT_EQ(key_of(set, "wanted", key), TWDIW_SUCCESS);
+  EXPECT_NE(key, NO_KEY);
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, returnsErrorIfNoKeyHasTheKeyId)
+{
+  std::vector<uint8_t> key;
+
+  for (const char* key_id: { "key-3", "key-", "key-22", "KEY-2", "" })
+  {
+    EXPECT_EQ(key_of(FIXTURE_KEY_SET, key_id, key), TWDIW_ERROR_ELEMENT_NOT_FOUND) << key_id;
+    EXPECT_EQ(key, NO_KEY);
+  }
+
+  EXPECT_EQ(key_of("{\"keys\":[]}", "key-2", key), TWDIW_ERROR_ELEMENT_NOT_FOUND);
+  EXPECT_EQ(key, NO_KEY);
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, returnsErrorIfTwoKeysHaveTheKeyId)
+{
+  const std::string    set = "{\"keys\":[" + OPEN_JWK + ",\"kid\":\"a\"}," + OPEN_JWK + ",\"kid\":\"a\"}]}";
+  std::vector<uint8_t> key;
+
+  EXPECT_EQ(key_of(set, "a", key), TWDIW_ERROR_DECODING);
+  EXPECT_EQ(key, NO_KEY);
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, returnsErrorIfDocumentIsNotAKeySet)
+{
+  std::vector<uint8_t> key;
+
+  const std::vector<std::string> sets = {
+    "{}",
+    OPEN_JWK + ",\"kid\":\"a\"}",
+    "{\"keys\":{}}",
+    "{\"keys\":\"a\"}",
+    "{\"keys\":[],\"keys\":[]}",
+    "{\"keys\":[\"a\"]}",
+    "{\"keys\":[" + OPEN_JWK + ",\"kid\":\"a\"},7]}",
+    "{\"keys\":[" + OPEN_JWK + ",\"kid\":\"a\",\"kid\":\"a\"}]}",
+    "{\"keys\":[" + OPEN_JWK + ",\"kid\":\"b\",\"kid\":\"c\"}," + OPEN_JWK + ",\"kid\":\"a\"}]}"
+  };
+
+  for (const std::string& set: sets)
+  {
+    EXPECT_EQ(key_of(set, "a", key), TWDIW_ERROR_DECODING) << set;
+    EXPECT_EQ(key, NO_KEY);
+  }
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, returnsTheErrorOfTheKeyThatCannotBeRead)
+{
+  std::vector<uint8_t> key;
+
+  EXPECT_EQ(key_of("{\"keys\":[{\"kty\":\"RSA\",\"n\":\"AQAB\",\"e\":\"AQAB\",\"kid\":\"a\"}]}", "a", key), TWDIW_ERROR_UNSUPPORTED);
+  EXPECT_EQ(key, NO_KEY);
+  EXPECT_EQ(key_of("{\"keys\":[{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"AQAB\",\"kid\":\"a\"}]}", "a", key), TWDIW_ERROR_DECODING);
+  EXPECT_EQ(key, NO_KEY);
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, returnsErrorIfIndexIsNotAnObject)
+{
+  const Document       document(std::string("[") + FIXTURE_KEY_SET + "]");
+  std::vector<uint8_t> key(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U);
+
+  EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 0U, "a", 1U, key.data(), key.size()), TWDIW_ERROR_INVALID_ARGUMENT);
+  EXPECT_EQ(key, NO_KEY);
+  EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 9999U, "a", 1U, key.data(), key.size()), TWDIW_ERROR_INVALID_ARGUMENT);
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, returnsErrorIfBufferIsTooSmall)
+{
+  const Document document(FIXTURE_KEY_SET);
+
+  for (const size_t size: { static_cast<size_t>(0U), static_cast<size_t>(32U), static_cast<size_t>(63U) })
+  {
+    std::vector<uint8_t> key(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U);
+
+    EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 0U, FIXTURE_STATUS_KEY_ID, 5U, key.data(), size), TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE);
+    EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U));
+  }
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, returnsErrorIfGivenNull)
+{
+  const Document       document(FIXTURE_KEY_SET);
+  std::vector<uint8_t> key(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U);
+
+  EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(nullptr, 0U, "a", 1U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 0U, nullptr, 1U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 0U, "a", 1U, nullptr, key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U));
 }

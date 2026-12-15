@@ -35,7 +35,8 @@ extern "C" {
  * \brief Where the issuer publishes whether a credential was revoked or suspended.
  *
  * This is one entry of the \c credentialStatus member of a credential. The library does not
- * fetch or check the list: the entry is what a caller needs to do that.
+ * fetch the list. The entry is what a caller needs to do that, and
+ * \ref twdiw_status_list_check then checks the entry against the list that was fetched.
  *
  * The list is a signed JWT that the issuer serves at \c list. Its bit string has one bit for
  * each credential, and the bit at \c index tells the state this entry is about: for index

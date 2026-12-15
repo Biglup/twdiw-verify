@@ -82,6 +82,51 @@ TWDIW_EXPORT twdiw_error_t twdiw_jwk_to_es256_public_key(
   byte_t*             public_key,
   size_t              public_key_size);
 
+/**
+ * \brief Reads the P-256 public key with a given key id from a JSON Web Key Set (RFC 7517
+ *        section 5).
+ *
+ * The issuer of the wallet publishes its keys as such a set, a JSON object whose \c keys
+ * member is an array of keys, at the address the \c jku member of a status list header names.
+ * The set holds the key of the issuer identifier and the key that signs the status lists, and
+ * the \c kid member of the header says which one signed.
+ *
+ * The lookup is strict. Every element of \c keys must be an object. A key whose \c kid member
+ * is missing or is not a string is passed over. A set in which more than one key has the
+ * requested id is rejected. The key that is found is read with
+ * \ref twdiw_jwk_to_es256_public_key, with the same rules and the same leniency.
+ *
+ * Reading a key from a set says nothing about whether the set is to be trusted. That is for
+ * the caller to decide from where the set came from.
+ *
+ * \param[in] json The parsed document that holds the set.
+ * \param[in] object_index Index of the object token of the set.
+ * \param[in] key_id The key id to look for, as UTF-8. It does not need a null terminator.
+ * \param[in] key_id_length Number of characters in \p key_id.
+ * \param[out] public_key Buffer that receives the key: X then Y, 32 bytes each, big endian. On
+ *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, unless it is
+ *             too small.
+ * \param[in] public_key_size Size of \p public_key in bytes. It must be at least
+ *            \ref TWDIW_ES256_PUBLIC_KEY_SIZE.
+ *
+ * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL.
+ *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if \p public_key is too small.
+ *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p object_index is not an object of \p json.
+ *         \ref TWDIW_ERROR_DECODING if \c keys is missing, appears more than once or is not an
+ *         array, an element of it is not an object or has more than one \c kid member, or more
+ *         than one key has the requested id. \ref TWDIW_ERROR_ELEMENT_NOT_FOUND if no key has
+ *         it. Otherwise the code of \ref twdiw_jwk_to_es256_public_key for a key that cannot
+ *         be read.
+ */
+TWDIW_NODISCARD
+TWDIW_EXPORT twdiw_error_t twdiw_jwk_set_get_es256_public_key(
+  const twdiw_json_t* json,
+  size_t              object_index,
+  const char*         key_id,
+  size_t              key_id_length,
+  byte_t*             public_key,
+  size_t              public_key_size);
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

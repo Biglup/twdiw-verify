@@ -227,3 +227,81 @@ twdiw_jwk_to_es256_public_key(
 
   return TWDIW_SUCCESS;
 }
+
+twdiw_error_t
+twdiw_jwk_set_get_es256_public_key(
+  const twdiw_json_t* json,
+  const size_t        object_index,
+  const char*         key_id,
+  const size_t        key_id_length,
+  byte_t*             public_key,
+  const size_t        public_key_size)
+{
+  if ((json == NULL) || (key_id == NULL) || (public_key == NULL))
+  {
+    return TWDIW_ERROR_POINTER_IS_NULL;
+  }
+
+  if (public_key_size < TWDIW_ES256_PUBLIC_KEY_SIZE)
+  {
+    return TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE;
+  }
+
+  for (size_t i = 0U; i < TWDIW_ES256_PUBLIC_KEY_SIZE; ++i)
+  {
+    public_key[i] = 0U;
+  }
+
+  size_t              keys        = 0U;
+  const twdiw_error_t keys_result = twdiw_json_object_get(json, object_index, "keys", 4U, &keys);
+
+  if (keys_result == TWDIW_ERROR_INVALID_ARGUMENT)
+  {
+    return keys_result;
+  }
+
+  if ((keys_result != TWDIW_SUCCESS) || (json->tokens[keys].type != TWDIW_JSON_TYPE_ARRAY))
+  {
+    return TWDIW_ERROR_DECODING;
+  }
+
+  size_t found   = 0U;
+  size_t matches = 0U;
+  size_t element = keys + 1U;
+
+  for (size_t i = 0U; i < json->tokens[keys].size; ++i)
+  {
+    if (json->tokens[element].type != TWDIW_JSON_TYPE_OBJECT)
+    {
+      return TWDIW_ERROR_DECODING;
+    }
+
+    size_t              id        = 0U;
+    const twdiw_error_t id_result = twdiw_json_object_get(json, element, "kid", 3U, &id);
+
+    if ((id_result != TWDIW_SUCCESS) && (id_result != TWDIW_ERROR_ELEMENT_NOT_FOUND))
+    {
+      return TWDIW_ERROR_DECODING;
+    }
+
+    if ((id_result == TWDIW_SUCCESS) && twdiw_json_string_equals(json, id, key_id, key_id_length))
+    {
+      found = element;
+      ++matches;
+    }
+
+    element = json->tokens[element].next;
+  }
+
+  if (matches == 0U)
+  {
+    return TWDIW_ERROR_ELEMENT_NOT_FOUND;
+  }
+
+  if (matches > 1U)
+  {
+    return TWDIW_ERROR_DECODING;
+  }
+
+  return twdiw_jwk_to_es256_public_key(json, found, public_key, public_key_size);
+}

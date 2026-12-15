@@ -11,7 +11,8 @@ SET (TWDIW_VERIFY_SOURCES
   src/jose/jwk.c
   src/jose/jws.c
   src/json/json.c
-  src/sdjwt/sd_jwt.c)
+  src/sdjwt/sd_jwt.c
+  src/status/status_list.c)
 
 # HACL* is vendored, formally verified code. It is built apart from the library sources so it
 # keeps its own flags: no library warnings and no clang-tidy.
@@ -105,7 +106,8 @@ IF (TESTING_ENABLED)
     tests/jose/jwk.cpp
     tests/jose/jws.cpp
     tests/json/json.cpp
-    tests/sdjwt/sd_jwt.cpp)
+    tests/sdjwt/sd_jwt.cpp
+    tests/status/status_list.cpp)
 
   # The C source checks that the umbrella header alone compiles as strict C99.
   IF (NOT MSVC)

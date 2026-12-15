@@ -9,13 +9,17 @@ derived by reading the ministry's open source code.
 
 ## How to read this document
 
-Every statement carries one of two marks:
+Every statement carries one of three marks:
 
 - `(source: ...)` means the statement was read directly from the ministry's code. The mark names the file and
   the function, constant or field that shows it.
 - `(inferred)` means the statement is not visible in the ministry's code. It follows from the documented
   behavior of a third-party library the code calls, from a public standard, or from arithmetic on values that
   are in the code.
+- `(observed: sandbox, December 16, 2026)` means the statement was seen on that day in a credential issued by
+  the ministry's sandbox, or in an answer of a sandbox service. It says what one run showed and nothing about
+  other credential types, other settings or the production services. These statements are collected in
+  [Observed in the sandbox](#observed-in-the-sandbox).
 
 File names are relative to the root of the ministry repository `moda-gov-tw/TWDIW-official-app` at commit
 `d5bf80e8b4d2d68ebc0de966820452da1f895a7f`. Long directory names are abbreviated:
@@ -46,7 +50,7 @@ repository, so anything they decide is marked as inferred.
 | Issuer and holder identifiers | `did:key` with the public key embedded as JWK text (source: `VP/util/DidUtils.java` `extractIssuerPublicKey`; `SDK/did_key_gen.dart` `generateDidFromJwk`) |
 | Presentation container | A plain signed JWT with a `vp` claim that lists SD-JWT credentials (source: `SDK/openid_vc_vp.dart` `generateVPKx`) |
 | Holder binding | The credential carries the holder key in `cnf.jwk`; the presentation JWT is signed with that key (source: `VP/service/vp/PresentationServiceAsync.java` `validateVP`) |
-| Revocation | Two StatusList2021 bit strings per credential, one for revocation and one for suspension (source: `VC/task/CredentialPrepareTask.java` `prepare`) |
+| Revocation | StatusList2021 bit strings. The issuer source gives each credential two entries, one for revocation and one for suspension (source: `VC/task/CredentialPrepareTask.java` `prepare`). The sandbox credential that was examined carried one entry, for revocation (observed: sandbox, December 16, 2026). |
 | Trust registry | An HTTP lookup of the issuer DID that returns a numeric status (source: `VP/service/ResourceLoadService.java` `callFrontendToQueryDid`) |
 
 ## Credential as issued
@@ -71,6 +75,10 @@ The issuer returns one string:
 - Whether the issued string ends with a trailing `~` after the last disclosure is decided by the SD-JWT
   library (inferred). Readers skip empty pieces, so both forms are accepted (source: `SDK/utils/utils.dart`
   `sdJwtEncode`).
+- The issuer keeps a copy of each credential without its disclosures: it stores the first part only, the JWS
+  (source: `VC/service/CredentialService.java` `generate`). The issuer's lookup of a credential by nonce
+  answers `{"credential": "<stored text>"}`, so it returns the JWS and no disclosure (source:
+  `VC/service/CredentialService.java` `queryByNonce`; `VC/web/rest/CredentialResource.java` `queryByNonce`).
 
 ### JOSE header
 
@@ -113,7 +121,7 @@ There is no `vct` claim and no top level `_sd` or `_sd_alg` claim (source: `VC/t
 | `@context` | `["https://www.w3.org/2018/credentials/v1"]`. The issuer adds no further context. | (source: `VC/task/CredentialPrepareTask.java` `prepare`) (inferred for the default value, which the credential library supplies) |
 | `type` | `["VerifiableCredential", "<credential type>"]`. The verifier requires at least two entries, one of them `VerifiableCredential`. | (source: `VC/task/CredentialPrepareTask.java` `getCredentialType`; `VP/task/CredentialValidateTask.java` `DEFAULT_VERIFIABLE_CREDENTIAL_TYPE`) |
 | `credentialSubject` | Object holding the selective disclosure digests, see below | (source: `VC/task/CredentialPrepareTask.java` `prepareSd`) |
-| `credentialStatus` | Array of two status entries, see below | (source: `VC/task/CredentialPrepareTask.java` `statusLists`) |
+| `credentialStatus` | Status entries, see below. The issuer source builds an array of two. | (source: `VC/task/CredentialPrepareTask.java` `statusLists`) |
 | `credentialSchema` | `{"id": "<schema URL>", "type": "JsonSchema"}` | (source: `VC/task/CredentialPrepareTask.java` `credentialSchema`; `VC/vo/Definition.java` `DEFAULT_JSON_SCHEMA_TYPE`) |
 
 Each `credentialStatus` entry has these members (source: `VC/task/CredentialPrepareTask.java` `prepare`):
@@ -122,13 +130,30 @@ Each `credentialStatus` entry has these members (source: `VC/task/CredentialPrep
 |--------|---------|
 | `id` | `<statusListCredential>#<statusListIndex>` |
 | `type` | `StatusList2021Entry` (inferred, set by the credential library class `StatusList2021Entry`) |
-| `statusPurpose` | `revocation` in the first entry, `suspension` in the second |
-| `statusListIndex` | The index as a decimal string. Both entries use the same index. |
+| `statusPurpose` | `revocation` or `suspension` |
+| `statusListIndex` | The index as a decimal string |
 | `statusListCredential` | URL of the status list, `<base path>api/status-list/<credential type>/<group>` where the group is `r<n>` for revocation and `s<n>` for suspension |
 
 The group name and URL layout come from the issuer (source: `VC/vo/Uris.java` `generateStatusListId`;
 `VC/vo/Definition.java` `StatusListType`). The index is between 0 and 131071 because each list holds
 `16 * 1024 * 8` entries (source: `VC/service/CredentialService.java` `calculateFromTicketNumber`).
+
+How many entries a credential carries is stated separately for the source code and for the sandbox, because
+the two differ:
+
+- In the issuer source at the commit named above, a newly issued credential always gets an array of two
+  entries: the first with the purpose `revocation`, the second with the purpose `suspension`, both with the
+  same index. The code has no branch that leaves the second entry out (source:
+  `VC/task/CredentialPrepareTask.java` `prepare`; `VC/service/CredentialService.java` `generate`).
+- The sandbox credential that was examined held one entry, of type `StatusList2021Entry`, with the purpose
+  `revocation` and no suspension entry. `credentialStatus` was a single JSON object, not an array, with the
+  members `id`, `type`, `statusPurpose`, `statusListIndex` and `statusListCredential` (observed: sandbox,
+  December 16, 2026).
+- Why the two differ is not known. Whether a suspension entry appears for other credential types or other
+  settings of the sandbox, or in production, is not known either. See the open questions.
+
+A reader should therefore not require two entries, and should not assume that a credential without a
+suspension entry was reissued.
 
 A credential that was reissued when the holder moved to a new device carries `credentialStatus` as a single
 object with the revocation entry only, not as an array (source: `VC/task/CredentialTransferPrepareTask.java`
@@ -600,21 +625,111 @@ compressors, so only the decompressed content is comparable:
 H4sIAAAAAAAC/+3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAIC3AYbSVKsAQAAA
 ```
 
+## Observed in the sandbox
+
+This section records what one run against the ministry's sandbox showed on December 16, 2026. It is kept
+apart from the rest of the document, which is derived from the source code. One credential was issued from a
+credential type created for the test, with two holder data fields and a validity period of one year, to a
+wallet application, and was then read back with the issuer service's lookup call. The steps are in
+[testing-with-the-sandbox.md](testing-with-the-sandbox.md). Identifiers, keys and the credential text are
+left out on purpose.
+
+Each statement describes that one credential or that one answer. None of them was checked on a second
+credential.
+
+### What the lookup call returned
+
+- The text returned for the credential was the JWS only: three parts separated by `.`, with no `~` and no
+  disclosure (observed: sandbox, December 16, 2026). This agrees with the source, where the issuer stores the
+  credential without its disclosures.
+- The disclosures were delivered to the wallet and were not part of this answer, so their text, the salts
+  and the end of the issued string were not seen (observed: sandbox, December 16, 2026).
+
+### Header
+
+| Field | Value seen |
+|-------|------------|
+| `alg` | `ES256` |
+| `typ` | `vc+sd-jwt` |
+| `kid` | `key-1` |
+| `jku` | `https://issuer-vc.wallet.gov.tw/api/keys` |
+
+All four agree with [JOSE header](#jose-header) (observed: sandbox, December 16, 2026).
+
+### Payload
+
+The members seen were `sub`, `nbf`, `iss`, `cnf`, `exp`, `nonce`, `jti` and `vc`. An `iat` member was not
+among them (observed: sandbox, December 16, 2026).
+
+| Member | What was seen |
+|--------|---------------|
+| `sub` | A `did:key` identifier |
+| `iss` | A `did:key` identifier |
+| `cnf` | An object with `jwk`, a P-256 key |
+| `nbf`, `exp` | `exp` was `nbf` plus one year, the validity period set for the credential type |
+| `nonce` | Present |
+| `jti` | `https://issuer-vc.wallet.gov.tw/api/credential/<UUID>` |
+| `vc` | An object with the members below |
+
+The members seen in `vc` were `@context`, `type`, `credentialStatus`, `credentialSchema` and
+`credentialSubject`. The members `id`, `issuer`, `issuanceDate` and `expirationDate` were not among them
+(observed: sandbox, December 16, 2026).
+
+| Member of `vc` | What was seen |
+|----------------|---------------|
+| `type` | `VerifiableCredential` and the credential type. The credential type is the value the sandbox calls `vcUid`: for a general account, the code of the credential type prefixed with `00000000_`. |
+| `credentialStatus` | One entry: type `StatusList2021Entry`, purpose `revocation`, list address `https://issuer-vc.wallet.gov.tw/api/status-list/<vcUid>/r0`, index 0. There was no suspension entry. Whether the member was a single object or an array was not recorded. |
+| `credentialSchema` | An `id` under `https://frontend-uat.wallet.gov.tw/api/schema/` |
+| `credentialSubject` | `_sd` with two digests, one for each holder data field, and `_sd_alg` |
+
+All rows are (observed: sandbox, December 16, 2026). They agree with [Payload claims](#payload-claims) and
+[The `vc` claim](#the-vc-claim) except for the number of status entries.
+
+### Verification with this library
+
+The command line tool of this library, built from the main branch, reported the credential as valid with no
+disclosed claims (observed: sandbox, December 16, 2026):
+
+- The P-256 key decoded from the `did:key` in `iss`, by the steps in
+  [Getting the P-256 key from a DID](#getting-the-p-256-key-from-a-did), verified the ES256 signature.
+- The `typ` header, the validity period and the holder binding between `sub` and `cnf.jwk` passed.
+- The disclosure check was not exercised, because the input held no disclosure.
+
+### Trust registry lookup
+
+An HTTP GET of `https://frontend-uat.wallet.gov.tw/api/did/<issuer DID>`, sent without an access token,
+answered with `code` 0, `data.status` 1 and the name of the issuer's organization (observed: sandbox,
+December 16, 2026). The name is returned in Traditional Chinese and reads "Digital Credential Wallet Sandbox"
+in English. Whether `code` was written as a number or as a string was not recorded.
+
+### Not exercised
+
+No presentation was produced or verified. The verifier service, revocation, the download and reading of a
+status list, the schema check and the production services were not exercised.
+
 ## Open questions
 
-The ministry source does not settle the following points.
+The ministry source does not settle the following points. Where the sandbox run of December 16, 2026 settles
+a point, or a part of one, the item says so and the rest stays open.
 
 1. **Issuer DID serialization.** The issuer DID is created by the registry service from the public JWK that
    the issuer sends. That service is not in the repository. Which JWK members it embeds (for example whether
    `kid` is included), in which order and with which spacing is unknown. Verifiers parse the embedded text as
-   JSON, so they do not depend on it.
+   JSON, so they do not depend on it. **Answered in part:** the issuer DID of the sandbox credential decoded
+   by the documented steps into a P-256 key, and that key verified the credential's signature (observed:
+   sandbox, December 16, 2026). The members, order and spacing of the embedded text were not recorded.
 2. **Trust registry interface.** The registry is only visible through its callers. The Java verifier models
    `code` as an integer while the wallet compares it with the string `'0'`. How the `data.did` JWT is signed,
-   and by whom, is not shown.
+   and by whom, is not shown. **Answered in part:** the sandbox registry answers a lookup of
+   `/api/did/<issuer DID>` without an access token, with `code` 0 and `data.status` 1 for the sandbox issuer
+   (observed: sandbox, December 16, 2026). The JSON type of `code` and the signing of `data.did` stay open.
 3. **Library decisions.** The exact JSON text of a disclosure, the salt length, the order of the `_sd`
    array, the default `@context`, the removal of `id`, `issuer`, `issuanceDate` and `expirationDate` from `vc`,
    the absence of `iat` and whether the issued string ends with `~` are decided by the SD-JWT and credential
    libraries. They are marked as inferred above and should be confirmed against a real credential.
+   **Answered in part:** the sandbox credential had no `iat`, and its `vc` had none of `id`, `issuer`,
+   `issuanceDate` and `expirationDate` (observed: sandbox, December 16, 2026). The value of `@context` was
+   not recorded. The points about disclosures and the trailing `~` stay open, because no disclosure was seen.
 4. **Claims that stay in clear text.** The SD-JWT encoder keeps a fixed set of claim names undisclosed by
    default. Whether a holder data field with such a name can appear in `credentialSubject` next to `_sd` has
    not been confirmed.
@@ -634,4 +749,16 @@ The ministry source does not settle the following points.
 10. **Wallet applications.** The presentation layout above comes from the Dart SDK. The native Android and
     iOS applications that embed it were not examined, so differences introduced at that level are unknown.
 11. **Real samples.** The repository has no test fixture with a real credential, presentation or status list.
-    The example in this document is synthetic.
+    The example in this document is synthetic. **Answered in part:** the header and payload members of one
+    sandbox credential were compared with this document, and the credential verified with this library
+    (observed: sandbox, December 16, 2026). It is not stored in the repository. No real disclosure,
+    presentation or status list has been examined.
+12. **When a suspension entry appears.** The issuer source gives every newly issued credential a revocation
+    entry and a suspension entry. The sandbox credential carried a revocation entry only (observed: sandbox,
+    December 16, 2026). Whether the sandbox runs other code than the commit read for this document, whether
+    the suspension entry depends on the credential type or on a setting, and what production credentials
+    carry are not known.
+13. **What the issuer's lookup call returns.** **Answered:** the lookup of an issued credential returns the
+    JWS without disclosures, in the source (source: `VC/service/CredentialService.java` `queryByNonce`) and
+    in the sandbox (observed: sandbox, December 16, 2026). A credential with its disclosures can only be
+    taken from the wallet's side of the issuance exchange or from a presentation.

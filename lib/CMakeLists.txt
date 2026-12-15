@@ -4,6 +4,7 @@ SET (TWDIW_VERIFY_SOURCES
   src/crypto/sha256.c
   src/encoding/base64url.c
   src/jose/jwk.c
+  src/jose/jws.c
   src/json/json.c)
 
 # HACL* is vendored, formally verified code. It is built apart from the library sources so it
@@ -76,6 +77,7 @@ IF (TESTING_ENABLED)
     tests/crypto/sha256.cpp
     tests/encoding/base64url.cpp
     tests/jose/jwk.cpp
+    tests/jose/jws.cpp
     tests/json/json.cpp)
 
   TARGET_LINK_LIBRARIES (twdiw-verify-tests PRIVATE twdiw-verify GTest::gtest GTest::gtest_main)

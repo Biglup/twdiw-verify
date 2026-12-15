@@ -366,6 +366,7 @@ schema，以及狀態清單與金鑰的下載，仍由呼叫端負責，詳見[�
 | 語言 | 狀態 |
 |------|------|
 | TypeScript 與 JavaScript | 已可使用，位於 [bindings/typescript](bindings/typescript)：以 WebAssembly 執行本函式庫，可用於 Node、瀏覽器、Deno 與 Bun。 |
+| Python | 已可使用，位於 [bindings/python](bindings/python)：安裝套件時把本函式庫編譯成擴充模組，可用於 Python 3.10 以上的版本。 |
 | 其他語言 | 規劃中。 |
 
 ### 在命令列使用

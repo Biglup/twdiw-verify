@@ -6,6 +6,7 @@ none away: it hands the input to the C library and gives back what the library a
 | Language | Folder | State |
 |----------|--------|-------|
 | TypeScript and JavaScript | [typescript](typescript) | Available. Runs the library as WebAssembly in Node, browsers, Deno and Bun. |
+| Python | [python](python) | Available. Compiles the library into an extension module when the package is installed. |
 
 Bindings for other languages are planned.
 
@@ -41,3 +42,23 @@ Bindings for other languages are planned.
    the `get_work_size` and `get_json_size` functions give, and both are released on every path.
 10. **Initialize before threads.** Where the language has threads, the binding calls
     `twdiw_simple_initialize` once, from one thread, before any other thread can reach the library.
+
+## Conventions of the typed interface
+
+The rules above say what a binding does. These say how its interface is spelled, so that a caller who knows
+one binding knows the next. A new binding follows them.
+
+1. **One member holds what was verified.** Every result carries the validity, the error name, the error
+   code, the message and the document. On success the verified data is reached through one member named for
+   what was verified: `credential` for a credential and `presentation` for a presentation. That member is
+   absent or null whenever the result is not valid. The result of a status list check has no such member,
+   because one boolean is all it tells: it carries `set` next to the common fields, and `set` is true on every
+   failure. A language whose idiom is a discriminated union may put the fields of the verified data directly
+   on the valid result instead, as the TypeScript binding does.
+2. **Options keep the polarity and the meaning of the C layer.** They are skip audience check, skip nonce
+   check, clock skew, now and maximum input length, spelled in the casing of the language, such as
+   `skip_audience_check` and `skipAudienceCheck`. The two switches are off unless the caller sets them, and
+   setting one skips its check. A binding does not turn a switch around, as a `check_audience` option would,
+   and does not give an option another name.
+3. **The raw JSON is always available.** Every result hands out the document exactly as the library wrote it,
+   as bytes or as an exact string. It is never built again from the typed result.

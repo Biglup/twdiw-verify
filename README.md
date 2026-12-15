@@ -406,6 +406,7 @@ follow.
 | Language | State |
 |----------|-------|
 | TypeScript and JavaScript | Available in [bindings/typescript](bindings/typescript): the library as WebAssembly, for Node, browsers, Deno and Bun. |
+| Python | Available in [bindings/python](bindings/python): the library compiled into an extension module when the package is installed, for Python 3.10 and newer. |
 | Other languages | Planned. |
 
 ### From the command line

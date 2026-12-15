@@ -1,0 +1,59 @@
+name: TypeScript Binding
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'bindings/typescript/**'
+      - 'lib/**'
+      - 'testdata/**'
+      - '.github/workflows/binding-typescript.yml'
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+    paths:
+      - 'bindings/typescript/**'
+      - 'lib/**'
+      - 'testdata/**'
+      - '.github/workflows/binding-typescript.yml'
+env:
+  EMSCRIPTEN_VERSION: 4.0.10
+jobs:
+  build_and_test:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.11.1', '22', '24']
+    defaults:
+      run:
+        working-directory: bindings/typescript
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021 # v14
+        with:
+          version: ${{ env.EMSCRIPTEN_VERSION }}
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install Dependencies
+        run: |
+          node --version
+          emcc --version
+          npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Type Check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test

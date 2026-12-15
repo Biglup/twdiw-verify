@@ -3,3 +3,4 @@ lib/external/** linguist-vendored
 
 * text=auto
 *.sh text eol=lf
+testdata/** text eol=lf

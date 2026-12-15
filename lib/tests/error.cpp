@@ -38,6 +38,11 @@ TEST(twdiw_error_to_string, describesEveryKnownCode)
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_INVALID_SIGNATURE), "Invalid signature.");
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_UNSUPPORTED), "Unsupported algorithm or feature.");
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_ELEMENT_NOT_FOUND), "Element not found.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_NOT_YET_VALID), "Not yet valid.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_EXPIRED), "Expired.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_HOLDER_MISMATCH), "Holder key mismatch.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_AUDIENCE_MISMATCH), "Audience mismatch.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_NONCE_MISMATCH), "Nonce mismatch.");
 }
 
 TEST(twdiw_error_to_string, describesUnknownCodes)

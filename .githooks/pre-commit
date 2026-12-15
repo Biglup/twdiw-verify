@@ -110,6 +110,11 @@ do
         continue;
     fi
 
+    # ignore vendored third-party code, which keeps the style of its upstream
+    if [[ "$file" == lib/external/* ]]; then
+        continue;
+    fi
+
     # clang-format our sourcefile, create a patch with diff and append it to our $patch
     # The sed call is necessary to transform the patch from
     #    --- $file timestamp

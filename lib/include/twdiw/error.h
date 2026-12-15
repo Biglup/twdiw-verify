@@ -68,7 +68,22 @@ typedef enum
   /**
    * \brief The input is not a valid encoding.
    */
-  TWDIW_ERROR_DECODING = 5
+  TWDIW_ERROR_DECODING = 5,
+
+  /**
+   * \brief The signature does not match the signed data and the key.
+   */
+  TWDIW_ERROR_INVALID_SIGNATURE = 6,
+
+  /**
+   * \brief The input uses an algorithm or feature the library does not support.
+   */
+  TWDIW_ERROR_UNSUPPORTED = 7,
+
+  /**
+   * \brief The requested element is not present.
+   */
+  TWDIW_ERROR_ELEMENT_NOT_FOUND = 8
 } twdiw_error_t;
 
 /**

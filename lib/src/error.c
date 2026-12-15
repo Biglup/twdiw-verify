@@ -52,6 +52,15 @@ twdiw_error_to_string(const twdiw_error_t error)
     case TWDIW_ERROR_DECODING:
       message = "Invalid encoding.";
       break;
+    case TWDIW_ERROR_INVALID_SIGNATURE:
+      message = "Invalid signature.";
+      break;
+    case TWDIW_ERROR_UNSUPPORTED:
+      message = "Unsupported algorithm or feature.";
+      break;
+    case TWDIW_ERROR_ELEMENT_NOT_FOUND:
+      message = "Element not found.";
+      break;
     default:
       message = "Unknown error.";
       break;

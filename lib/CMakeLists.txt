@@ -1,14 +1,47 @@
 SET (TWDIW_VERIFY_SOURCES
   src/error.c
-  src/encoding/base64url.c)
+  src/crypto/es256.c
+  src/crypto/sha256.c
+  src/encoding/base64url.c
 
-ADD_LIBRARY (twdiw-verify ${TWDIW_VERIFY_SOURCES})
+# HACL* is vendored, formally verified code. It is built apart from the library sources so it
+# keeps its own flags: no library warnings and no clang-tidy.
+SET (TWDIW_HACL_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/hacl)
+
+SET (TWDIW_HACL_INCLUDE_DIRS
+  ${TWDIW_HACL_DIR}
+  ${TWDIW_HACL_DIR}/karamel/include
+  ${TWDIW_HACL_DIR}/karamel/krmllib/dist/minimal)
+
+ADD_LIBRARY (twdiw-hacl OBJECT
+  ${TWDIW_HACL_DIR}/Hacl_Hash_SHA2.c
+  ${TWDIW_HACL_DIR}/Hacl_P256.c)
+
+TARGET_INCLUDE_DIRECTORIES (twdiw-hacl SYSTEM PRIVATE ${TWDIW_HACL_INCLUDE_DIRS})
+TARGET_COMPILE_DEFINITIONS (twdiw-hacl PRIVATE _DEFAULT_SOURCE)
+
+IF (NOT MSVC)
+  TARGET_COMPILE_OPTIONS (twdiw-hacl PRIVATE -w)
+ENDIF ()
+
+SET_TARGET_PROPERTIES (twdiw-hacl PROPERTIES POSITION_INDEPENDENT_CODE ON C_CLANG_TIDY "")
+
+ADD_LIBRARY (twdiw-verify ${TWDIW_VERIFY_SOURCES} $<TARGET_OBJECTS:twdiw-hacl>)
 
 TARGET_INCLUDE_DIRECTORIES (twdiw-verify PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 
+TARGET_INCLUDE_DIRECTORIES (twdiw-verify SYSTEM PRIVATE ${TWDIW_HACL_INCLUDE_DIRS})
+TARGET_COMPILE_DEFINITIONS (twdiw-verify PRIVATE _DEFAULT_SOURCE)
+
 TARGET_COMPILE_OPTIONS (twdiw-verify PRIVATE ${TWDIW_C_WARNINGS})
+
+# HACL* declares the message it hashes as non-const, so the SHA-256 wrapper has to cast the
+# qualifier away. See MISRA.md, rule 11.8.
+IF (NOT MSVC)
+  SET_SOURCE_FILES_PROPERTIES (src/crypto/sha256.c PROPERTIES COMPILE_OPTIONS -Wno-cast-qual)
+ENDIF ()
 
 IF (COVERAGE_ENABLED)
   TARGET_COMPILE_OPTIONS (twdiw-verify PRIVATE --coverage -O0 -g)
@@ -17,6 +50,7 @@ ENDIF ()
 
 IF (CMAKE_BUILD_TYPE STREQUAL "Fuzz")
   TARGET_COMPILE_OPTIONS (twdiw-verify PRIVATE -g -O1 -fsanitize=fuzzer-no-link,address,undefined)
+  TARGET_COMPILE_OPTIONS (twdiw-hacl PRIVATE -g -O1 -fsanitize=fuzzer-no-link,address,undefined)
 ENDIF ()
 
 IF (CLANG_TIDY_ENABLED)
@@ -36,7 +70,9 @@ IF (TESTING_ENABLED)
 
   ADD_EXECUTABLE (twdiw-verify-tests
     tests/error.cpp
-    tests/encoding/base64url.cpp)
+    tests/crypto/es256.cpp
+    tests/crypto/sha256.cpp
+    tests/encoding/base64url.cpp
 
   TARGET_LINK_LIBRARIES (twdiw-verify-tests PRIVATE twdiw-verify GTest::gtest GTest::gtest_main)
 

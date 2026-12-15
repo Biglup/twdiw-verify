@@ -5,8 +5,10 @@ through the command line tool.
 
 **Part of this guide has been exercised against the sandbox, and part of it has not.** On December 16, 2026
 one credential was issued by the sandbox, read back and run through the tool, and its issuer was looked up in
-the trust registry. No presentation has been taken from the sandbox, so the checks of disclosures and of
-presentations have only been run on synthetic data, built from the layout in
+the trust registry. Its status list and the key set of that list were downloaded and run through the tool
+with it. No presentation has been taken from the sandbox, no credential was revoked there and no status list
+with a set bit was seen, so the checks of disclosures and of presentations, and what the tool does for a
+revoked credential, have only been run on synthetic data, built from the layout in
 [credential-format.md](credential-format.md). Every step below carries one of two marks:
 
 - **Exercised** means the step was run. The mark says with what: with the synthetic files in
@@ -295,8 +297,8 @@ The last line is the answer:
 | Last line | Exit code | Meaning |
 |-----------|-----------|---------|
 | `RESULT: VALID` | 0 | Every offline check passed. |
-| `RESULT: INVALID (<reason>)` | 1 | The library refused the input. Nothing from the input is printed. |
-| An `error:` line and no `RESULT` line | 2 | The verification was not run: bad arguments, a file that cannot be read, an empty input, one that is too large, or an input that is neither a credential nor a presentation. |
+| `RESULT: INVALID (<reason>)` | 1 | The library refused the input, and nothing from the input is printed. Or the input passed and a status list given with `--status-list` makes it invalid: the reason then starts with `Revoked`, `Suspended` or `Status unknown`, see step 6. |
+| An `error:` line and no `RESULT` line | 2 | The verification was not run: bad arguments, a file that cannot be read, an empty input, one that is too large, an input that is neither a credential nor a presentation, a status list file that holds no status list, or a status key file the key cannot be taken from. |
 
 The tool decides whether the input is a credential or a presentation unless `--credential` or `--presentation`
 says so. When it decides and the input is not even a JWS in compact serialization, for example because the
@@ -323,8 +325,8 @@ likely to differ. The reasons that are most useful to report:
 ## Step 6: do the checks the tool does not do
 
 A `VALID` result means the input is authentic and well formed. The tool does not use the network, so it does
-not check issuer trust, revocation, suspension or the credential schema, and it says so on every run. To
-finish by hand:
+not check issuer trust or the credential schema, it checks revocation and suspension only against status
+lists that are given to it in files, and it says on every run what it left unchecked. To finish by hand:
 
 - **Issuer trust.** **Exercised** against the sandbox on December 16, 2026. The tool prints the issuer DID.
   The lookup is an HTTP GET of `<registry URL>/<issuer DID>` and takes no access token:
@@ -337,15 +339,75 @@ finish by hand:
   on chain, 2, revoked, and 3, failed qualification. For the issuer of the sandbox credential the answer had
   `code` 0, `data.status` 1 and the name of the issuer's organization, which is in Traditional Chinese and
   reads "Digital Credential Wallet Sandbox" in English.
-- **Revocation and suspension.** **Untested.** The tool prints the list URL, the index and the purpose of
-  every status entry. The sandbox credential carried one entry, for revocation, with a list address of the
-  form `https://issuer-vc.wallet.gov.tw/api/status-list/<vcUid>/r0`, and no suspension entry. The list was
-  not downloaded. From the ministry's source code, the list URL answers with
-  `{"statusList": "<status list JWT>"}`. The bit string is in `vc.credentialSubject.encodedList` of that JWT:
-  standard base64 of a GZIP stream. The bit for index `i` is in byte `i / 8`, with `i % 8 = 0` as the most
-  significant bit. A bit of 1 means revoked in a revocation list and suspended in a suspension list. The
-  signature of the status list has to be verified as well, with the key set at the `jku` of its header. The
-  tool cannot verify a status list.
+- **Revocation and suspension.** **Exercised** against the sandbox on December 16, 2026 for one revocation
+  list in which no bit was set, and with the synthetic files. **Untested** against the sandbox for a list with
+  a set bit and for a suspension list.
+  The tool prints the list URL, the index and the purpose of every status entry. The sandbox credential
+  carried one entry, for revocation, with a list address of the form
+  `https://issuer-vc.wallet.gov.tw/api/status-list/<vcUid>/r0`, and no suspension entry. The tool does not
+  download the list, but it checks a list that is given to it in a file. The three steps below were run once
+  for that entry. The tool printed `Status: bit 0, not set in status list 1` under it and ended with
+  `RESULT: VALID`.
+
+  1. Download the list of each status entry. The list URL takes no access token and answers with
+     `{"statusList": "<status list JWT>"}`:
+
+     ```bash
+     curl --silent --show-error "<List URL of the status entry>" --output status-list-r0.json
+     ```
+
+  2. Download the key set the list is signed with. The header of the status list JWT names its address in
+     `jku` and the key in it in `kid`. From the source code the address is `api/keys` under the base path of
+     the issuer, the same address the `jku` of the sandbox credential named, and the answer is
+     `{"keys": [<issuer public JWK>, <status list public JWK>]}`. The address takes no access token. In the
+     sandbox the answer held two P-256 keys with the key ids `key-1` and `key-2`, and the list named `key-2`:
+
+     ```bash
+     curl --silent --show-error "https://issuer-vc.wallet.gov.tw/api/keys" --output status-keys.json
+     ```
+
+     Whether that address is the right one for a given list is for you to check against the `jku` of the
+     list. The tool does not read `jku`. It takes the key set as given, so the answer it gives is only as
+     good as the place the key set came from.
+
+  3. Run the tool with both files. Give `--status-list` once for each list:
+
+     ```bash
+     ./build/tools/twdiw-verify-cli credential.txt --status-list status-list-r0.json --status-key status-keys.json
+     ```
+
+     The tool takes the key whose key id is the `kid` of the list header from the key set, or the one named
+     with `--status-kid`. It verifies the signature of each list, its validity period, and that it is the
+     list of the entry by its address and its purpose, then reads the bit. Under each status entry a line
+     says what was found:
+
+     | Line | Meaning |
+     |------|---------|
+     | `Status: bit 0, not set in status list <n>` | The credential is not revoked, or not suspended, according to that list. |
+     | `Status: bit 1, SET in status list <n>` | The credential is revoked or suspended. The result is `INVALID`. |
+     | `Status: UNKNOWN, status list <n> was refused (<reason>)` | The list did not pass, so the status is not known. The result is `INVALID`. |
+     | `Status lists: <n> of the lists given are the list of this entry. The bit is set when any of them has it set.` | More than one file holds the list of the entry. All of them were read, and the line above it reports the bit as set when any of them has it set. |
+     | `Status: NOT CHECKED, none of the status lists given is the list of this entry` | No file given holds the list with the address and the purpose of the entry. The result is not changed, and the notice at the end counts the entry. |
+
+     The run with the synthetic files, from the folder `tools/twdiw-verify-cli/tests/fixtures`, is:
+
+     ```bash
+     ../../../../build/tools/twdiw-verify-cli credential.txt --now 1781000000 \
+       --status-list status-list-revocation.json --status-list status-list-suspension.txt \
+       --status-key status-keys.json
+     ```
+
+  A status list of the issuer is valid for one day, so download it shortly before the run. A list that is
+  refused as `Expired.` is an old download. A list refused as `Invalid signature.` was verified with a key
+  that did not sign it: check that the key set is the one at the `jku` of the list and that `--status-kid`,
+  if given, names the status list key and not the issuer key. A refusal as `Invalid encoding.` or
+  `Status list mismatch.` on a real list is most likely a difference between the layout this library was
+  written from and what the sandbox serves, and is worth reporting: one real status list has been examined,
+  a revocation list with no bit set.
+
+  What the bit string looks like, for a check by hand: it is in `vc.credentialSubject.encodedList` of the
+  JWT, as standard base64 of a GZIP stream. The bit for index `i` is in byte `i / 8`, with `i % 8 = 0` as the
+  most significant bit. A bit of 1 means revoked in a revocation list and suspended in a suspension list.
 - **Schema.** **Untested.** The tool prints the schema identifier, which is the address of a JSON Schema to
   check the disclosed claims against. In the sandbox credential it was an address under
   `https://frontend-uat.wallet.gov.tw/api/schema/`. It was not downloaded.
@@ -396,6 +458,11 @@ The issuer service revokes a credential at `PUT /api/credential/<cid>/revocation
 header. `<cid>` is the last path segment of the `jti` of the credential, which the tool prints as
 `Credential id`. The API description lists `revocation` as the only action, says the answer holds
 `credentialStatus` with the value `REVOKED`, and says a revocation cannot be undone.
+
+A credential revoked this way is the test the status list check still needs: download its revocation list
+again after the call, as in step 6, and run the tool with it. The expected last line is
+`RESULT: INVALID (Revoked: the bit of a revocation entry is set in its status list.)`. How long the issuer
+takes to publish a list with the new bit is not known.
 
 ### Production
 

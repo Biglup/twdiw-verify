@@ -3,18 +3,28 @@
 This guide describes how to run a credential or a presentation from the Ministry of Digital Affairs sandbox
 through the command line tool.
 
-**Most of this guide is untested.** The library has so far been run only against synthetic credentials, built
-from the layout in [credential-format.md](credential-format.md). Nobody has yet taken a credential from the
-sandbox and run it through the tool. Every step below carries one of two marks:
+**Part of this guide has been exercised against the sandbox, and part of it has not.** On December 16, 2026
+one credential was issued by the sandbox, read back and run through the tool, and its issuer was looked up in
+the trust registry. No presentation has been taken from the sandbox, so the checks of disclosures and of
+presentations have only been run on synthetic data, built from the layout in
+[credential-format.md](credential-format.md). Every step below carries one of two marks:
 
-- **Exercised** means the step was run as written, with the synthetic files in
-  `tools/twdiw-verify-cli/tests/fixtures`.
-- **Untested** means the step is written from the ministry's source code or from general knowledge of the
-  sandbox, and was not run. Expect to adapt it.
+- **Exercised** means the step was run. The mark says with what: with the synthetic files in
+  `tools/twdiw-verify-cli/tests/fixtures`, or against the sandbox on December 16, 2026. A sandbox step was
+  run once, with one account and one credential.
+- **Untested** means the step is written from the ministry's source code or from the API descriptions the
+  sandbox publishes, and was not run. Expect to adapt it.
 
-The guide names no sandbox API call and no address other than the ministry's `wallet.gov.tw` domain, because
-none has been confirmed. The only endpoints it cites are the ones [credential-format.md](credential-format.md)
-documents from the ministry's source code.
+The sandbox publishes a description of the calls of each service on a Swagger page:
+
+| Service | Base address | Swagger page |
+|---------|--------------|--------------|
+| Issuer | `https://issuer-sandbox.wallet.gov.tw` | `https://issuer-sandbox.wallet.gov.tw/swaggerui/` |
+| Verifier | `https://verifier-sandbox.wallet.gov.tw` | `https://verifier-sandbox.wallet.gov.tw/swaggerui/` |
+
+The calls in this guide are the ones those two descriptions list. The sandbox can change, so read the pages
+before you rely on a call. This guide covers the sandbox only. Nothing in it was run against the production
+services.
 
 If you run an untested step, a report of what worked and what did not is welcome. Read
 [What to share and what not to share](#what-to-share-and-what-not-to-share) first.
@@ -30,32 +40,36 @@ If you run an untested step, a report of what worked and what did not is welcome
 
   **Exercised.**
 
-- An account on the wallet sandbox, which the ministry runs under `wallet.gov.tw`. **Untested.** How to
-  register, and what an account is allowed to do, is described by the ministry and not here.
-- The wallet application on a phone, set up for the sandbox, if you want a presentation made by a wallet.
-  **Untested.**
+- An account on the wallet sandbox, which the ministry runs under `wallet.gov.tw`. How to register, and what
+  an account is allowed to do, is described by the ministry and not here. A general account was used for the
+  steps marked as exercised against the sandbox.
+- The wallet application on a phone, set up for the sandbox. It receives the credential in step 3.
+  **Exercised** against the sandbox on December 16, 2026. How to set the application up is described by the
+  ministry and not here.
 
 ## Step 1: keep access tokens out of the repository
 
-The sandbox gives an account access tokens for its issuer and verifier services. **Untested**: how many
-tokens an account gets and what each of them is for are not confirmed. The addresses of the sandbox services
-are not confirmed either, so the example below names no host and leaves them empty.
+The sandbox gives an account one access token for the issuer service and another for the verifier service.
+The API descriptions say that each token arrives in the account activation message of its service, and that
+the two are not interchangeable. Both services take the token in an HTTP header named `Access-Token`.
+**Exercised** against the sandbox on December 16, 2026 for the issuer token. **Untested** for the verifier
+token.
 
-Keep the tokens, and the addresses once you know them, in a file named `.env` at the root of your working copy
-and nowhere else:
+Keep the tokens and the addresses in a file named `.env` at the root of your working copy and nowhere else:
 
 ```bash
 TWDIW_ISSUER_ACCESS_TOKEN=
 TWDIW_VERIFIER_ACCESS_TOKEN=
-TWDIW_ISSUER_API_URL=
-TWDIW_VERIFIER_API_URL=
-TWDIW_REGISTRY_URL=
+TWDIW_ISSUER_API_URL=https://issuer-sandbox.wallet.gov.tw
+TWDIW_VERIFIER_API_URL=https://verifier-sandbox.wallet.gov.tw
+TWDIW_REGISTRY_URL=https://frontend-uat.wallet.gov.tw/api/did
 ```
 
 `TWDIW_ISSUER_ACCESS_TOKEN` and `TWDIW_VERIFIER_ACCESS_TOKEN` are the tokens. `TWDIW_ISSUER_API_URL` and
 `TWDIW_VERIFIER_API_URL` are the base addresses of the issuer and verifier services, and `TWDIW_REGISTRY_URL`
-is the address of the trust registry that step 5 queries. **Untested**: the values of all three addresses are
-unconfirmed. Fill them in from what the sandbox shows your account.
+is the address of the trust registry that step 6 queries. The issuer address and the registry address
+answered the calls in this guide on December 16, 2026. The verifier address is the one its API description
+names, and no call was made to it.
 
 `.env` and `.env.*` are listed in `.gitignore`. Check that git ignores the file before you put a token in it:
 
@@ -76,62 +90,156 @@ Rules that have no exception:
 The tool does not read `.env` and needs neither a token nor an address. They are only for talking to the
 sandbox.
 
-## Step 2: obtain a credential or a presentation
+The examples below load the file into the environment of the shell first, so that no token is typed on a
+command line or written into a script:
 
-**Untested.** What you need to end up with is one of two strings. Their layout is described in
-[credential-format.md](credential-format.md).
+```bash
+set -a
+. ./.env
+set +a
+```
 
-A credential is what the issuer returns to the wallet at the end of the issuance exchange:
+Do not add `--verbose` or `--trace` to the `curl` commands of this guide, and do not run them under `set -x`:
+each of those prints the `Access-Token` header.
+
+## Step 2: create a credential type in the issuer console
+
+**Exercised** against the sandbox on December 16, 2026.
+
+A credential is issued from a template that the account defines in the sandbox console:
+
+1. In the issuer module, open VC management, then VC creation management.
+2. Create a template. The one used for this guide was given a template code, a display name, a validity
+   period, IAL level 1 and two custom fields restricted to letters and digits.
+3. Open the details page of the template and copy the value labeled "Document type (credentialType)". For a
+   general account it is the template code prefixed with `00000000_`.
+
+That prefixed value is the `vcUid` the issuance call takes. The bare template code is not.
+
+All general accounts belong to one organization, which the console shows as "General Account Organization",
+and the templates of other general accounts are listed in the same view. The console is in Traditional
+Chinese, and the labels above are given in English. Treat everything you enter as visible to other accounts:
+use an invented template name, invented field names and invented values only.
+
+## Step 3: issue a credential to the wallet
+
+**Exercised** against the sandbox on December 16, 2026. The call was made once, with two fields. The commands
+show one way to write it.
+
+The issuance call is `POST /api/qrcode/data` on the issuer service, with the `Access-Token` header and a
+JSON body:
+
+| Member | Content |
+|--------|---------|
+| `vcUid` | The value from step 2 |
+| `fields` | An array with one `{"ename": "<field name>", "content": "<value>"}` object for each field of the template |
+| `issuanceDate` | Optional. The API description gives it as `yyyyMMdd`. Not used in the run. |
+| `expiredDate` | Optional. The API description gives it as `yyyyMMdd`. Not used in the run. |
+
+```bash
+mkdir -p ~/twdiw-samples
+
+curl --silent --show-error --request POST "$TWDIW_ISSUER_API_URL/api/qrcode/data" \
+  --header "Access-Token: $TWDIW_ISSUER_ACCESS_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data '{
+    "vcUid": "<vcUid>",
+    "fields": [
+      {"ename": "<name of field 1>", "content": "<value of field 1>"},
+      {"ename": "<name of field 2>", "content": "<value of field 2>"}
+    ]
+  }' \
+  --output ~/twdiw-samples/issue.json
+```
+
+The answer has the HTTP status 201 and three members:
+
+| Member | Content |
+|--------|---------|
+| `transactionId` | The identifier to read the credential back with in step 4. Keep it. |
+| `qrCode` | The QR code for the wallet, as a PNG image in a data URL |
+| `deepLink` | A link that opens the wallet application on a phone |
+
+Scan the QR code with the wallet application and accept the credential there. One way to get the image out of
+the answer, if `jq` is installed:
+
+```bash
+jq -r .qrCode ~/twdiw-samples/issue.json | sed 's/^data:image\/png;base64,//' | base64 -d \
+  > ~/twdiw-samples/issue-qr.png
+```
+
+The issuer service has a second issuance call, `POST /api/qrcode/nodata`, whose body holds `vcUid` only.
+**Untested.**
+
+## Step 4: read the credential back
+
+**Exercised** against the sandbox on December 16, 2026.
+
+After the wallet has scanned the QR code, the issuer service returns the credential at
+`GET /api/credential/nonce/<transactionId>`, with the `Access-Token` header and the `transactionId` of
+step 3:
+
+```bash
+curl --silent --show-error "$TWDIW_ISSUER_API_URL/api/credential/nonce/<transactionId>" \
+  --header "Access-Token: $TWDIW_ISSUER_ACCESS_TOKEN" \
+  --output ~/twdiw-samples/lookup.json
+```
+
+The answer has the HTTP status 200 and is an object with one member, `credential`. The API description says
+the call answers with an error until the wallet has scanned the QR code. That case is **untested**.
+
+**What this call returns is the signed part of the credential, without its disclosures.** A credential as the
+wallet receives it has this layout, described in [credential-format.md](credential-format.md):
 
 ```
 <header>.<payload>.<signature>~<disclosure 1>~<disclosure 2>~...~<disclosure n>
 ```
 
-A presentation is the single JWT the wallet sends to a verifier:
+The value of `credential` was the first part only:
 
 ```
 <header>.<payload>.<signature>
 ```
 
-Ways to get one, none of them exercised:
+It has no `~` and no disclosure. The disclosures, which hold the values of the fields, are delivered to the
+wallet and are not returned by this call. The consequences:
 
-- **A presentation, from a verifier you control.** The wallet posts the presentation to the `response_uri` of
-  the verifier's request, as the form field `vp_token`. If your sandbox account lets you receive that request
-  at your own address, save the value of `vp_token`. Also record the `client_id` and the `nonce` of the request
-  your verifier sent: the tool needs both to check the presentation.
-- **A presentation, from the ministry's verifier service.** The ministry's verifier validates presentations
-  at `POST /api/presentation/validation`. Whether the sandbox gives an account the presentation it received,
-  and not only the result of validating it, is not confirmed.
-- **A credential, from the issuance exchange.** The credential is in the answer the issuer gives the wallet.
-  Whether the sandbox shows that answer to an account, or whether it can only be seen by running the wallet's
-  side of the exchange yourself, is not confirmed.
-- **A credential, out of a presentation.** Each entry of `vp.verifiableCredential` in the payload of a
-  presentation is a credential, with only the disclosures the holder chose. The tool already verifies each of
-  them when it verifies the presentation, so there is no need to split them out.
+- The tool can verify this string: the signature, the type, the validity period and the holder binding do not
+  depend on the disclosures.
+- The tool shows no disclosed claims for it, and its check of disclosures against the digests in `_sd` has
+  nothing to work on.
+- Checking disclosures on real data needs a credential with its disclosures, which in practice means a
+  presentation. See step 7.
+
+Put the string in a text file, alone:
+
+```bash
+jq -r .credential ~/twdiw-samples/lookup.json > ~/twdiw-samples/credential.txt
+```
+
+The tool ignores white space before and after the string, so a final line feed does no harm. Line breaks
+inside the string do: it must be on one line. The tool refuses an input larger than 256 KiB.
+
+Keep these files outside the working copy, so they cannot be committed by accident. The examples use
+`~/twdiw-samples`. The files in `tools/twdiw-verify-cli/tests/fixtures` have the same form, one string
+followed by a line feed, and are read by the tool in its tests. **Exercised** with the synthetic files.
 
 A credential made for the sandbox still names a holder key and holds whatever data was typed into it. Use
 made up data when you create one.
 
-## Step 3: save it to a file
-
-Put the string in a text file, alone. The tool ignores white space before and after it, so a final line feed
-does no harm. Line breaks inside the string do: it must be on one line.
-
-Keep the file outside the working copy, so it cannot be committed by accident. The examples below use
-`~/twdiw-samples/credential.txt` and `~/twdiw-samples/presentation.txt`.
-
-**Untested** with a sandbox credential. The files in `tools/twdiw-verify-cli/tests/fixtures` have the same
-form, one string followed by a line feed, and are read by the tool in its tests. **Exercised.**
-
-The tool refuses an input larger than 256 KiB.
-
-## Step 4: run the tool
+## Step 5: run the tool
 
 A credential:
 
 ```bash
 ./build/tools/twdiw-verify-cli ~/twdiw-samples/credential.txt
 ```
+
+**Exercised** against the sandbox on December 16, 2026, with the string from step 4 and a tool built from the
+main branch. The last line was `RESULT: VALID`, with no disclosed claims. The issuer key that the tool reads
+from the `did:key` identifier in `iss` verified the ES256 signature, and the checks of the type header, of the
+validity period and of the holder binding passed. The check of disclosures was not exercised, because the
+input held none.
 
 A presentation that answers a request, with the `client_id` and the `nonce` of that request:
 
@@ -153,8 +261,8 @@ The tool reads the standard input when no file is named:
 ./build/tools/twdiw-verify-cli < ~/twdiw-samples/credential.txt
 ```
 
-All four forms are **exercised** with the synthetic files, and **untested** with anything from the sandbox.
-To see the tool work before you have a sandbox credential:
+All four forms are **exercised** with the synthetic files. The two presentation forms are **untested** with
+anything from the sandbox. To see the tool work before you have a sandbox credential:
 
 ```bash
 cd tools/twdiw-verify-cli/tests/fixtures
@@ -199,10 +307,10 @@ validity period was compared with. The `Clock skew allowed` line under it shows 
 that was used.
 
 An `INVALID` result on a real sandbox credential is not proof that the credential is bad. The library was
-written from the ministry's source code and has not met a real credential, so the first thing to suspect is a
-difference between that reading and what the sandbox issues. The open questions at the end of
-[credential-format.md](credential-format.md) list the points most likely to differ. The reasons that are most
-useful to report:
+written from the ministry's source code and has met one real credential, of one type, without its
+disclosures. The first thing to suspect is still a difference between that reading and what the sandbox
+issues. The open questions at the end of [credential-format.md](credential-format.md) list the points most
+likely to differ. The reasons that are most useful to report:
 
 | Reason | What it suggests |
 |--------|------------------|
@@ -212,26 +320,87 @@ useful to report:
 | `Element not found.` | A disclosure has no digest in `_sd`. The digest computation may differ from the issuer's. |
 | `Expired.` or `Not yet valid.` | The time is outside the validity period. Check the system clock, try again with `--clock-skew 30` if the wallet clock may be ahead, then see the open question about time zones. |
 
-## Step 5: do the checks the tool does not do
+## Step 6: do the checks the tool does not do
 
 A `VALID` result means the input is authentic and well formed. The tool does not use the network, so it does
 not check issuer trust, revocation, suspension or the credential schema, and it says so on every run. To
-finish by hand, all **untested**:
+finish by hand:
 
-- **Issuer trust.** The tool prints the issuer DID. The lookup is an HTTP GET of
-  `<registry URL>/<issuer DID>`, where the registry URL ends in `/api/did/`. The wallet uses
-  `<registry host>/api/did/<issuer DID>`. The answer is a JSON object, and the integer `data.status` in it must
-  be 1. The other values are 0, not yet on chain, 2, revoked, and 3, failed qualification. Which host serves
-  the registry of the sandbox is not confirmed.
-- **Revocation and suspension.** The tool prints the list URL, the index and the purpose of every status
-  entry. The list URL has the form `<base path>api/status-list/<credential type>/<group>` and answers with
+- **Issuer trust.** **Exercised** against the sandbox on December 16, 2026. The tool prints the issuer DID.
+  The lookup is an HTTP GET of `<registry URL>/<issuer DID>` and takes no access token:
+
+  ```bash
+  curl --silent --show-error "$TWDIW_REGISTRY_URL/<issuer DID>"
+  ```
+
+  The answer is a JSON object, and the integer `data.status` in it must be 1. The other values are 0, not yet
+  on chain, 2, revoked, and 3, failed qualification. For the issuer of the sandbox credential the answer had
+  `code` 0, `data.status` 1 and the name of the issuer's organization, which is in Traditional Chinese and
+  reads "Digital Credential Wallet Sandbox" in English.
+- **Revocation and suspension.** **Untested.** The tool prints the list URL, the index and the purpose of
+  every status entry. The sandbox credential carried one entry, for revocation, with a list address of the
+  form `https://issuer-vc.wallet.gov.tw/api/status-list/<vcUid>/r0`, and no suspension entry. The list was
+  not downloaded. From the ministry's source code, the list URL answers with
   `{"statusList": "<status list JWT>"}`. The bit string is in `vc.credentialSubject.encodedList` of that JWT:
   standard base64 of a GZIP stream. The bit for index `i` is in byte `i / 8`, with `i % 8 = 0` as the most
   significant bit. A bit of 1 means revoked in a revocation list and suspended in a suspension list. The
   signature of the status list has to be verified as well, with the key set at the `jku` of its header. The
   tool cannot verify a status list.
-- **Schema.** The tool prints the schema identifier, which is the address of a JSON Schema to check the
-  disclosed claims against.
+- **Schema.** **Untested.** The tool prints the schema identifier, which is the address of a JSON Schema to
+  check the disclosed claims against. In the sandbox credential it was an address under
+  `https://frontend-uat.wallet.gov.tw/api/schema/`. It was not downloaded.
+
+## Step 7: what has not been exercised
+
+Everything in this step is **untested**. The calls are the ones the API descriptions list.
+
+### Presentations
+
+The sandbox verifier service has two calls, both with the `Access-Token` header and the verifier token:
+
+| Call | Input | Answer |
+|------|-------|--------|
+| `GET /api/oidvp/qrcode` | Query parameters `ref`, the code of a verification template defined in the verifier console, and `transactionId`, an identifier of at most 50 characters that the caller makes up and does not reuse | `transactionId`, `qrcodeImage` and `authUri`, a link that opens the wallet application |
+| `POST /api/oidvp/result` | A JSON body `{"transactionId": "<transactionId>"}` | `verifyResult`, `resultDescription`, `transactionId` and `data` |
+
+`data` is a list with one object for each credential presented. Each object has `credentialType` and `claims`,
+a list of objects with `ename`, `cname` and `value`.
+
+**The verifier result does not return the signed presentation.** It gives the outcome of the ministry's own
+verification and the claims in clear text. There is no JWT in it for the tool to verify, so these two calls
+cannot be used to run a presentation through the tool, and they do not show whether this library checks
+real disclosures correctly.
+
+A presentation in signed form is the single JWT the wallet sends to a verifier:
+
+```
+<header>.<payload>.<signature>
+```
+
+Ways that could give one, none of them exercised:
+
+- **A verifier you control.** The wallet posts the presentation to the `response_uri` of the verifier's
+  request, as the form field `vp_token`. If you can make the wallet answer a request that points at your own
+  address, save the value of `vp_token`. Also record the `client_id` and the `nonce` of the request your
+  verifier sent: the tool needs both to check the presentation. Whether the sandbox wallet accepts such a
+  request is not confirmed.
+- **A presentation the wallet makes with no request**, as it does to hand a credential over NFC.
+
+Each entry of `vp.verifiableCredential` in the payload of a presentation is a credential, with only the
+disclosures the holder chose. The tool already verifies each of them when it verifies the presentation, so
+there is no need to split them out.
+
+### Revocation through the API
+
+The issuer service revokes a credential at `PUT /api/credential/<cid>/revocation`, with the `Access-Token`
+header. `<cid>` is the last path segment of the `jti` of the credential, which the tool prints as
+`Credential id`. The API description lists `revocation` as the only action, says the answer holds
+`credentialStatus` with the value `REVOKED`, and says a revocation cannot be undone.
+
+### Production
+
+No production host was contacted. The addresses, the accounts and the tokens of this guide are those of the
+sandbox.
 
 ## What to share and what not to share
 

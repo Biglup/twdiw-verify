@@ -22,6 +22,12 @@ installed.
 The generated header is committed. Run this script again only to change the fixtures:
 
     ./scripts/generate-test-credentials.py lib/tests/fixtures/credentials.h
+
+With a directory as a second argument the script also writes a few of the fixtures as text
+files, one value to a file, for the tests of the command line tool. Those files are committed
+as well:
+
+    ./scripts/generate-test-credentials.py lib/tests/fixtures/credentials.h tools/twdiw-verify-cli/tests/fixtures
 """
 
 import base64
@@ -29,6 +35,7 @@ import copy
 import hashlib
 import hmac
 import json
+import os
 import sys
 
 P = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
@@ -786,10 +793,70 @@ def key_bytes(private_key):
     return "{\n  " + ",\n  ".join(rows) + "\n}"
 
 
+def tampered(text):
+    """Returns a credential whose expiry was moved a year ahead after the issuer signed it."""
+    token, tilde, disclosures = text.partition("~")
+    header, payload, signature = token.split(".")
+    claims = json.loads(decode(payload))
+    claims["exp"] += 365 * 24 * 60 * 60
+
+    return ".".join([header, encode(compact(claims).encode("utf-8")), signature]) + tilde + disclosures
+
+
+def unsafe_characters():
+    """Returns a credential that holds characters a terminal must not be given as they are.
+
+    The credential identifier and the address of the first status list hold invisible
+    characters, which reach the tool decoded. One disclosed claim has a right-to-left override
+    and a delete character, both unescaped, in its name and in its value, and another has one
+    character of every invisible kind in its value.
+    """
+    invisible = "a\u00adb\u180ec\u200bd\u200de\u2060f\u206ag\ufeffh\ufff9i\U000e0001j"
+    claims = [("na\u202eme\u007f", "va\u202elue\u007f"), ("note", invisible)]
+    texts = [disclosure(name, value) for name, value in claims]
+    status = status_entry("revocation", "r\u200d\u2060\ufeff0")
+
+    edit = both(
+        setter(["jti"], ISSUER_BASE + "api/credential/\u200b1"),
+        both(
+            setter(["vc", "credentialStatus"], [status]),
+            setter(["vc", "credentialSubject", "_sd"], sorted(digest_of(text) for text in texts)),
+        ),
+    )
+
+    return credential(edit, disclosed=texts)
+
+
+def text_fixtures():
+    """Returns the name and the content of every text file the command line tool is tested with."""
+    escape_sequence = "\x1b[2J"
+
+    return [
+        ("credential.txt", credential()),
+        ("credential-tampered.txt", tampered(credential())),
+        ("credential-no-disclosures.txt", credential(disclosed=[])),
+        ("credential-control-characters.txt", credential(setter(["jti"], ISSUER_BASE + escape_sequence))),
+        ("credential-unsafe-characters.txt", unsafe_characters()),
+        ("presentation.txt", presentation()),
+        ("presentation-audience.txt", AUDIENCE),
+        ("presentation-nonce.txt", NONCE),
+        ("now.txt", str(NOW)),
+    ]
+
+
+def write_text_fixtures(directory):
+    """Writes the text files into a directory, each value followed by a line feed."""
+    os.makedirs(directory, exist_ok=True)
+
+    for name, content in text_fixtures():
+        with open(os.path.join(directory, name), "w", encoding="utf-8", newline="\n") as output:
+            output.write(content + "\n")
+
+
 def main():
-    """Writes the header named on the command line."""
-    if len(sys.argv) != 2:
-        sys.exit("usage: generate-test-credentials.py <output.h>")
+    """Writes the header named on the command line and, when a directory follows it, the text files."""
+    if len(sys.argv) not in (2, 3):
+        sys.exit("usage: generate-test-credentials.py <output.h> [<text fixture directory>]")
 
     credentials = credential_fixtures()
     presentations = presentation_fixtures()
@@ -835,6 +902,9 @@ def main():
 
     with open(sys.argv[1], "w", encoding="utf-8") as output:
         output.write("".join(parts))
+
+    if len(sys.argv) == 3:
+        write_text_fixtures(sys.argv[2])
 
 
 if __name__ == "__main__":

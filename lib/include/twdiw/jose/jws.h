@@ -101,7 +101,7 @@ TWDIW_EXPORT twdiw_error_t twdiw_jws_parse(const char* token, size_t length, twd
  *
  * Nothing is allocated. The decoded header and its JSON values live on the stack while the
  * header is checked: \ref TWDIW_JWS_MAX_HEADER_SIZE bytes plus a terminator for the text and
- * \ref TWDIW_JWS_MAX_HEADER_VALUES tokens of 48 bytes each for the values, which is about 2.5
+ * \ref TWDIW_JWS_MAX_HEADER_VALUES tokens of 48 bytes each for the values, which is about 2
  * kilobytes on a 64 bit target. The signature check runs after that storage is released.
  *
  * \param[in] jws The token, as split by \ref twdiw_jws_parse.

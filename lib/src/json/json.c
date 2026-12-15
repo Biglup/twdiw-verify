@@ -756,12 +756,18 @@ add_token(
     return TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE;
   }
 
-  const size_t             index  = parser->count;
-  const size_t             parent = (parser->container == NO_CONTAINER) ? index : parser->container;
-  const twdiw_json_token_t token  = { type, start, length, 0U, index + 1U, parent, has_escapes };
+  const size_t        index = parser->count;
+  twdiw_json_token_t* token = &parser->tokens[index];
 
-  parser->tokens[index] = token;
-  parser->count         = index + 1U;
+  token->start       = start;
+  token->length      = length;
+  token->size        = 0U;
+  token->next        = index + 1U;
+  token->parent      = (parser->container == NO_CONTAINER) ? index : parser->container;
+  token->type        = type;
+  token->has_escapes = has_escapes;
+
+  parser->count = index + 1U;
 
   return TWDIW_SUCCESS;
 }

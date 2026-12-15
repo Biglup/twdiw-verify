@@ -77,6 +77,8 @@ IF (TESTING_ENABLED)
 
   ADD_EXECUTABLE (twdiw-verify-tests
     tests/error.cpp
+    tests/twdiw.cpp
+    tests/twdiw_c.c
     tests/verify.cpp
     tests/crypto/es256.cpp
     tests/crypto/sha256.cpp
@@ -87,6 +89,11 @@ IF (TESTING_ENABLED)
     tests/jose/jws.cpp
     tests/json/json.cpp
     tests/sdjwt/sd_jwt.cpp)
+
+  # The C source checks that the umbrella header alone compiles as strict C99.
+  IF (NOT MSVC)
+    SET_SOURCE_FILES_PROPERTIES (tests/twdiw_c.c PROPERTIES COMPILE_OPTIONS "${TWDIW_C_WARNINGS}")
+  ENDIF ()
 
   TARGET_LINK_LIBRARIES (twdiw-verify-tests PRIVATE twdiw-verify GTest::gtest GTest::gtest_main)
 

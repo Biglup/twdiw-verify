@@ -27,6 +27,9 @@
 #include <twdiw/export.h>
 #include <twdiw/jose/jws.h>
 #include <twdiw/json/json.h>
+#include <twdiw/sdjwt/sd_jwt_claim.h>
+#include <twdiw/sdjwt/sd_jwt_disclosure.h>
+#include <twdiw/sdjwt/sd_jwt_view.h>
 #include <twdiw/typedefs.h>
 
 /* CONSTANTS *****************************************************************/
@@ -48,111 +51,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
-
-/**
- * \brief A claim that a disclosure reveals.
- *
- * The parts point into the work buffer given to \ref twdiw_sd_jwt_check_disclosures, so that
- * buffer must outlive the claim and must not be modified while the claim is in use.
- */
-typedef struct
-{
-    /**
-     * \brief The claim name with its escape sequences decoded, as UTF-8 followed by a null
-     *        terminator. A name can hold null characters, so use \c name_length to know where
-     *        it ends.
-     */
-    const char* name;
-
-    /**
-     * \brief Number of characters in \c name, not counting the null terminator.
-     */
-    size_t name_length;
-
-    /**
-     * \brief The claim name as it is written in the disclosure, without its quotes and with its
-     *        escape sequences left as they are. It has no null terminator.
-     */
-    const char* raw_name;
-
-    /**
-     * \brief Number of characters in \c raw_name.
-     */
-    size_t raw_name_length;
-
-    /**
-     * \brief The claim value as the JSON text written in the disclosure. A string value
-     *        includes its quotes. It has no null terminator.
-     */
-    const char* value;
-
-    /**
-     * \brief Number of characters in \c value.
-     */
-    size_t value_length;
-} twdiw_sd_jwt_claim_t;
-
-/**
- * \brief One disclosure of a credential.
- */
-typedef struct
-{
-    /**
-     * \brief The disclosure as transmitted: unpadded base64url text without a null terminator.
-     *        It points into the credential that was parsed.
-     */
-    const char* text;
-
-    /**
-     * \brief Number of characters in \c text.
-     */
-    size_t text_length;
-
-    /**
-     * \brief The claim the disclosure reveals. Every pointer is NULL and every length is zero
-     *        until \ref twdiw_sd_jwt_check_disclosures has accepted the credential.
-     */
-    twdiw_sd_jwt_claim_t claim;
-} twdiw_sd_jwt_disclosure_t;
-
-/**
- * \brief A credential in SD-JWT compact form, split into its parts.
- *
- * Nothing is copied. The token and the disclosures point into the credential that was parsed,
- * and what \ref twdiw_sd_jwt_check_disclosures adds points into the work buffer and the tokens
- * it was given. The credential, the work buffer and the tokens must outlive the view and must
- * not be modified while the view or its claims are in use.
- */
-typedef struct
-{
-    /**
-     * \brief The JWT signed by the issuer.
-     */
-    twdiw_jws_t jws;
-
-    /**
-     * \brief The disclosures, in the order they appear in the credential. This is the array
-     *        given to \ref twdiw_sd_jwt_parse.
-     */
-    twdiw_sd_jwt_disclosure_t* disclosures;
-
-    /**
-     * \brief Number of disclosures.
-     */
-    size_t disclosure_count;
-
-    /**
-     * \brief The payload of the JWT as a parsed JSON object. It holds no tokens until
-     *        \ref twdiw_sd_jwt_check_disclosures has accepted the credential. It is not to be
-     *        trusted until the signature of \c jws has been verified.
-     */
-    twdiw_json_t payload;
-
-    /**
-     * \brief Whether \ref twdiw_sd_jwt_check_disclosures has accepted the credential.
-     */
-    bool is_checked;
-} twdiw_sd_jwt_t;
 
 /**
  * \brief Splits a credential in SD-JWT compact form into the issuer's JWT and its disclosures.

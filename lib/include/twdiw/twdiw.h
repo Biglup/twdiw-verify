@@ -32,8 +32,15 @@
 #include <twdiw/export.h>
 #include <twdiw/jose/jwk.h>
 #include <twdiw/jose/jws.h>
+#include <twdiw/jose/jws_view.h>
 #include <twdiw/json/json.h>
+#include <twdiw/json/json_document.h>
+#include <twdiw/json/json_token.h>
+#include <twdiw/json/json_type.h>
 #include <twdiw/sdjwt/sd_jwt.h>
+#include <twdiw/sdjwt/sd_jwt_claim.h>
+#include <twdiw/sdjwt/sd_jwt_disclosure.h>
+#include <twdiw/sdjwt/sd_jwt_view.h>
 #include <twdiw/typedefs.h>
 #include <twdiw/verify.h>
 #include <twdiw/verify/credential.h>

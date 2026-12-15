@@ -25,6 +25,9 @@
 
 #include <twdiw/error.h>
 #include <twdiw/export.h>
+#include <twdiw/json/json_document.h>
+#include <twdiw/json/json_token.h>
+#include <twdiw/json/json_type.h>
 #include <twdiw/typedefs.h>
 
 /* DECLARATIONS **************************************************************/
@@ -32,118 +35,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
-
-/**
- * \brief Kinds of JSON value.
- */
-typedef enum
-{
-  /**
-   * \brief An object. Its members follow it as pairs of a name token and a value token.
-   */
-  TWDIW_JSON_TYPE_OBJECT = 0,
-
-  /**
-   * \brief An array. Its elements follow it.
-   */
-  TWDIW_JSON_TYPE_ARRAY = 1,
-
-  /**
-   * \brief A string, either a value or the name of an object member.
-   */
-  TWDIW_JSON_TYPE_STRING = 2,
-
-  /**
-   * \brief A number.
-   */
-  TWDIW_JSON_TYPE_NUMBER = 3,
-
-  /**
-   * \brief The literal true or false.
-   */
-  TWDIW_JSON_TYPE_BOOLEAN = 4,
-
-  /**
-   * \brief The literal null.
-   */
-  TWDIW_JSON_TYPE_NULL = 5
-} twdiw_json_type_t;
-
-/**
- * \brief One value of a parsed JSON text.
- *
- * Tokens do not copy the text. They refer to it by offset, so the text must outlive them.
- *
- * The first value inside an object or array is the token right after it, and the value after
- * that one is at its \c next index. The values end where the \c next index of the object or
- * array is reached. Inside an object, values alternate between a member name and its value.
- */
-typedef struct
-{
-    /**
-     * \brief The kind of value.
-     */
-    twdiw_json_type_t type;
-
-    /**
-     * \brief Offset of the value in the text. For a string this is the character after the
-     *        opening quote.
-     */
-    size_t start;
-
-    /**
-     * \brief Length of the value in characters. For a string the quotes are not counted.
-     */
-    size_t length;
-
-    /**
-     * \brief Number of members of an object or elements of an array. Zero for other values.
-     */
-    size_t size;
-
-    /**
-     * \brief Index of the token that follows this value and everything nested in it.
-     */
-    size_t next;
-
-    /**
-     * \brief Index of the enclosing object or array. The root value holds its own index.
-     */
-    size_t parent;
-
-    /**
-     * \brief Whether a string contains backslash escape sequences. A string without them can
-     *        be read straight from the text. One with them has to be decoded first, see
-     *        \ref twdiw_json_string_copy.
-     */
-    bool has_escapes;
-} twdiw_json_token_t;
-
-/**
- * \brief A parsed JSON text.
- */
-typedef struct
-{
-    /**
-     * \brief The JSON text. It is not copied.
-     */
-    const char* text;
-
-    /**
-     * \brief Length of the text in characters.
-     */
-    size_t length;
-
-    /**
-     * \brief The tokens, in the order the values appear in the text. The root value is first.
-     */
-    const twdiw_json_token_t* tokens;
-
-    /**
-     * \brief Number of tokens.
-     */
-    size_t count;
-} twdiw_json_t;
 
 /**
  * \brief Parses a JSON text into tokens.

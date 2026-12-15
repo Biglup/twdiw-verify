@@ -43,6 +43,7 @@
 #include <twdiw/sdjwt/sd_jwt_claim.h>
 #include <twdiw/sdjwt/sd_jwt_disclosure.h>
 #include <twdiw/sdjwt/sd_jwt_view.h>
+#include <twdiw/simple/simple.h>
 #include <twdiw/status/status_list.h>
 #include <twdiw/status/status_list_options.h>
 #include <twdiw/status/status_list_workspace.h>
@@ -55,5 +56,6 @@
 #include <twdiw/verify/presentation_options.h>
 #include <twdiw/verify/slice.h>
 #include <twdiw/verify/verify_workspace.h>
+#include <twdiw/version.h>
 
 #endif // BIGLUP_LABS_INCLUDE_TWDIW_TWDIW_H

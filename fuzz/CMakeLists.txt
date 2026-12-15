@@ -15,10 +15,12 @@ ADD_FUZZER (did_key_fuzzer)
 ADD_FUZZER (json_fuzzer)
 ADD_FUZZER (jws_fuzzer)
 ADD_FUZZER (sd_jwt_fuzzer)
+ADD_FUZZER (simple_fuzzer)
 ADD_FUZZER (status_list_fuzzer)
 ADD_FUZZER (verify_fuzzer)
 
-# The library cannot sign, so the verification fuzzer and the status list fuzzer start from the
-# signed fixtures of the unit tests.
+# The library cannot sign, so the verification fuzzer, the status list fuzzer and the fuzzer of
+# the binding layer start from the signed fixtures of the unit tests.
+TARGET_INCLUDE_DIRECTORIES (simple_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)
 TARGET_INCLUDE_DIRECTORIES (status_list_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)
 TARGET_INCLUDE_DIRECTORIES (verify_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)

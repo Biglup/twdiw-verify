@@ -35,6 +35,13 @@ files, one value to a file, for the tests of the command line tool. Those files 
 as well:
 
     ./scripts/generate-test-credentials.py lib/tests/fixtures/credentials.h tools/twdiw-verify-cli/tests/fixtures
+
+With a second directory as a third argument the script also writes the test data every
+language binding is tested with: the input files and the manifest that lists the cases, see
+testdata/README.md. The expected output of each case is not written here. It comes from the
+library, see scripts/update-testdata-expected.sh:
+
+    ./scripts/generate-test-credentials.py lib/tests/fixtures/credentials.h tools/twdiw-verify-cli/tests/fixtures testdata
 """
 
 import base64
@@ -45,6 +52,7 @@ import hmac
 import json
 import os
 import sys
+import unicodedata
 import zlib
 
 P = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
@@ -72,6 +80,11 @@ STATUS_LIST_EXPIRES_AT = STATUS_LIST_NOT_BEFORE + 24 * 60 * 60
 AUDIENCE = "https://verifier.example/api/oidvp/response"
 NONCE = "n-0S6_WzA2Mj"
 NFC_NONCE = "00000000-0000-4000-8000-000000000003"
+UNICODE_AUDIENCE = "https://驗證端.example/回應/café"
+UNICODE_NONCE = "隨機數-é-🙂-n"
+FAR_NOT_BEFORE = 2**32
+FAR_EXPIRES_AT = 2**40
+MAX_CLAIM_DEPTH = 32
 
 ISSUER_BASE = "https://issuer.example/"
 CREDENTIAL_TYPE = "ExampleMemberCredential"
@@ -1382,10 +1395,410 @@ def write_text_fixtures(directory):
             output.write(content + "\n")
 
 
+def with_claims(texts, edit=None):
+    """Returns a credential whose disclosable claims are the ones of some disclosures, all of them disclosed."""
+    digests = setter(["vc", "credentialSubject", "_sd"], sorted(digest_of(text) for text in texts))
+
+    return credential(digests if edit is None else both(digests, edit), disclosed=texts)
+
+
+def claim_values():
+    """Returns a credential that discloses a claim of every kind of JSON value.
+
+    The names and the values hold text outside ASCII, quotation marks, backslashes and control
+    characters. The last two disclosures are written by hand: one with white space between its
+    parts, which the library leaves out of what it reports, and one with escape sequences where
+    none are needed, which it keeps as they are written.
+    """
+    claims = [
+        ("name", "王小明"),
+        ("地址", "臺北市信義區市府路1號"),
+        ("emoji", "🙂 ok"),
+        ("age", 30),
+        ("balance", -12.5),
+        ("serial", 12345678901234567890),
+        ("address", {"city": "臺北", "zip": "110", "location": [25.04, 121.56]}),
+        ("roles", ["member", "admin", 7, None, True]),
+        ("active", True),
+        ("blocked", False),
+        ("middleName", None),
+        ("empty", ""),
+        ('quote"name', 'a "quoted" value'),
+        ("back\\slash", "C:\\path"),
+        ("line\nbreak\ttab", "first\nsecond"),
+        ("control\u0000\u0001\u001f", "\u0000\u001f\u007f"),
+        ("\b\f\r", "x"),
+        ("sol/idus", "a/b"),
+    ]
+    spaced = '[ "c3BhY2Vk" , "spaced" , { "a" : [ 1 , 2 ] , "b" : 1.0E+2 } ]'
+    escaped = '["ZXNjYXBlZA","escaped\\u0041\\/","\\u738b\\ud83d\\ude42"]'
+    texts = [disclosure(name, value) for name, value in claims] + [encode(text.encode("utf-8")) for text in (spaced, escaped)]
+
+    return with_claims(texts, setter(["jti"], ISSUER_BASE + 'api/credential/"quoted"\\\n\t\u0001王🙂'))
+
+
+def written(name, value, layout='[%s,%s,%s]'):
+    """Returns the disclosure of a claim whose value is JSON text written by hand.
+
+    The text of the value is kept as it is given, where disclosure() would write it again.
+    layout is the text of the disclosure with a place for the salt, the name and the value.
+    """
+    salt = encode(hashlib.sha256(("twdiw-verify test salt " + name).encode("utf-8")).digest()[:16])
+
+    return encode((layout % (compact(salt), compact(name), value)).encode("utf-8"))
+
+
+def nested(depth, innermost="0"):
+    """Returns the JSON text of a value inside a number of arrays and objects, one in the other in turn."""
+    text = innermost
+
+    for level in range(depth, 0, -1):
+        text = "[" + text + "]" if level % 2 == 1 else '{"in":' + text + "}"
+
+    return text
+
+
+def white_space_claims():
+    """Returns a credential whose claim values are written with white space between their parts.
+
+    The library leaves that white space out of what it reports and keeps everything else, so
+    the values also hold what must stay: white space inside strings, numbers in forms a JSON
+    writer would not choose or that do not fit a double, and member names that are repeated.
+    """
+    texts = [
+        written("lineFeeds", '\n{\n"a"\n:\n1\n}\n', '[ %s , %s ,%s]'),
+        written("tabsAndCarriageReturns", '\r\n[\r\n\t1,\r\n\t[ ],\r\n\t{ }\r\n]\r\n', '[\t%s,\r\n%s,%s]'),
+        written("spacesInStrings", '{ "a b" : "  two  spaces  " , "c" : " \\" , [ ] { } : \\t " , "back\\\\" : " \u3000全形\u3000\u00a0 " }', '[%s, %s, %s ]'),
+        written("numbers", '[ 1e999 , -0 , 1.0E+2 , 0.10000000000000000000000000001 , 123456789012345678901234567890 , -1E-400 ]'),
+        written("repeatedNames", '{ "a" : 1 , "a" : 2 , "b" : { "a" : 3 , "a" : null } }'),
+        written("string", '  " plain text "  '),
+        written("literal", ' true\n'),
+        written("number", '\t12 '),
+        written("emptyArray", '[ ]'),
+        written("emptyObject", '{\n}'),
+    ]
+
+    return with_claims(texts)
+
+
+def depth_claims(depth):
+    """Returns a credential that discloses claims whose values are nested to a depth and less.
+
+    The values that are not nested hold what a count of the depth must not be misled by:
+    brackets and braces inside strings, and many arrays next to each other.
+    """
+    texts = [
+        disclosure("name", "王小明"),
+        written("brackets", compact("[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[ {{{{ \" [[[[ \\")),
+        written("wide", compact([[index] for index in range(40)])),
+        written("arrays", "[" * depth + "]" * depth),
+        written("objects", '{"in":' * (depth - 1) + "{}" + "}" * (depth - 1)),
+        written("mixed", nested(depth, compact("]]]] \" [[[[ {{{{"))),
+    ]
+
+    return with_claims(texts)
+
+
+def resigned(text):
+    """Returns a credential whose signature was changed in one character."""
+    token, tilde, disclosures = text.partition("~")
+    position = len(token) - 40
+
+    return token[:position] + ("A" if token[position] != "A" else "B") + token[position + 1 :] + tilde + disclosures
+
+
+def reheadered(text):
+    """Returns a credential whose header was given one more member after the issuer signed it."""
+    token, tilde, disclosures = text.partition("~")
+    header, payload, signature = token.split(".")
+    members = json.loads(decode(header))
+    members["x"] = 1
+
+    return ".".join([encode(compact(members).encode("utf-8")), payload, signature]) + tilde + disclosures
+
+
+def redisclosed(text):
+    """Returns a credential whose first disclosure was given another value after the issuer signed it."""
+    pieces = text.split("~")
+    salt, name, value = json.loads(decode(pieces[1]))
+    pieces[1] = encode(compact([salt, name, value + "x"]).encode("utf-8"))
+
+    return "~".join(pieces)
+
+
+def retargeted(text):
+    """Returns a presentation whose nonce was changed after the holder signed it."""
+    header, payload, signature = text.split(".")
+    claims = json.loads(decode(payload))
+    claims["nonce"] += "x"
+
+    return ".".join([header, encode(compact(claims).encode("utf-8")), signature])
+
+
+def many_keys():
+    """Returns a key set with more keys than the issuer serves, of which only one signs status lists."""
+    rsa = {"kty": "RSA", "kid": "key-rsa", "n": "AQAB", "e": "AQAB"}
+
+    return {
+        "keys": [
+            {"kid": "key-0", **OTHER_JWK},
+            rsa,
+            {"kid": ISSUER_KEY_ID, **ISSUER_JWK},
+            copy.deepcopy(HOLDER_JWK),
+            {"kid": STATUS_KEY_ID, "use": "sig", "alg": "ES256", **STATUS_JWK},
+            {"kid": 7, **OTHER_JWK},
+        ]
+    }
+
+
+def test_data():
+    """Returns the input files and the cases of the test data the language bindings share.
+
+    The files are a dictionary from a file name to its content. A case is a dictionary with the
+    members testdata/README.md describes. Its result is the one the case was built for, so
+    that an expected output that says something else is noticed when it is written.
+    """
+    files = {}
+    cases = []
+    revocation = status_list_url("r0")
+    suspension = status_list_url("s0")
+    nfc = both(setter(["aud"], HOLDER_DID), setter(["nonce"], NFC_NONCE))
+    other_holder = credential(holder_as(OTHER_JWK), disclosed=DISCLOSURES[:1], tail="~")
+    expired = credential(setter(["exp"], NOW - 1), disclosed=DISCLOSURES[:1], tail="~")
+    thief = both(setter(["sub"], OTHER_DID), setter(["iss"], OTHER_DID))
+    key_binding = jwt({"typ": "kb+jwt", "alg": "ES256"}, {"nonce": NONCE}, TEST_ONLY_HOLDER_PRIVATE_KEY)
+    far_future = credential(period(FAR_NOT_BEFORE, FAR_EXPIRES_AT))
+    far_future_presented = credential(period(FAR_NOT_BEFORE, FAR_EXPIRES_AT), disclosed=DISCLOSURES[:1], tail="~")
+    far_future_presentation = presentation([far_future_presented], edit=period(FAR_NOT_BEFORE + 60, FAR_NOT_BEFORE + 3600))
+    unicode_request = both(setter(["aud"], UNICODE_AUDIENCE), setter(["nonce"], UNICODE_NONCE))
+    four = [status_entry("revocation", "r0"), status_entry("suspension", "s0"), status_entry("revocation", "r1", "131071"), status_entry("suspension", "s1", "0")]
+
+    def add(name, operation, file, content, result, now=NOW, clock_skew=0, **members):
+        """Adds a case and the file it reads."""
+        if files.setdefault(file, content) != content:
+            raise ValueError("two cases give the file " + file + " different contents")
+
+        case = {
+            "name": name,
+            "operation": operation,
+            "input": "inputs/" + file,
+            "now": now,
+            "clock_skew": clock_skew,
+            "audience": None,
+            "nonce": None,
+            "skip_audience_check": False,
+            "skip_nonce_check": False,
+            "key": None,
+            "key_id": None,
+            "status_list": None,
+            "status_index": None,
+            "status_purpose": None,
+            "result": result,
+            "expected": "expected/" + name + ".json",
+        }
+
+        if not set(members) <= set(case):
+            raise ValueError("the case " + name + " has a member the manifest does not have")
+
+        case.update(members)
+        cases.append(case)
+
+    def add_credential(name, file, content, result, **members):
+        """Adds a case that verifies a credential."""
+        add("credential_" + name, "credential", file, content, result, **members)
+
+    def add_presentation(name, file, content, result, audience=AUDIENCE, nonce=NONCE, **members):
+        """Adds a case that verifies a presentation. An audience or a nonce of None skips its check."""
+        add(
+            "presentation_" + name,
+            "presentation",
+            file,
+            content,
+            result,
+            audience=audience,
+            nonce=nonce,
+            skip_audience_check=audience is None,
+            skip_nonce_check=nonce is None,
+            **members,
+        )
+
+    def add_status_list(name, file, content, result, key="status-keys.json", key_id=STATUS_KEY_ID, url=revocation, index=str(STATUS_INDEX), purpose="revocation", **members):
+        """Adds a case that checks a status entry against a status list."""
+        add(
+            "status_list_" + name,
+            "status_list",
+            file,
+            content,
+            result,
+            key="inputs/" + key,
+            key_id=key_id,
+            status_list=url,
+            status_index=index,
+            status_purpose=purpose,
+            **members,
+        )
+
+    files["status-keys.json"] = compact(KEY_SET)
+    files["status-key.json"] = compact(STATUS_JWK)
+    files["status-keys-many.json"] = compact(many_keys())
+    files["status-key-rsa.json"] = compact({"kty": "RSA", "n": "AQAB", "e": "AQAB"})
+    files["not-a-key.txt"] = "This is not a key."
+
+    add_credential("valid", "credential.txt", credential(), "TWDIW_SUCCESS")
+    add_credential("no_disclosures", "credential-no-disclosures.txt", credential(disclosed=[]), "TWDIW_SUCCESS")
+    add_credential("one_claim_disclosed", "credential-presented.txt", presented(1), "TWDIW_SUCCESS")
+    add_credential("claim_values", "credential-claim-values.txt", claim_values(), "TWDIW_SUCCESS")
+    add_credential("control_characters", "credential-control-characters.txt", credential(setter(["jti"], ISSUER_BASE + "\x1b[2J")), "TWDIW_SUCCESS")
+    add_credential("invisible_characters", "credential-unsafe-characters.txt", unsafe_characters(), "TWDIW_SUCCESS")
+    add_credential("escape_sequences", "credential-escape-sequences.txt", credential(rewrite=escape_colons_and_tildes), "TWDIW_SUCCESS")
+    add_credential("no_schema", "credential-no-schema.txt", credential(remover(["vc", "credentialSchema"])), "TWDIW_SUCCESS")
+    add_credential("one_status_entry", "credential-one-status-entry.txt", credential(setter(["vc", "credentialStatus"], status_entry("revocation", "r0"))), "TWDIW_SUCCESS")
+    add_credential("four_types_and_status_entries", "credential-four-types.txt", credential(both(setter(["vc", "type"], ["A", "B", "VerifiableCredential", "C"]), setter(["vc", "credentialStatus"], four))), "TWDIW_SUCCESS")
+    add_credential("largest_expiry", "credential-largest-expiry.txt", credential(setter(["exp"], 9223372036854775807)), "TWDIW_SUCCESS")
+    add_credential("at_start_of_validity", "credential.txt", credential(), "TWDIW_SUCCESS", now=NOT_BEFORE)
+    add_credential("at_last_second_of_validity", "credential.txt", credential(), "TWDIW_SUCCESS", now=EXPIRES_AT - 1)
+    add_credential("not_yet_valid", "credential.txt", credential(), "TWDIW_ERROR_NOT_YET_VALID", now=NOT_BEFORE - 1)
+    add_credential("expired", "credential.txt", credential(), "TWDIW_ERROR_EXPIRED", now=EXPIRES_AT)
+    add_credential("early_within_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=NOT_BEFORE - 10, clock_skew=10)
+    add_credential("early_beyond_clock_skew", "credential.txt", credential(), "TWDIW_ERROR_NOT_YET_VALID", now=NOT_BEFORE - 10, clock_skew=9)
+    add_credential("late_within_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=EXPIRES_AT + 9, clock_skew=10)
+    add_credential("late_beyond_clock_skew", "credential.txt", credential(), "TWDIW_ERROR_EXPIRED", now=EXPIRES_AT + 10, clock_skew=10)
+    add_credential("largest_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=0, clock_skew=4294967295)
+    add_credential("not_yet_valid_but_for_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=NOT_BEFORE - 1, clock_skew=1)
+    add_credential("expired_but_for_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=EXPIRES_AT, clock_skew=1)
+    add_credential("negative_time", "credential.txt", credential(), "TWDIW_ERROR_INVALID_ARGUMENT", now=-1)
+    add_credential("time_beyond_32_bits", "credential.txt", credential(), "TWDIW_ERROR_EXPIRED", now=2**32 + NOW)
+    add_credential("far_future_at_start_of_validity", "credential-far-future.txt", far_future, "TWDIW_SUCCESS", now=FAR_NOT_BEFORE)
+    add_credential("far_future_not_yet_valid", "credential-far-future.txt", far_future, "TWDIW_ERROR_NOT_YET_VALID", now=FAR_NOT_BEFORE - 1)
+    add_credential("far_future_at_last_second_of_validity", "credential-far-future.txt", far_future, "TWDIW_SUCCESS", now=FAR_EXPIRES_AT - 1)
+    add_credential("far_future_expired", "credential-far-future.txt", far_future, "TWDIW_ERROR_EXPIRED", now=FAR_EXPIRES_AT)
+    add_credential("far_future_expired_but_for_clock_skew", "credential-far-future.txt", far_future, "TWDIW_SUCCESS", now=FAR_EXPIRES_AT + 4294967294, clock_skew=4294967295)
+    add_credential("far_future_expired_beyond_clock_skew", "credential-far-future.txt", far_future, "TWDIW_ERROR_EXPIRED", now=FAR_EXPIRES_AT + 4294967295, clock_skew=4294967295)
+    add_credential("claim_white_space", "credential-claim-white-space.txt", white_space_claims(), "TWDIW_SUCCESS")
+    add_credential("claim_depth_at_limit", "credential-claim-depth-limit.txt", depth_claims(MAX_CLAIM_DEPTH), "TWDIW_SUCCESS")
+    add_credential("claim_depth_beyond_limit", "credential-claim-too-deep.txt", depth_claims(MAX_CLAIM_DEPTH + 1), "TWDIW_ERROR_UNSUPPORTED")
+    add_credential("claim_depth_far_beyond_limit", "credential-claim-far-too-deep.txt", with_claims([disclosure("name", "王小明"), written("arrays", "[" * 2000 + "]" * 2000)]), "TWDIW_ERROR_UNSUPPORTED")
+    add_credential("payload_changed", "credential-tampered.txt", tampered(credential()), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_credential("header_changed", "credential-header-changed.txt", reheadered(credential()), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_credential("signature_changed", "credential-signature-changed.txt", resigned(credential()), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_credential("disclosure_changed", "credential-disclosure-changed.txt", redisclosed(credential()), "TWDIW_ERROR_ELEMENT_NOT_FOUND")
+    add_credential("disclosure_not_signed", "credential-disclosure-not-signed.txt", credential(disclosed=[DISCLOSURES[0], disclosure("role", "admin")]), "TWDIW_ERROR_ELEMENT_NOT_FOUND")
+    add_credential("signed_by_another_key", "credential-forged.txt", credential(key=TEST_ONLY_OTHER_PRIVATE_KEY), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_credential("issuer_swapped", "credential-issuer-swapped.txt", credential(setter(["iss"], OTHER_DID)), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_credential("issuer_is_a_url", "credential-issuer-url.txt", credential(setter(["iss"], "https://issuer.example")), "TWDIW_ERROR_DECODING")
+    add_credential("issuer_is_a_did_web", "credential-issuer-did-web.txt", credential(setter(["iss"], "did:web:issuer.example")), "TWDIW_ERROR_UNSUPPORTED")
+    add_credential("holder_mismatch", "credential-holder-mismatch.txt", credential(setter(["sub"], OTHER_DID)), "TWDIW_ERROR_HOLDER_MISMATCH")
+    add_credential("with_key_binding", "credential-key-binding.txt", credential(tail="~" + key_binding), "TWDIW_ERROR_UNSUPPORTED")
+    add_credential("is_a_presentation", "presentation.txt", presentation(), "TWDIW_ERROR_UNSUPPORTED")
+    add_credential("is_not_a_credential", "not-a-jws.txt", "This is not a credential.", "TWDIW_ERROR_DECODING")
+
+    add_presentation("valid", "presentation.txt", presentation(), "TWDIW_SUCCESS")
+    add_presentation("two_credentials", "presentation-two-credentials.txt", presentation([presented(1), presented(3)]), "TWDIW_SUCCESS")
+    add_presentation("most_credentials", "presentation-sixteen-credentials.txt", presentation([presented(index % 4) for index in range(16)]), "TWDIW_SUCCESS")
+    add_presentation("too_many_credentials", "presentation-seventeen-credentials.txt", presentation([presented(0)] * 17), "TWDIW_ERROR_UNSUPPORTED")
+    add_presentation("claim_values", "presentation-claim-values.txt", presentation([claim_values()]), "TWDIW_SUCCESS")
+    add_presentation("escape_sequences", "presentation-escape-sequences.txt", presentation(rewrite=escape_colons_and_tildes), "TWDIW_SUCCESS")
+    add_presentation("audience_in_an_array", "presentation-audience-array.txt", presentation(edit=setter(["aud"], [AUDIENCE])), "TWDIW_SUCCESS")
+    add_presentation("wrong_audience", "presentation.txt", presentation(), "TWDIW_ERROR_AUDIENCE_MISMATCH", audience="https://other.example")
+    add_presentation("wrong_nonce", "presentation.txt", presentation(), "TWDIW_ERROR_NONCE_MISMATCH", nonce="other")
+    add_presentation("audience_check_skipped", "presentation.txt", presentation(), "TWDIW_SUCCESS", audience=None)
+    add_presentation("nonce_check_skipped", "presentation.txt", presentation(), "TWDIW_SUCCESS", nonce=None)
+    add_presentation("nfc_transfer_checked", "presentation-nfc.txt", presentation(edit=nfc), "TWDIW_ERROR_AUDIENCE_MISMATCH")
+    add_presentation("nfc_transfer_audience_check_skipped", "presentation-nfc.txt", presentation(edit=nfc), "TWDIW_ERROR_NONCE_MISMATCH", audience=None)
+    add_presentation("nfc_transfer_both_checks_skipped", "presentation-nfc.txt", presentation(edit=nfc), "TWDIW_SUCCESS", audience=None, nonce=None)
+    add_presentation("holder_mismatch", "presentation-holder-mismatch.txt", presentation([presented(), other_holder]), "TWDIW_ERROR_HOLDER_MISMATCH")
+    add_presentation("by_another_wallet", "presentation-another-wallet.txt", presentation(edit=thief, key=TEST_ONLY_OTHER_PRIVATE_KEY), "TWDIW_ERROR_HOLDER_MISMATCH")
+    add_presentation("signed_by_another_key", "presentation-forged.txt", presentation(key=TEST_ONLY_OTHER_PRIVATE_KEY), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_presentation("payload_changed", "presentation-tampered.txt", retargeted(presentation()), "TWDIW_ERROR_INVALID_SIGNATURE", nonce=NONCE + "x")
+    add_presentation("credential_expired", "presentation-credential-expired.txt", presentation([expired]), "TWDIW_ERROR_EXPIRED")
+    add_presentation("credential_payload_changed", "presentation-credential-tampered.txt", presentation([tampered(presented())]), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_presentation("at_start_of_validity", "presentation.txt", presentation(), "TWDIW_SUCCESS", now=PRESENTATION_NOT_BEFORE)
+    add_presentation("not_yet_valid", "presentation.txt", presentation(), "TWDIW_ERROR_NOT_YET_VALID", now=PRESENTATION_NOT_BEFORE - 1)
+    add_presentation("expired", "presentation.txt", presentation(), "TWDIW_ERROR_EXPIRED", now=PRESENTATION_EXPIRES_AT)
+    add_presentation("early_within_clock_skew", "presentation.txt", presentation(), "TWDIW_SUCCESS", now=PRESENTATION_NOT_BEFORE - 30, clock_skew=30)
+    add_presentation("early_beyond_clock_skew", "presentation.txt", presentation(), "TWDIW_ERROR_NOT_YET_VALID", now=PRESENTATION_NOT_BEFORE - 30, clock_skew=29)
+    add_presentation("not_yet_valid_but_for_clock_skew", "presentation.txt", presentation(), "TWDIW_SUCCESS", now=PRESENTATION_NOT_BEFORE - 1, clock_skew=1)
+    add_presentation("expired_but_for_clock_skew", "presentation.txt", presentation(), "TWDIW_SUCCESS", now=PRESENTATION_EXPIRES_AT, clock_skew=1)
+    add_presentation("credential_expired_but_for_clock_skew", "presentation-credential-expired.txt", presentation([expired]), "TWDIW_SUCCESS", clock_skew=2)
+    add_presentation("credential_expired_beyond_clock_skew", "presentation-credential-expired.txt", presentation([expired]), "TWDIW_ERROR_EXPIRED", clock_skew=1)
+    add_presentation("negative_time", "presentation.txt", presentation(), "TWDIW_ERROR_INVALID_ARGUMENT", now=-1)
+    add_presentation("time_beyond_32_bits", "presentation.txt", presentation(), "TWDIW_ERROR_EXPIRED", now=2**32 + NOW)
+    add_presentation("far_future", "presentation-far-future.txt", far_future_presentation, "TWDIW_SUCCESS", now=FAR_NOT_BEFORE + 60)
+    add_presentation("far_future_not_yet_valid", "presentation-far-future.txt", far_future_presentation, "TWDIW_ERROR_NOT_YET_VALID", now=FAR_NOT_BEFORE + 59)
+    add_presentation("far_future_expired", "presentation-far-future.txt", far_future_presentation, "TWDIW_ERROR_EXPIRED", now=FAR_NOT_BEFORE + 3600)
+    add_presentation("audience_and_nonce_outside_ascii", "presentation-unicode-request.txt", presentation(edit=unicode_request), "TWDIW_SUCCESS", audience=UNICODE_AUDIENCE, nonce=UNICODE_NONCE)
+    add_presentation("audience_in_another_normalization_form", "presentation-unicode-request.txt", presentation(edit=unicode_request), "TWDIW_ERROR_AUDIENCE_MISMATCH", audience=unicodedata.normalize("NFD", UNICODE_AUDIENCE), nonce=UNICODE_NONCE)
+    add_presentation("nonce_in_another_normalization_form", "presentation-unicode-request.txt", presentation(edit=unicode_request), "TWDIW_ERROR_NONCE_MISMATCH", audience=UNICODE_AUDIENCE, nonce=unicodedata.normalize("NFD", UNICODE_NONCE))
+    add_presentation("claim_white_space", "presentation-claim-white-space.txt", presentation([presented(1), white_space_claims()]), "TWDIW_SUCCESS")
+    add_presentation("claim_depth_at_limit", "presentation-claim-depth-limit.txt", presentation([depth_claims(MAX_CLAIM_DEPTH), presented(1)]), "TWDIW_SUCCESS")
+    add_presentation("claim_depth_beyond_limit", "presentation-claim-too-deep.txt", presentation([presented(1), depth_claims(MAX_CLAIM_DEPTH + 1)]), "TWDIW_ERROR_UNSUPPORTED")
+    add_presentation("is_a_credential", "credential.txt", credential(), "TWDIW_ERROR_DECODING")
+
+    answer = compact({"statusList": status_list()})
+    answer_set = compact({"statusList": status_list(SET_BITS)})
+    suspension_list = status_list(purpose="suspension", group="s0")
+
+    add_status_list("clear", "status-list-revocation.json", answer, "TWDIW_SUCCESS")
+    add_status_list("set", "status-list-revocation-set.json", answer_set, "TWDIW_SUCCESS")
+    add_status_list("token_on_its_own", "status-list-revocation.txt", status_list(), "TWDIW_SUCCESS")
+    add_status_list("first_index", "status-list-revocation.json", answer, "TWDIW_SUCCESS", index="0")
+    add_status_list("last_index", "status-list-revocation.json", answer, "TWDIW_SUCCESS", index=str(STATUS_LIST_SIZE * 8 - 1))
+    add_status_list("index_beyond_the_list", "status-list-revocation.json", answer, "TWDIW_ERROR_ELEMENT_NOT_FOUND", index=str(STATUS_LIST_SIZE * 8))
+    add_status_list("index_not_a_number", "status-list-revocation.json", answer, "TWDIW_ERROR_INVALID_ARGUMENT", index="7a")
+    add_status_list("suspension_clear", "status-list-suspension.txt", suspension_list, "TWDIW_SUCCESS", url=suspension, purpose="suspension")
+    add_status_list("suspension_set", "status-list-suspension-set.txt", status_list(SET_BITS, purpose="suspension", group="s0"), "TWDIW_SUCCESS", url=suspension, purpose="suspension")
+    add_status_list("wrong_purpose", "status-list-revocation.json", answer, "TWDIW_ERROR_STATUS_LIST_MISMATCH", purpose="suspension")
+    add_status_list("wrong_list", "status-list-revocation.json", answer, "TWDIW_ERROR_STATUS_LIST_MISMATCH", url=suspension)
+    add_status_list("list_of_the_other_purpose", "status-list-suspension.txt", suspension_list, "TWDIW_ERROR_STATUS_LIST_MISMATCH")
+    add_status_list("single_key", "status-list-revocation.json", answer, "TWDIW_SUCCESS", key="status-key.json", key_id=None)
+    add_status_list("single_key_with_key_id", "status-list-revocation.json", answer, "TWDIW_ERROR_INVALID_ARGUMENT", key="status-key.json")
+    add_status_list("key_named_by_the_list", "status-list-revocation.json", answer, "TWDIW_SUCCESS", key_id=None)
+    add_status_list("key_set_with_several_keys", "status-list-revocation.json", answer, "TWDIW_SUCCESS", key="status-keys-many.json")
+    add_status_list("key_set_with_several_keys_named_by_the_list", "status-list-revocation-set.json", answer_set, "TWDIW_SUCCESS", key="status-keys-many.json", key_id=None)
+    add_status_list("wrong_key", "status-list-revocation.json", answer, "TWDIW_ERROR_INVALID_SIGNATURE", key_id=ISSUER_KEY_ID)
+    add_status_list("unknown_key_id", "status-list-revocation.json", answer, "TWDIW_ERROR_ELEMENT_NOT_FOUND", key_id="key-9")
+    add_status_list("key_of_another_kind", "status-list-revocation.json", answer, "TWDIW_ERROR_UNSUPPORTED", key="status-keys-many.json", key_id="key-rsa")
+    add_status_list("single_key_of_another_kind", "status-list-revocation.json", answer, "TWDIW_ERROR_UNSUPPORTED", key="status-key-rsa.json", key_id=None)
+    add_status_list("key_is_not_json", "status-list-revocation.json", answer, "TWDIW_ERROR_DECODING", key="not-a-key.txt")
+    add_status_list("signed_by_another_key", "status-list-revocation-forged.json", compact({"statusList": status_list(key=TEST_ONLY_OTHER_PRIVATE_KEY)}), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_status_list("bit_string_changed", "status-list-revocation-tampered.txt", unrevoked(status_list(SET_BITS)), "TWDIW_ERROR_INVALID_SIGNATURE")
+    add_status_list("at_start_of_validity", "status-list-revocation.json", answer, "TWDIW_SUCCESS", now=STATUS_LIST_NOT_BEFORE)
+    add_status_list("not_yet_valid", "status-list-revocation.json", answer, "TWDIW_ERROR_NOT_YET_VALID", now=STATUS_LIST_NOT_BEFORE - 1)
+    add_status_list("expired", "status-list-revocation.json", answer, "TWDIW_ERROR_EXPIRED", now=STATUS_LIST_EXPIRES_AT)
+    add_status_list("late_within_clock_skew", "status-list-revocation.json", answer, "TWDIW_SUCCESS", now=STATUS_LIST_EXPIRES_AT + 59, clock_skew=60)
+    add_status_list("late_beyond_clock_skew", "status-list-revocation.json", answer, "TWDIW_ERROR_EXPIRED", now=STATUS_LIST_EXPIRES_AT + 60, clock_skew=60)
+    add_status_list("not_yet_valid_but_for_clock_skew", "status-list-revocation.json", answer, "TWDIW_SUCCESS", now=STATUS_LIST_NOT_BEFORE - 1, clock_skew=1)
+    add_status_list("expired_but_for_clock_skew", "status-list-revocation-set.json", answer_set, "TWDIW_SUCCESS", now=STATUS_LIST_EXPIRES_AT, clock_skew=1)
+    add_status_list("negative_time", "status-list-revocation.json", answer, "TWDIW_ERROR_INVALID_ARGUMENT", now=-1)
+    add_status_list("time_beyond_32_bits", "status-list-revocation.json", answer, "TWDIW_ERROR_EXPIRED", now=2**32 + NOW)
+    add_status_list("too_large", "status-list-too-large.txt", status_list(bytes(STATUS_LIST_MAX_SIZE + 1)), "TWDIW_ERROR_UNSUPPORTED")
+    add_status_list("is_a_credential", "credential.txt", credential(), "TWDIW_ERROR_DECODING")
+    add_status_list("is_not_a_status_list", "not-a-jws.txt", "This is not a credential.", "TWDIW_ERROR_DECODING")
+
+    return files, cases
+
+
+def write_test_data(directory):
+    """Writes the input files and the manifest of the shared test data into a directory.
+
+    Each input file holds its value followed by a line feed, which is not part of the value.
+    """
+    files, cases = test_data()
+
+    os.makedirs(os.path.join(directory, "inputs"), exist_ok=True)
+
+    for name, content in files.items():
+        with open(os.path.join(directory, "inputs", name), "w", encoding="utf-8", newline="\n") as output:
+            output.write(content + "\n")
+
+    with open(os.path.join(directory, "manifest.json"), "w", encoding="utf-8", newline="\n") as output:
+        output.write(json.dumps({"cases": cases}, indent=2, ensure_ascii=False) + "\n")
+
+
 def main():
-    """Writes the header named on the command line, the status list header next to it and, when a directory follows it, the text files."""
-    if len(sys.argv) not in (2, 3):
-        sys.exit("usage: generate-test-credentials.py <output.h> [<text fixture directory>]")
+    """Writes the header named on the command line, the status list header next to it and, when directories follow it, the text files and the shared test data."""
+    if len(sys.argv) not in (2, 3, 4):
+        sys.exit("usage: generate-test-credentials.py <output.h> [<text fixture directory> [<test data directory>]]")
 
     credentials = credential_fixtures()
     presentations = presentation_fixtures()
@@ -1439,8 +1852,11 @@ def main():
     with open(os.path.join(os.path.dirname(sys.argv[1]), "status_lists.h"), "w", encoding="utf-8") as output:
         output.write(status_lists_header(status_lists, gzip_files))
 
-    if len(sys.argv) == 3:
+    if len(sys.argv) >= 3:
         write_text_fixtures(sys.argv[2])
+
+    if len(sys.argv) == 4:
+        write_test_data(sys.argv[3])
 
 
 if __name__ == "__main__":

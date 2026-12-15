@@ -12,7 +12,9 @@ Early development. The library verifies a credential and a presentation offline:
 periods, holder binding, disclosures, and the audience and nonce of a presentation. Given a status list the
 caller downloaded and the key the caller trusts for it, it also verifies the list and reads whether a
 credential was revoked or suspended. A command line tool runs a credential or a presentation from a file
-through the library, with status lists from files when they are given.
+through the library, with status lists from files when they are given. A small layer on top takes text and
+answers with one JSON document, so that the library is easy to wrap from other languages, see
+[For language bindings](#for-language-bindings).
 
 **It does not use the network, so it does not check whether the issuer is trusted, and it checks revocation
 and suspension only against a status list the caller supplies.** A successful verification returns the issuer
@@ -136,7 +138,7 @@ status list:
   below it at 2 to 2.7 kilobytes with optimization and 1.3 to 2.1 without. The measurements were
   taken on x86-64 Linux with gcc 11 and clang 14. They are not guarantees: the need changes with the compiler,
   its options and the target, so measure on the target when the stack is tight. The headers give the figure of
-  each function.
+  each function. The functions for language bindings need 0.2 to 0.8 kilobytes more than the ones they call.
 - **Tested platforms.** Only gcc 11 and clang 14 on x86-64 Linux are tested. MSVC, 32 bit, big endian and
   freestanding targets are untested, although the build files have branches for MSVC.
 
@@ -305,6 +307,96 @@ the 16 KiB of the bit string plus the few dozen bytes it compresses to.
 [lib/include/twdiw/status/status_list.h](lib/include/twdiw/status/status_list.h) lists every check in the order
 it runs and the error code each failure gives.
 
+### For language bindings
+
+The functions above hand back structures of pointers into memory the caller manages, which is tedious to wrap
+from another language. [lib/include/twdiw/simple/simple.h](lib/include/twdiw/simple/simple.h) is a small layer
+on top of them that every binding wraps instead. Its functions take only numbers and pointers to text with a
+length, pass no structure and no callback, and answer with one JSON document. Every text is UTF-8 and every
+length is a number of bytes, not of characters:
+
+| Function | What it does |
+|----------|--------------|
+| `twdiw_simple_credential_verify` | Verifies a credential. |
+| `twdiw_simple_presentation_verify` | Verifies a presentation and its credentials. Flags skip the audience check or the nonce check. It takes up to 16 credentials. |
+| `twdiw_simple_status_list_check` | Checks one status entry against a status list, the answer of the issuer or the token, with the key given as a JWK or as a JWK Set. |
+| `twdiw_simple_*_get_work_size`, `twdiw_simple_*_get_json_size` | Give the sizes of the two buffers for an input of a given length. |
+| `twdiw_simple_initialize` | Prepares the library for a program with threads. |
+| `twdiw_simple_get_version`, `twdiw_simple_get_error_name` | Give the version of the library and the name of a result code. The version comes from [lib/include/twdiw/version.h](lib/include/twdiw/version.h), so it is known however the sources are built. |
+
+**Two buffers.** Each call takes one work buffer and one buffer for the document, both from the caller. Ask
+the size functions for their sizes, allocate, call, read the document, release:
+
+```c
+size_t  work_size   = twdiw_simple_credential_get_work_size(length);
+size_t  json_size   = twdiw_simple_credential_get_json_size(length);
+byte_t* work        = malloc(work_size);
+char*   json        = malloc(json_size);
+size_t  json_length = 0U;
+
+int32_t result = twdiw_simple_credential_verify(text, length, now, 0U, work, work_size, json, json_size, &json_length);
+```
+
+The sizes are upper bounds, about 82 bytes of work buffer and 12 bytes of document for each byte of a
+credential, so a call that is given them never reports a buffer that is too small. The work buffer is scratch
+space: writable memory of at least the size asked for, which nothing else reads or writes during the call. A
+block from an allocator is the intended use. It may start at any address, because the library aligns what it
+keeps there itself, it needs no initialization, and nothing points into it afterwards. A work buffer that is
+smaller than asked for is refused and never written to. A buffer that is too small for the document receives
+an empty string, never a document that is cut short.
+
+**One document.** The document is a JSON object on one line with no insignificant white space, whose members
+always come in the same order, so two documents can be compared byte for byte. It starts with `valid`, `error`, `error_code` and
+`message`. When `valid` is `false` that is all it holds: nothing from an input the library refused is ever
+written.
+
+```json
+{"valid":false,"error":"TWDIW_ERROR_INVALID_SIGNATURE","error_code":6,"message":"Invalid signature."}
+```
+
+When `valid` is `true` the verified data follows. For a credential, shortened and wrapped here:
+
+```json
+{"valid":true,"error":"TWDIW_SUCCESS","error_code":0,"message":"Successful operation.",
+ "issuer":"did:key:z2dmzD81...","subject":"did:key:z2dmzD81...","id":"https://issuer.example/api/credential/...",
+ "not_before":1767225600,"expires_at":1798761599,"types":["VerifiableCredential","ExampleMemberCredential"],
+ "schema":"https://issuer.example/api/schema/ExampleMemberCredential",
+ "status":[{"list":"https://issuer.example/api/status-list/ExampleMemberCredential/r0","index":"7","purpose":"revocation"}],
+ "holder_public_key":"4267411d...","claims":[{"name":"memberId","value":"A000000001"},{"name":"age","value":30}]}
+```
+
+The `claims` array keeps the order of the disclosures in the credential. A claim value is the JSON value of
+the disclosure, not wrapped in a string. It is JSON the issuer wrote, and the library copies it and does not
+write it again. The only change is that white space outside its strings, which is every space, tab, line feed
+and carriage return JSON allows between the parts of a value, is left out. Everything else stays byte for
+byte: a number keeps the way it is written, a string keeps its escape sequences and the white space inside
+it, and the members of an object keep their order, repeated names included. A value can therefore hold what a
+JSON reader does not keep, such as the number `1e999`, which is outside the range of a double, or the same
+member name twice, so a binding that needs the value exactly should keep it as text. A value may be nested 32
+arrays and objects deep, counted from the value itself. A credential with a deeper one is refused with
+`TWDIW_ERROR_UNSUPPORTED`, which keeps every document within 37 levels, a depth the JSON readers in common use
+take by default.
+
+A presentation has `holder`, `audience`, `nonce`, `id`, `not_before`, `expires_at`, `holder_public_key` and
+`credentials`, an array of objects with the members of a credential from `issuer` on. A status list check has
+one more member, `set`. There `valid` tells whether the check itself succeeded, and `set` is `false` only when
+it did and the bit is 0: on every failure `set` is `true`, so a caller that reads `set` alone fails closed.
+
+The return value of each function is the `error_code` of the document. As with the functions underneath, a
+valid document is not a decision to accept: issuer trust, the schema and the download of status lists and
+keys stay with the caller, see [What is checked and what is not](#what-is-checked-and-what-is-not).
+
+**Threads.** A program with more than one thread must call `twdiw_simple_initialize` once, from one thread,
+before any other thread calls `twdiw_simple_status_list_check`. After that every function can be called from
+several threads at the same time, each call with its own buffers. A program with a single thread needs
+nothing.
+
+**Shared test data.** The [testdata](testdata) folder holds input files, a manifest that lists the cases with
+their arguments, and the expected document of each case. The unit tests run every case through the C
+functions and the tests of the command line tool run them through `--json`. Every language binding must
+reproduce the same documents byte for byte, which is what keeps their verdicts identical.
+[testdata/README.md](testdata/README.md) describes the format.
+
 ### From the command line
 
 ```bash
@@ -343,6 +435,9 @@ RESULT: INVALID (Invalid signature.)
 | `--status-list <file>` | A status list downloaded from the address a status entry names: the answer of the issuer, or the JWT inside it. Every status entry the list belongs to is checked against it, and a `Status:` line under the entry says whether its bit is set. The option can be given up to 8 times, once for each list. It needs `--status-key`. When several of the lists belong to one entry, all of them are read and the bit is set when any of them has it set. |
 | `--status-key <file>` | The key the status lists must be signed with: one JWK, or a key set, which is what the issuer serves at the address the `jku` of a status list header names. The tool takes the key as given. Whether it is to be trusted is for the user to decide. |
 | `--status-kid <text>` | The key id of the status list key in a key set. The default is the `kid` of the header of each status list. It is an error when the file given with `--status-key` is a single JWK, which has no key set to look the key id up in. |
+| `--json` | Write the result as one line of JSON and nothing else: the document the library gives its language bindings for the same input, see [For language bindings](#for-language-bindings). The exit code stays the same. Status lists are not checked along with a credential then, so `--status-list` is refused. A time before the Unix epoch, written with a minus sign, is handed to the library then, and the document names the error. |
+| `--status-check` | The input is a status list, the answer of the issuer or the token, to be checked for one status entry. It needs `--json`, `--status-key`, `--entry-list`, `--entry-index` and `--entry-purpose`, and takes `--status-kid`. The exit code is 0 only when the list was accepted and the bit of the entry is not set. |
+| `--entry-list <text>`, `--entry-index <digits>`, `--entry-purpose <text>` | The status entry a status list is checked for with `--status-check`: the address of its list, its index and its purpose. |
 
 Without `--status-list` the tool checks no status list and says so. With it, the tool reads the lists from the
 files, checks each status entry of each credential against the list that has its address and its purpose, and
@@ -384,6 +479,18 @@ is neither a credential nor a presentation when its kind was not named, a status
 list, or a status key file the key cannot be taken from. Control characters, invisible
 characters and characters that change the direction of text in the content of a credential are printed as
 escape sequences such as `\u202E`. The tool does not use the network.
+
+With `--json` the tool writes the document of the library instead of the report:
+
+```
+$ cd testdata
+$ ../build/tools/twdiw-verify-cli --json inputs/credential-tampered.txt --now 1781000000
+{"valid":false,"error":"TWDIW_ERROR_INVALID_SIGNATURE","error_code":6,"message":"Invalid signature."}
+$ ../build/tools/twdiw-verify-cli --json --status-check inputs/status-list-revocation.json \
+    --status-key inputs/status-keys.json --now 1781000000 --entry-index 7 --entry-purpose revocation \
+    --entry-list https://issuer.example/api/status-list/ExampleMemberCredential/r0
+{"valid":true,"error":"TWDIW_SUCCESS","error_code":0,"message":"Successful operation.","set":false}
+```
 
 ## What is checked and what is not
 

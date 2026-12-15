@@ -9,7 +9,8 @@ PROJECT (twdiw-verify VERSION ${TWDIW_VERIFY_VERSION} LANGUAGES C)
 OPTION (TESTING_ENABLED "Build the unit tests (requires GoogleTest and a C++ compiler)." OFF)
 OPTION (COVERAGE_ENABLED "Instrument the library for code coverage." OFF)
 OPTION (SANITIZERS_ENABLED "Build with AddressSanitizer and UndefinedBehaviorSanitizer." OFF)
-OPTION (CLANG_TIDY_ENABLED "Run clang-tidy on the library sources while building." OFF)
+OPTION (CLANG_TIDY_ENABLED "Run clang-tidy on the library and command line tool sources while building." OFF)
+OPTION (TOOLS_ENABLED "Build the command line tool. With TESTING_ENABLED its tests are added to CTest." OFF)
 
 # COMPILER SETTINGS **********************************************************
 
@@ -45,6 +46,10 @@ IF (TESTING_ENABLED)
 ENDIF ()
 
 ADD_SUBDIRECTORY (lib)
+
+IF (TOOLS_ENABLED)
+  ADD_SUBDIRECTORY (tools)
+ENDIF ()
 
 IF (CMAKE_BUILD_TYPE STREQUAL "Fuzz")
   ADD_SUBDIRECTORY (fuzz)

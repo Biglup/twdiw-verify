@@ -34,6 +34,9 @@ TEST(twdiw_error_to_string, describesEveryKnownCode)
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE), "Insufficient buffer size.");
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_INVALID_ARGUMENT), "Invalid argument.");
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_DECODING), "Invalid encoding.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_INVALID_SIGNATURE), "Invalid signature.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_UNSUPPORTED), "Unsupported algorithm or feature.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_ELEMENT_NOT_FOUND), "Element not found.");
 }
 
 TEST(twdiw_error_to_string, describesUnknownCodes)

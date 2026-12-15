@@ -15,6 +15,10 @@ __pycache__/
 *.egg-info/
 bindings/python/dist/
 
+# Rust binding: build output and the copy of the C sources and the test data a packaged crate carries.
+bindings/rust/target/
+bindings/rust/vendor/
+
 # MISRA rule texts are licensed material and are never committed.
 scripts/misra/misra2012
 scripts/misra/.results/

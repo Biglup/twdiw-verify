@@ -1,0 +1,29 @@
+[package]
+name = "twdiw-verify"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Offline verifier for Taiwan Digital Identity Wallet credentials, presentations and status lists. Unofficial."
+readme = "README.md"
+license = "Apache-2.0"
+authors = ["Biglup Labs"]
+homepage = "https://github.com/Biglup/twdiw-verify/tree/main/bindings/rust"
+repository = "https://github.com/Biglup/twdiw-verify"
+keywords = ["twdiw", "identity-wallet", "sd-jwt", "es256", "taiwan"]
+categories = ["api-bindings", "authentication", "cryptography"]
+build = "build.rs"
+links = "twdiw-verify"
+publish = false
+include = [
+  "/build.rs",
+  "/src/**",
+  "/tests/**",
+  "/vendor/**",
+  "/vendor-sources.sh",
+  "/README.md",
+  "/LICENSE",
+  "/THIRD-PARTY-NOTICES.md",
+]
+
+[build-dependencies]
+cc = "=1.14.0"

@@ -61,7 +61,9 @@ extern "C" {
  * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL,
  *         \ref TWDIW_ERROR_DECODING if the text is not valid JSON, or
  *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if the text has more values than \p tokens
- *         can hold.
+ *         can hold. A text that is not valid JSON also returns
+ *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE when \p tokens fills before the parser reaches
+ *         the part that is not valid.
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_json_parse(

@@ -1,0 +1,78 @@
+name: Rust Binding
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'bindings/rust/**'
+      - 'lib/**'
+      - 'testdata/**'
+      - 'VERSION'
+      - '.github/workflows/binding-rust.yml'
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+    paths:
+      - 'bindings/rust/**'
+      - 'lib/**'
+      - 'testdata/**'
+      - 'VERSION'
+      - '.github/workflows/binding-rust.yml'
+jobs:
+  build_and_test:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ['1.85', 'stable']
+    defaults:
+      run:
+        working-directory: bindings/rust
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install ${{ matrix.rust }} --profile minimal --component clippy,rustfmt
+          rustc --version
+          cargo --version
+          gcc --version
+
+      - name: Build
+        run: cargo build --locked --all-targets
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Lint
+        if: matrix.rust == 'stable'
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Check The Formatting
+        if: matrix.rust == 'stable'
+        run: cargo fmt --check
+
+      - name: Build The Documentation
+        if: matrix.rust == 'stable'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --no-deps
+
+      - name: Package The Crate
+        run: |
+          ./vendor-sources.sh
+          cargo package --locked --allow-dirty --target-dir "$RUNNER_TEMP/package"
+          rm -rf vendor
+
+      - name: Test The Packaged Crate Away From The Checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir unpacked
+          tar -xzf package/package/twdiw-verify-*.crate -C unpacked --strip-components=1
+          cd unpacked
+          cargo test --locked

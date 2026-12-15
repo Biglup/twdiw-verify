@@ -10,3 +10,4 @@ FUNCTION (ADD_FUZZER name)
 ENDFUNCTION ()
 
 ADD_FUZZER (base64url_fuzzer)
+ADD_FUZZER (json_fuzzer)

@@ -114,6 +114,12 @@ typedef struct
     bool has_now;
 
     /**
+     * \brief Number of seconds the clock that gives the time may differ from the clock of the
+     *        issuer or of the wallet. Every validity period is widened by it on both sides.
+     */
+    uint32_t clock_skew;
+
+    /**
      * \brief The audience a presentation must be made for, or NULL when none was given.
      */
     const char* audience;
@@ -234,19 +240,23 @@ print_usage(void)
     "White space around it is ignored. Inputs larger than 256 KiB are refused.\n"
     "\n"
     "Options:\n"
-    "  --credential           The input is a credential in SD-JWT compact form.\n"
-    "  --presentation         The input is a presentation JWT.\n"
-    "                         Without either, the input is a credential when it has a '~' or its\n"
-    "                         header says vc+sd-jwt, and a presentation when it is another JWS in\n"
-    "                         compact serialization. Anything else is refused.\n"
-    "  --now <seconds>        The time to verify at, in seconds since the Unix epoch.\n"
-    "                         The default is the system clock.\n"
-    "  --audience <text>      The audience a presentation must be made for: the client_id of the\n"
-    "                         request it answers.\n"
-    "  --nonce <text>         The nonce a presentation must carry: the nonce of that request.\n"
-    "  --skip-audience-check  Accept a presentation made for any audience.\n"
-    "  --skip-nonce-check     Accept a presentation with any nonce.\n"
-    "  --help                 Show this text.\n"
+    "  --credential            The input is a credential in SD-JWT compact form.\n"
+    "  --presentation          The input is a presentation JWT.\n"
+    "                          Without either, the input is a credential when it has a '~' or its\n"
+    "                          header says vc+sd-jwt, and a presentation when it is another JWS in\n"
+    "                          compact serialization. Anything else is refused.\n"
+    "  --now <seconds>         The time to verify at, in seconds since the Unix epoch.\n"
+    "                          The default is the system clock.\n"
+    "  --clock-skew <seconds>  How far the clock that gives the time may be from the clock of the\n"
+    "                          issuer or of the wallet. A validity period starts this many\n"
+    "                          seconds earlier and ends this many seconds later. The default\n"
+    "                          is 0.\n"
+    "  --audience <text>       The audience a presentation must be made for: the client_id of the\n"
+    "                          request it answers.\n"
+    "  --nonce <text>          The nonce a presentation must carry: the nonce of that request.\n"
+    "  --skip-audience-check   Accept a presentation made for any audience.\n"
+    "  --skip-nonce-check      Accept a presentation with any nonce.\n"
+    "  --help                  Show this text.\n"
     "\n"
     "A presentation needs --audience and --nonce, unless the matching skip option is given.\n"
     "\n"
@@ -299,6 +309,32 @@ parse_time(const char* text, int64_t* seconds)
   }
 
   *seconds = value;
+
+  return true;
+}
+
+/**
+ * \brief Reads a clock skew given as decimal digits.
+ *
+ * \param[in] text The digits, with a null terminator.
+ * \param[out] seconds Receives the clock skew. It is zero on failure.
+ *
+ * \return true if \p text is one or more digits and the number fits an unsigned 32 bit value,
+ *         which is what the library takes.
+ */
+static bool
+parse_clock_skew(const char* text, uint32_t* seconds)
+{
+  int64_t value = 0;
+
+  *seconds = 0U;
+
+  if (!parse_time(text, &value) || (value > (int64_t)UINT32_MAX))
+  {
+    return false;
+  }
+
+  *seconds = (uint32_t)value;
 
   return true;
 }
@@ -358,7 +394,9 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
     {
       arguments->skip_nonce_check = true;
     }
-    else if ((strcmp(argument, "--now") == 0) || (strcmp(argument, "--audience") == 0) || (strcmp(argument, "--nonce") == 0))
+    else if (
+      (strcmp(argument, "--now") == 0) || (strcmp(argument, "--clock-skew") == 0) || (strcmp(argument, "--audience") == 0) ||
+      (strcmp(argument, "--nonce") == 0))
     {
       if (!has_value)
       {
@@ -375,6 +413,14 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
       else if (strcmp(argument, "--nonce") == 0)
       {
         arguments->nonce = argv[i];
+      }
+      else if (strcmp(argument, "--clock-skew") == 0)
+      {
+        if (!parse_clock_skew(argv[i], &arguments->clock_skew))
+        {
+          (void)fputs("error: --clock-skew needs a number of seconds from 0 to 4294967295, written with digits only\n", stderr);
+          return false;
+        }
       }
       else if (parse_time(argv[i], &arguments->now))
       {
@@ -1057,15 +1103,20 @@ print_result(const twdiw_error_t result)
  * \param[in] text The credential.
  * \param[in] length Number of characters in \p text.
  * \param[in] now The time to verify at.
+ * \param[in] clock_skew Number of seconds the validity period is widened by on both sides.
  * \param[in] memory The workspace.
  *
  * \return What the library returned.
  */
 static twdiw_error_t
-verify_credential(const char* text, const size_t length, const int64_t now, const memory_t* memory)
+verify_credential(const char* text, const size_t length, const int64_t now, const uint32_t clock_skew, const memory_t* memory)
 {
-  twdiw_credential_t  credential = { 0 };
-  const twdiw_error_t result     = twdiw_credential_verify(text, length, now, NULL, &memory->workspace, &credential);
+  twdiw_credential_options_t options    = { 0 };
+  twdiw_credential_t         credential = { 0 };
+
+  options.clock_skew = clock_skew;
+
+  const twdiw_error_t result = twdiw_credential_verify(text, length, now, &options, &memory->workspace, &credential);
 
   if (result == TWDIW_SUCCESS)
   {
@@ -1082,7 +1133,9 @@ verify_credential(const char* text, const size_t length, const int64_t now, cons
  * \param[in] text The presentation.
  * \param[in] length Number of characters in \p text.
  * \param[in] now The time to verify at.
- * \param[in] arguments The command line, for the audience and the nonce to compare.
+ * \param[in] arguments The command line, for the audience and the nonce to compare and for the
+ *            clock skew, which widens the validity period of the presentation and of every
+ *            credential it carries.
  * \param[in] memory The workspace and the credential array.
  *
  * \return What the library returned.
@@ -1098,8 +1151,10 @@ verify_presentation(
   twdiw_presentation_options_t options      = { 0 };
   twdiw_presentation_t         presentation = { 0 };
 
-  options.skip_audience_check = arguments->skip_audience_check;
-  options.skip_nonce_check    = arguments->skip_nonce_check;
+  options.skip_audience_check   = arguments->skip_audience_check;
+  options.skip_nonce_check      = arguments->skip_nonce_check;
+  options.clock_skew            = arguments->clock_skew;
+  options.credential.clock_skew = arguments->clock_skew;
 
   if (arguments->audience != NULL)
   {
@@ -1192,6 +1247,7 @@ run(const arguments_t* arguments, memory_t* memory)
     (unsigned long)length,
     (arguments->kind == INPUT_KIND_UNKNOWN) ? " (kind decided from the input)" : "");
   print_time("Verified at", now, arguments->has_now ? "given with --now" : "system clock");
+  (void)printf("Clock skew allowed, in seconds: %lu\n", (unsigned long)arguments->clock_skew);
   (void)fputc('\n', stdout);
 
   twdiw_error_t result = TWDIW_ERROR_GENERIC;
@@ -1202,7 +1258,7 @@ run(const arguments_t* arguments, memory_t* memory)
   }
   else
   {
-    result = verify_credential(text, length, now, memory);
+    result = verify_credential(text, length, now, arguments->clock_skew, memory);
   }
 
   if (result != TWDIW_SUCCESS)

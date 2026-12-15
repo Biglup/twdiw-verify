@@ -120,6 +120,8 @@ IF (TESTING_ENABLED)
                 "${TWDIW_CLI_GENERATED_DIR}/credential-at-size-limit.txt|--now|${TWDIW_CLI_NOW}")
   ADD_CLI_TEST (credential_one_byte_over_size_limit 2 "error: the input is larger than 256 KiB"
                 "${TWDIW_CLI_GENERATED_DIR}/credential-over-size-limit.txt|--now|${TWDIW_CLI_NOW}" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (clock_skew_is_zero_by_default 0 "\nClock skew allowed, in seconds: 0\n\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}")
   ADD_CLI_TEST (time_given_with_now_is_named 0 "\nVerified at: ${TWDIW_CLI_NOW} \\(2026-06-09T10:13:20Z\\) \\(given with --now\\)\n"
                 "credential.txt|--now|${TWDIW_CLI_NOW}" REJECT "system clock")
   ADD_CLI_TEST (time_of_system_clock_is_named 1 "\nVerified at: [0-9]+ \\([0-9]+-[0-9]+-[0-9]+T[0-9]+:[0-9]+:[0-9]+Z\\) \\(system clock\\)\n.*RESULT: INVALID "
@@ -130,6 +132,18 @@ IF (TESTING_ENABLED)
                 "credential.txt|--now|1798761599")
   ADD_CLI_TEST (credential_not_yet_valid 1 "RESULT: INVALID \\(Not yet valid\\.\\)\n$"
                 "credential.txt|--now|0")
+  ADD_CLI_TEST (credential_before_validity_period_without_clock_skew 1 "\nClock skew allowed, in seconds: 0\n.*RESULT: INVALID \\(Not yet valid\\.\\)\n$"
+                "credential.txt|--now|1767225590")
+  ADD_CLI_TEST (credential_before_validity_period_within_clock_skew 0 "\nVerified at: 1767225590 [^\n]*\nClock skew allowed, in seconds: 10\n\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|1767225590|--clock-skew|10")
+  ADD_CLI_TEST (credential_before_validity_period_beyond_clock_skew 1 "\nClock skew allowed, in seconds: 9\n.*RESULT: INVALID \\(Not yet valid\\.\\)\n$"
+                "credential.txt|--now|1767225590|--clock-skew|9")
+  ADD_CLI_TEST (credential_after_validity_period_within_clock_skew 0 "${TWDIW_CLI_VALID}"
+                "credential.txt|--now|1798761608|--clock-skew|10")
+  ADD_CLI_TEST (credential_after_validity_period_beyond_clock_skew 1 "RESULT: INVALID \\(Expired\\.\\)\n$"
+                "credential.txt|--now|1798761609|--clock-skew|10")
+  ADD_CLI_TEST (credential_with_largest_clock_skew 0 "\nClock skew allowed, in seconds: 4294967295\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|0|--clock-skew|4294967295")
   ADD_CLI_TEST (credential_named_as_presentation 1 "Input: presentation.*RESULT: INVALID \\(Invalid encoding\\.\\)\n$"
                 "--presentation|--skip-audience-check|--skip-nonce-check|credential.txt|--now|${TWDIW_CLI_NOW}")
   ADD_CLI_TEST (credential_with_presentation_options 2 "error: the input is a credential"
@@ -145,6 +159,12 @@ IF (TESTING_ENABLED)
                 "presentation.txt|--now|${TWDIW_CLI_NOW}|--audience|https://other.example|--nonce|${TWDIW_CLI_NONCE}")
   ADD_CLI_TEST (presentation_with_another_nonce 1 "RESULT: INVALID \\(Nonce mismatch\\.\\)\n$"
                 "presentation.txt|--now|${TWDIW_CLI_NOW}|--audience|${TWDIW_CLI_AUDIENCE}|--nonce|other")
+  ADD_CLI_TEST (presentation_before_validity_period_without_clock_skew 1 "RESULT: INVALID \\(Not yet valid\\.\\)\n$"
+                "presentation.txt|--now|1780999910|${TWDIW_CLI_REQUEST}")
+  ADD_CLI_TEST (presentation_before_validity_period_within_clock_skew 0 "\nClock skew allowed, in seconds: 30\n.*${TWDIW_CLI_VALID}"
+                "presentation.txt|--now|1780999910|--clock-skew|30|${TWDIW_CLI_REQUEST}")
+  ADD_CLI_TEST (presentation_before_validity_period_beyond_clock_skew 1 "RESULT: INVALID \\(Not yet valid\\.\\)\n$"
+                "presentation.txt|--now|1780999910|--clock-skew|29|${TWDIW_CLI_REQUEST}")
   ADD_CLI_TEST (presentation_named_as_credential 1 "Input: credential.*RESULT: INVALID \\(Unsupported algorithm or feature\\.\\)\n$"
                 "--credential|presentation.txt|--now|${TWDIW_CLI_NOW}")
   ADD_CLI_TEST (presentation_with_crlf_line_endings 0 "Input: presentation.*${TWDIW_CLI_VALID}"
@@ -186,8 +206,20 @@ IF (TESTING_ENABLED)
                 "credential.txt|--now|-1" REJECT "${TWDIW_CLI_RESULT_LINE}")
   ADD_CLI_TEST (now_too_large 2 "error: --now needs a time in seconds"
                 "credential.txt|--now|9223372036854775808" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (clock_skew_without_value 2 "error: --clock-skew needs a value"
+                "credential.txt|--clock-skew" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (clock_skew_not_a_number 2 "error: --clock-skew needs a number of seconds"
+                "credential.txt|--clock-skew|soon" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (clock_skew_negative 2 "error: --clock-skew needs a number of seconds"
+                "credential.txt|--clock-skew|-1" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (clock_skew_with_a_fraction 2 "error: --clock-skew needs a number of seconds"
+                "credential.txt|--clock-skew|1.5" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (clock_skew_too_large 2 "error: --clock-skew needs a number of seconds"
+                "credential.txt|--clock-skew|4294967296" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (clock_skew_far_too_large 2 "error: --clock-skew needs a number of seconds"
+                "credential.txt|--clock-skew|99999999999999999999" REJECT "${TWDIW_CLI_RESULT_LINE}")
   ADD_CLI_TEST (audience_with_skip 2 "error: --audience and --skip-audience-check cannot be used together"
                 "presentation.txt|--audience|a|--skip-audience-check|--skip-nonce-check" REJECT "${TWDIW_CLI_RESULT_LINE}")
-  ADD_CLI_TEST (help 0 "^Usage: twdiw-verify-cli.*NOT checked"
+  ADD_CLI_TEST (help 0 "^Usage: twdiw-verify-cli.*\n  --clock-skew <seconds>  .*NOT checked"
                 "--help" REJECT "${TWDIW_CLI_RESULT_LINE}")
 ENDIF ()

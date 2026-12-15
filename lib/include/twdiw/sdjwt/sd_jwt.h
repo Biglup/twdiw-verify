@@ -73,8 +73,10 @@ extern "C" {
  * that ends with one is refused.
  *
  * Nothing is decoded here. The disclosures are not yet known to belong to the credential, see
- * \ref twdiw_sd_jwt_check_disclosures. The function needs about 300 bytes of stack on a 64 bit
- * target, counting the functions it calls.
+ * \ref twdiw_sd_jwt_check_disclosures. Counting the functions it calls, the function was
+ * measured at about 100 bytes of stack when the library is built with optimization and at
+ * under 300 bytes when it is built without. \ref twdiw_es256_verify says how the figures were
+ * measured. They are measurements on one platform and not guarantees.
  *
  * \param[in] text The credential. It does not need a null terminator.
  * \param[in] length Number of characters in \p text.
@@ -171,8 +173,11 @@ TWDIW_EXPORT size_t twdiw_sd_jwt_get_work_size(const twdiw_sd_jwt_t* sd_jwt);
  * values of the payload plus the number of values of the largest disclosure. A disclosure of
  * a string, number or literal has 4 values, and the payload of a wallet credential with two
  * status entries has about 70 values plus one for each digest, so 128 tokens are enough for
- * such a credential with 30 claims. The function needs about 1 KB of stack on a 64 bit target,
- * counting the functions it calls, SHA-256 among them.
+ * such a credential with 30 claims. Counting the functions it calls, SHA-256 among them, the
+ * function was measured at 700 to 900 bytes of stack when the library is built with
+ * optimization and at about 8.3 kilobytes when it is built without, where the hash takes most
+ * of it. \ref twdiw_es256_verify says how the figures were measured. They are measurements on
+ * one platform and not guarantees.
  *
  * After a success \p sd_jwt and its claims refer to \p work and \p tokens. Both must outlive
  * the view and must not be modified while the view or its claims are in use.

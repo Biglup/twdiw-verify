@@ -51,6 +51,16 @@ extern "C" {
  * The elliptic curve arithmetic and the hash are provided by HACL*, a formally verified
  * cryptographic library. The public key is checked to be a valid point on the curve.
  *
+ * Nothing is allocated. HACL* keeps the working storage of the curve arithmetic on the stack,
+ * which makes this function the deepest part of every verification the library does.
+ * Counting the functions it calls, it was measured at 4.7 to 5.3 kilobytes of stack when the
+ * library is built with optimization and at about 8 kilobytes when it is built without, where
+ * the hash takes most of it. The measurements were taken on x86-64 Linux with gcc 11 and
+ * clang 14, at \c -O2, \c -O3 and \c -Os for the optimized figures, by filling the stack with
+ * a pattern and reading how much of it a call overwrote. They are measurements on one
+ * platform and not guarantees: the need changes with the compiler, its options and the
+ * target, so measure on the target when the stack is tight.
+ *
  * \param[in] message The signed message.
  * \param[in] message_length Number of bytes in \p message.
  * \param[in] public_key The signer's public key: X then Y, 32 bytes each, big endian.

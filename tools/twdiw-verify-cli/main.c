@@ -67,6 +67,12 @@
 #define EXIT_CODE_FAILURE 2
 
 /**
+ * \brief Number of JSON tokens that hold the document the library writes for a status list:
+ *        the object, and a name and a value for each of its five members.
+ */
+#define STATUS_DOCUMENT_TOKENS 11U
+
+/**
  * \brief Last second of the year 9999, the latest time the tool also writes as a date.
  */
 #define MAX_DATE_TIME INT64_C(253402300799)
@@ -96,7 +102,12 @@ typedef enum
   /**
    * \brief A presentation JWT.
    */
-  INPUT_KIND_PRESENTATION = 2
+  INPUT_KIND_PRESENTATION = 2,
+
+  /**
+   * \brief A status list, to be checked for one status entry.
+   */
+  INPUT_KIND_STATUS_LIST = 3
 } input_kind_t;
 
 /**
@@ -123,6 +134,12 @@ typedef struct
      * \brief Whether \c now was given. The system clock is used otherwise.
      */
     bool has_now;
+
+    /**
+     * \brief Whether \c now was given with a minus sign. Such a time is only taken to write
+     *        the JSON document of the library, which names it as an error.
+     */
+    bool is_now_negative;
 
     /**
      * \brief Number of seconds the clock that gives the time may differ from the clock of the
@@ -171,6 +188,29 @@ typedef struct
      *        status list names in its header.
      */
     const char* status_key_id;
+
+    /**
+     * \brief The address of the list in the status entry a status list is checked for, or
+     *        NULL when none was given.
+     */
+    const char* entry_list;
+
+    /**
+     * \brief The index of the status entry a status list is checked for, or NULL when none
+     *        was given.
+     */
+    const char* entry_index;
+
+    /**
+     * \brief The purpose of the status entry a status list is checked for, or NULL when none
+     *        was given.
+     */
+    const char* entry_purpose;
+
+    /**
+     * \brief Whether the result is written as the JSON document of the library.
+     */
+    bool is_json;
 
     /**
      * \brief Whether the caller asked for the usage text.
@@ -325,6 +365,16 @@ typedef struct
      * \brief Number of credentials \c credentials can hold.
      */
     size_t credentials_size;
+
+    /**
+     * \brief The work buffer of the function that writes a JSON document.
+     */
+    byte_t* work;
+
+    /**
+     * \brief Receives the JSON document.
+     */
+    char* json;
 } memory_t;
 
 /* STATIC VARIABLES **********************************************************/
@@ -410,7 +460,24 @@ print_usage(void)
     "                          is for you to decide: the tool takes it as given.\n"
     "  --status-kid <text>     The key id of the status list key in a key set. The default is\n"
     "                          the kid of the header of each status list. It is an error when\n"
-    "                          the file given with --status-key is a single JWK.\n"
+    "                          the file given with --status-key is a single JWK.\n",
+    stdout);
+
+  (void)fputs(
+    "  --json                  Write the result as one line of JSON and nothing else: the\n"
+    "                          document the library gives its language bindings for the same\n"
+    "                          input, see twdiw/simple/simple.h. The exit code stays the same.\n"
+    "                          Status lists are not checked along with a credential then, so\n"
+    "                          --status-list is refused: check each list with --status-check.\n"
+    "                          A time before the Unix epoch, written with a minus sign, is\n"
+    "                          then handed to the library, whose document names the error.\n"
+    "  --status-check          The input is a status list, the answer of the issuer or the token\n"
+    "                          inside it, to be checked for one status entry. It needs --json,\n"
+    "                          --status-key, --entry-list, --entry-index and --entry-purpose,\n"
+    "                          and takes --status-kid.\n"
+    "  --entry-list <text>     The address of the list in the status entry.\n"
+    "  --entry-index <digits>  The index of the status entry.\n"
+    "  --entry-purpose <text>  The purpose of the status entry, revocation or suspension.\n"
     "  --help                  Show this text.\n"
     "\n"
     "A presentation needs --audience and --nonce, unless the matching skip option is given.\n"
@@ -418,6 +485,8 @@ print_usage(void)
     "The last line of the output is 'RESULT: VALID' or 'RESULT: INVALID (<reason>)'.\n"
     "Exit code: 0 valid, 1 invalid, 2 the verification could not be run. A credential whose\n"
     "bit is set in a status list that was given, or whose status list was refused, is invalid.\n"
+    "With --status-check the exit code is 0 only when the list was accepted and the bit of the\n"
+    "entry is not set.\n"
     "\n"
     "Text taken from the input is written with its control characters and its invisible\n"
     "characters as escape sequences, such as \\u001B.\n"
@@ -497,6 +566,51 @@ parse_clock_skew(const char* text, uint32_t* seconds)
 }
 
 /**
+ * \brief Checks that the options fit a status list that is checked on its own.
+ *
+ * A problem is reported on the standard error stream.
+ *
+ * \param[in] arguments The command line. It must ask for a status list check.
+ *
+ * \return true if the options fit.
+ */
+static bool
+check_status_arguments(const arguments_t* arguments)
+{
+  if (!arguments->is_json)
+  {
+    (void)fputs("error: --status-check needs --json: its result is only written as a JSON document\n", stderr);
+    return false;
+  }
+
+  if (arguments->status_list_count > 0U)
+  {
+    (void)fputs("error: with --status-check the status list is the input, so --status-list cannot be used with it\n", stderr);
+    return false;
+  }
+
+  if (arguments->status_key_path == NULL)
+  {
+    (void)fputs("error: --status-check needs --status-key, the key the status list must be signed with\n", stderr);
+    return false;
+  }
+
+  if ((arguments->entry_list == NULL) || (arguments->entry_index == NULL) || (arguments->entry_purpose == NULL))
+  {
+    (void)fputs("error: --status-check needs --entry-list, --entry-index and --entry-purpose, the status entry to check\n", stderr);
+    return false;
+  }
+
+  if ((arguments->audience != NULL) || (arguments->nonce != NULL) || arguments->skip_audience_check || arguments->skip_nonce_check)
+  {
+    (void)fputs("error: the input is a status list, and --audience, --nonce and the skip options are for a presentation\n", stderr);
+    return false;
+  }
+
+  return true;
+}
+
+/**
  * \brief Reads the command line.
  *
  * A problem is reported on the standard error stream.
@@ -531,6 +645,12 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
         return false;
       }
 
+      if (arguments->kind == INPUT_KIND_STATUS_LIST)
+      {
+        (void)fputs("error: --credential and --status-check cannot be used together\n", stderr);
+        return false;
+      }
+
       arguments->kind = INPUT_KIND_CREDENTIAL;
     }
     else if (strcmp(argument, "--presentation") == 0)
@@ -541,7 +661,33 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
         return false;
       }
 
+      if (arguments->kind == INPUT_KIND_STATUS_LIST)
+      {
+        (void)fputs("error: --presentation and --status-check cannot be used together\n", stderr);
+        return false;
+      }
+
       arguments->kind = INPUT_KIND_PRESENTATION;
+    }
+    else if (strcmp(argument, "--status-check") == 0)
+    {
+      if (arguments->kind == INPUT_KIND_CREDENTIAL)
+      {
+        (void)fputs("error: --credential and --status-check cannot be used together\n", stderr);
+        return false;
+      }
+
+      if (arguments->kind == INPUT_KIND_PRESENTATION)
+      {
+        (void)fputs("error: --presentation and --status-check cannot be used together\n", stderr);
+        return false;
+      }
+
+      arguments->kind = INPUT_KIND_STATUS_LIST;
+    }
+    else if (strcmp(argument, "--json") == 0)
+    {
+      arguments->is_json = true;
     }
     else if (strcmp(argument, "--skip-audience-check") == 0)
     {
@@ -554,7 +700,8 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
     else if (
       (strcmp(argument, "--now") == 0) || (strcmp(argument, "--clock-skew") == 0) || (strcmp(argument, "--audience") == 0) ||
       (strcmp(argument, "--nonce") == 0) || (strcmp(argument, "--status-list") == 0) || (strcmp(argument, "--status-key") == 0) ||
-      (strcmp(argument, "--status-kid") == 0))
+      (strcmp(argument, "--status-kid") == 0) || (strcmp(argument, "--entry-list") == 0) || (strcmp(argument, "--entry-index") == 0) ||
+      (strcmp(argument, "--entry-purpose") == 0))
     {
       if (!has_value)
       {
@@ -580,6 +727,18 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
       {
         arguments->status_key_id = argv[i];
       }
+      else if (strcmp(argument, "--entry-list") == 0)
+      {
+        arguments->entry_list = argv[i];
+      }
+      else if (strcmp(argument, "--entry-index") == 0)
+      {
+        arguments->entry_index = argv[i];
+      }
+      else if (strcmp(argument, "--entry-purpose") == 0)
+      {
+        arguments->entry_purpose = argv[i];
+      }
       else if (strcmp(argument, "--status-list") == 0)
       {
         if (arguments->status_list_count == (size_t)MAX_STATUS_LISTS)
@@ -602,6 +761,12 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
       else if (parse_time(argv[i], &arguments->now))
       {
         arguments->has_now = true;
+      }
+      else if ((argv[i][0] == '-') && parse_time(&argv[i][1], &arguments->now))
+      {
+        arguments->now             = -arguments->now;
+        arguments->has_now         = true;
+        arguments->is_now_negative = true;
       }
       else
       {
@@ -630,6 +795,12 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
     }
   }
 
+  if (arguments->is_now_negative && !arguments->is_json)
+  {
+    (void)fputs("error: --now needs a time in seconds since the Unix epoch, written with digits only\n", stderr);
+    return false;
+  }
+
   if ((arguments->audience != NULL) && arguments->skip_audience_check)
   {
     (void)fputs("error: --audience and --skip-audience-check cannot be used together\n", stderr);
@@ -639,6 +810,23 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
   if ((arguments->nonce != NULL) && arguments->skip_nonce_check)
   {
     (void)fputs("error: --nonce and --skip-nonce-check cannot be used together\n", stderr);
+    return false;
+  }
+
+  if (arguments->kind == INPUT_KIND_STATUS_LIST)
+  {
+    return check_status_arguments(arguments);
+  }
+
+  if ((arguments->entry_list != NULL) || (arguments->entry_index != NULL) || (arguments->entry_purpose != NULL))
+  {
+    (void)fputs("error: --entry-list, --entry-index and --entry-purpose are for a status list given with --status-check\n", stderr);
+    return false;
+  }
+
+  if (arguments->is_json && (arguments->status_list_count > 0U))
+  {
+    (void)fputs("error: --json writes the result of one check, so --status-list cannot be used with it: check a status list with --status-check\n", stderr);
     return false;
   }
 
@@ -838,6 +1026,8 @@ release_memory(memory_t* memory)
   free(memory->workspace.tokens);
   free(memory->workspace.disclosures);
   free(memory->credentials);
+  free(memory->work);
+  free(memory->json);
 
   (void)memset(memory, 0, sizeof(*memory));
 }
@@ -1874,6 +2064,290 @@ verify_presentation(
 }
 
 /**
+ * \brief Tells whether the document of a status list says the bit of the entry is not set.
+ *
+ * \param[in] json The document.
+ * \param[in] length Number of characters in \p json.
+ *
+ * \return true if the \c set member of the document is \c false.
+ */
+static bool
+is_bit_clear(const char* json, const size_t length)
+{
+  static const char set_name[] = "set";
+  static const char clear[]    = "false";
+
+  twdiw_json_token_t tokens[STATUS_DOCUMENT_TOKENS];
+  twdiw_json_t       document = { 0 };
+  size_t             index    = 0U;
+
+  if (twdiw_json_parse(json, length, tokens, (size_t)STATUS_DOCUMENT_TOKENS, &document) != TWDIW_SUCCESS)
+  {
+    return false;
+  }
+
+  if (twdiw_json_object_get(&document, 0U, set_name, sizeof(set_name) - 1U, &index) != TWDIW_SUCCESS)
+  {
+    return false;
+  }
+
+  return (tokens[index].length == (sizeof(clear) - 1U)) && (memcmp(&json[tokens[index].start], clear, sizeof(clear) - 1U) == 0);
+}
+
+/**
+ * \brief Allocates the two buffers of a function that writes a JSON document.
+ *
+ * A problem is reported on the standard error stream.
+ *
+ * \param[in] work_size Size of the work buffer in bytes, as the library gives it.
+ * \param[in] json_size Size of the buffer of the document, as the library gives it.
+ * \param[in,out] memory Receives the buffers.
+ *
+ * \return true if the memory was allocated.
+ */
+static bool
+allocate_buffers(const size_t work_size, const size_t json_size, memory_t* memory)
+{
+  memory->work = (byte_t*)malloc(work_size);
+  memory->json = (char*)malloc(json_size);
+
+  if ((memory->work == NULL) || (memory->json == NULL))
+  {
+    (void)fputs("error: not enough memory\n", stderr);
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * \brief Writes a JSON document of the library to the standard output, followed by a line
+ *        feed.
+ *
+ * \param[in] json The document.
+ * \param[in] length Number of characters in \p json. Zero means the library wrote none, which
+ *            is reported on the standard error stream.
+ * \param[in] is_valid Whether the document tells of an input that is valid.
+ *
+ * \return The exit code of the tool.
+ */
+static int
+print_document(const char* json, const size_t length, const bool is_valid)
+{
+  if (length == 0U)
+  {
+    (void)fputs("error: the library wrote no document\n", stderr);
+    return EXIT_CODE_FAILURE;
+  }
+
+  (void)fwrite(json, 1U, length, stdout);
+  (void)fputc('\n', stdout);
+
+  return is_valid ? EXIT_CODE_VALID : EXIT_CODE_INVALID;
+}
+
+/**
+ * \brief Verifies a credential and writes the JSON document of the library for it.
+ *
+ * \param[in] text The credential.
+ * \param[in] length Number of characters in \p text.
+ * \param[in] now The time to verify at.
+ * \param[in] arguments The command line, for the clock skew.
+ * \param[in,out] memory Receives the buffers.
+ *
+ * \return The exit code of the tool.
+ */
+static int
+print_credential_document(const char* text, const size_t length, const int64_t now, const arguments_t* arguments, memory_t* memory)
+{
+  const size_t work_size   = twdiw_simple_credential_get_work_size(length);
+  const size_t json_size   = twdiw_simple_credential_get_json_size(length);
+  size_t       json_length = 0U;
+
+  if (!allocate_buffers(work_size, json_size, memory))
+  {
+    return EXIT_CODE_FAILURE;
+  }
+
+  const int32_t result = twdiw_simple_credential_verify(text, length, now, arguments->clock_skew, memory->work, work_size, memory->json, json_size, &json_length);
+
+  return print_document(memory->json, json_length, result == (int32_t)TWDIW_SUCCESS);
+}
+
+/**
+ * \brief Verifies a presentation and writes the JSON document of the library for it.
+ *
+ * \param[in] text The presentation.
+ * \param[in] length Number of characters in \p text.
+ * \param[in] now The time to verify at.
+ * \param[in] arguments The command line, for the audience and the nonce to compare and for the
+ *            clock skew.
+ * \param[in,out] memory Receives the buffers.
+ *
+ * \return The exit code of the tool.
+ */
+static int
+print_presentation_document(const char* text, const size_t length, const int64_t now, const arguments_t* arguments, memory_t* memory)
+{
+  const size_t   work_size       = twdiw_simple_presentation_get_work_size(length);
+  const size_t   json_size       = twdiw_simple_presentation_get_json_size(length);
+  const size_t   audience_length = (arguments->audience != NULL) ? strlen(arguments->audience) : 0U;
+  const size_t   nonce_length    = (arguments->nonce != NULL) ? strlen(arguments->nonce) : 0U;
+  const uint32_t audience_flag   = arguments->skip_audience_check ? TWDIW_SIMPLE_SKIP_AUDIENCE_CHECK : 0U;
+  const uint32_t nonce_flag      = arguments->skip_nonce_check ? TWDIW_SIMPLE_SKIP_NONCE_CHECK : 0U;
+  size_t         json_length     = 0U;
+
+  if (!allocate_buffers(work_size, json_size, memory))
+  {
+    return EXIT_CODE_FAILURE;
+  }
+
+  const int32_t result = twdiw_simple_presentation_verify(
+    text,
+    length,
+    arguments->audience,
+    audience_length,
+    arguments->nonce,
+    nonce_length,
+    audience_flag | nonce_flag,
+    now,
+    arguments->clock_skew,
+    memory->work,
+    work_size,
+    memory->json,
+    json_size,
+    &json_length);
+
+  return print_document(memory->json, json_length, result == (int32_t)TWDIW_SUCCESS);
+}
+
+/**
+ * \brief Checks a status list for one status entry and writes the JSON document of the
+ *        library for it.
+ *
+ * The status list is valid for the exit code only when the library accepted it and the bit of
+ * the entry is not set.
+ *
+ * A problem is reported on the standard error stream.
+ *
+ * \param[in] text The status list.
+ * \param[in] length Number of characters in \p text.
+ * \param[in] now The time to check at.
+ * \param[in] arguments The command line, for the key, the status entry and the clock skew.
+ * \param[in,out] memory Receives the key file and the buffers.
+ *
+ * \return The exit code of the tool.
+ */
+static int
+print_status_list_document(const char* text, const size_t length, const int64_t now, const arguments_t* arguments, memory_t* memory)
+{
+  const char* key           = NULL;
+  size_t      key_length    = 0U;
+  size_t      json_length   = 0U;
+  size_t      key_id_length = 0U;
+
+  if (!read_input("the status key", arguments->status_key_path, &memory->status_key, &key, &key_length))
+  {
+    return EXIT_CODE_FAILURE;
+  }
+
+  const size_t work_size = twdiw_simple_status_list_get_work_size(length, key_length);
+  const size_t json_size = twdiw_simple_status_list_get_json_size();
+
+  if (!allocate_buffers(work_size, json_size, memory))
+  {
+    return EXIT_CODE_FAILURE;
+  }
+
+  if (arguments->status_key_id != NULL)
+  {
+    key_id_length = strlen(arguments->status_key_id);
+  }
+
+  const int32_t result = twdiw_simple_status_list_check(
+    text,
+    length,
+    key,
+    key_length,
+    arguments->status_key_id,
+    key_id_length,
+    arguments->entry_list,
+    strlen(arguments->entry_list),
+    arguments->entry_index,
+    strlen(arguments->entry_index),
+    arguments->entry_purpose,
+    strlen(arguments->entry_purpose),
+    now,
+    arguments->clock_skew,
+    memory->work,
+    work_size,
+    memory->json,
+    json_size,
+    &json_length);
+
+  return print_document(memory->json, json_length, (result == (int32_t)TWDIW_SUCCESS) && is_bit_clear(memory->json, json_length));
+}
+
+/**
+ * \brief Reads the input, runs the one check it asks for through the function of the library
+ *        that answers with a JSON document, and writes that document.
+ *
+ * The buffers have the sizes the library gives for the input, so they cannot be too small.
+ * Nothing but the document is written to the standard output.
+ *
+ * \param[in] arguments The command line.
+ * \param[in] now The time to verify at.
+ * \param[in,out] memory Receives everything the run allocates. The caller releases it.
+ *
+ * \return The exit code of the tool.
+ */
+static int
+run_json(const arguments_t* arguments, const int64_t now, memory_t* memory)
+{
+  const char*  text   = NULL;
+  size_t       length = 0U;
+  input_kind_t kind   = arguments->kind;
+
+  if (!read_input("the input", arguments->path, &memory->input, &text, &length))
+  {
+    return EXIT_CODE_FAILURE;
+  }
+
+  if (kind == INPUT_KIND_STATUS_LIST)
+  {
+    return print_status_list_document(text, length, now, arguments, memory);
+  }
+
+  if (kind == INPUT_KIND_UNKNOWN)
+  {
+    if (!allocate_workspace(length, memory))
+    {
+      return EXIT_CODE_FAILURE;
+    }
+
+    kind = detect_kind(text, length, &memory->workspace);
+  }
+
+  if (kind == INPUT_KIND_UNKNOWN)
+  {
+    (void)fputs("error: the input is not a credential or a presentation: it is not a JWS in compact serialization\n", stderr);
+    return EXIT_CODE_FAILURE;
+  }
+
+  if (!check_presentation_arguments(arguments, kind == INPUT_KIND_PRESENTATION))
+  {
+    return EXIT_CODE_FAILURE;
+  }
+
+  if (kind == INPUT_KIND_PRESENTATION)
+  {
+    return print_presentation_document(text, length, now, arguments, memory);
+  }
+
+  return print_credential_document(text, length, now, arguments, memory);
+}
+
+/**
  * \brief Reads the input and the status lists, verifies the input and writes the report.
  *
  * \param[in] arguments The command line.
@@ -1900,6 +2374,11 @@ run(const arguments_t* arguments, memory_t* memory)
     }
 
     now = (int64_t)system_time;
+  }
+
+  if (arguments->is_json)
+  {
+    return run_json(arguments, now, memory);
   }
 
   if (!read_input("the input", arguments->path, &memory->input, &text, &length))

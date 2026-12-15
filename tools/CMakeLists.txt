@@ -94,6 +94,7 @@ IF (TESTING_ENABLED)
   SET (TWDIW_CLI_RESULT_LINE "\nRESULT: ")
   SET (TWDIW_CLI_NOT_CHECKED "NOT CHECKED: issuer trust, revocation, suspension and the credential schema")
   SET (TWDIW_CLI_REQUEST "--audience|${TWDIW_CLI_AUDIENCE}|--nonce|${TWDIW_CLI_NONCE}")
+  SET (TWDIW_CLI_ENTRY "--entry-list|https://issuer.example/api/status-list/ExampleMemberCredential/r0|--entry-index|7|--entry-purpose|revocation")
 
   ADD_CLI_TEST (credential_valid 0 "Input: credential.*Issuer DID: did:key:z.*List URL: https://issuer.example/api/status-list/ExampleMemberCredential/r0\n    Index: 7\n    Purpose: revocation.*Disclosed claims: 3.*\"memberId\": \"A000000001\".*${TWDIW_CLI_VALID}"
                 "credential.txt|--now|${TWDIW_CLI_NOW}")
@@ -321,6 +322,80 @@ IF (TESTING_ENABLED)
                 "credential.txt|--clock-skew|99999999999999999999" REJECT "${TWDIW_CLI_RESULT_LINE}")
   ADD_CLI_TEST (audience_with_skip 2 "error: --audience and --skip-audience-check cannot be used together"
                 "presentation.txt|--audience|a|--skip-audience-check|--skip-nonce-check" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (json_document_of_a_credential 0 "^{\"valid\":true,\"error\":\"TWDIW_SUCCESS\",\"error_code\":0,\"message\":\"Successful operation\\.\",\"issuer\":\"did:key:z[^\n]*\"claims\":\\[{\"name\":\"name\",[^\n]*}\\]}\n$"
+                "--json|credential.txt|--now|${TWDIW_CLI_NOW}" REJECT "RESULT|Input:")
+  ADD_CLI_TEST (json_document_from_standard_input 0 "^{\"valid\":true,[^\n]*}\n$"
+                "--json|--now|${TWDIW_CLI_NOW}" STDIN credential.txt)
+  ADD_CLI_TEST (json_document_of_a_credential_that_is_refused 1 "^{\"valid\":false,\"error\":\"TWDIW_ERROR_INVALID_SIGNATURE\",\"error_code\":6,\"message\":\"Invalid signature\\.\"}\n$"
+                "--json|credential-tampered.txt|--now|${TWDIW_CLI_NOW}")
+  ADD_CLI_TEST (json_document_of_a_presentation 0 "^{\"valid\":true,[^\n]*,\"holder\":\"did:key:z[^\n]*,\"credentials\":\\[{\"issuer\":[^\n]*}\\]}\n$"
+                "--json|presentation.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REQUEST}")
+  ADD_CLI_TEST (json_document_of_a_status_list 0 "^{\"valid\":true,\"error\":\"TWDIW_SUCCESS\",\"error_code\":0,\"message\":\"Successful operation\\.\",\"set\":false}\n$"
+                "--json|--status-check|status-list-revocation.json|--status-key|status-keys.json|${TWDIW_CLI_ENTRY}|--now|${TWDIW_CLI_NOW}")
+  ADD_CLI_TEST (json_document_of_a_status_list_with_the_bit_set 1 "^{\"valid\":true,[^\n]*,\"set\":true}\n$"
+                "--json|--status-check|status-list-revocation-set.json|--status-key|status-key.json|${TWDIW_CLI_ENTRY}|--now|${TWDIW_CLI_NOW}")
+  ADD_CLI_TEST (json_document_of_a_status_list_that_is_refused 1 "^{\"valid\":false,\"error\":\"TWDIW_ERROR_INVALID_SIGNATURE\",[^\n]*,\"set\":true}\n$"
+                "--json|--status-check|status-list-revocation-forged.json|--status-key|status-keys.json|--status-kid|key-2|${TWDIW_CLI_ENTRY}|--now|${TWDIW_CLI_NOW}")
+  ADD_CLI_TEST (json_document_for_a_time_before_the_epoch 1 "^{\"valid\":false,\"error\":\"TWDIW_ERROR_INVALID_ARGUMENT\",\"error_code\":4,\"message\":\"Invalid argument\\.\"}\n$"
+                "--now|-1|--json|credential.txt")
+  ADD_CLI_TEST (json_without_a_recognized_input 2 "^error: the input is not a credential or a presentation"
+                "--json|${TWDIW_CLI_GENERATED_DIR}/not-a-jws.txt|--now|${TWDIW_CLI_NOW}")
+  ADD_CLI_TEST (json_presentation_without_audience 2 "^error: the input is a presentation, which needs --audience"
+                "--json|presentation.txt|--now|${TWDIW_CLI_NOW}|--nonce|${TWDIW_CLI_NONCE}")
+  ADD_CLI_TEST (json_with_status_lists 2 "^error: --json writes the result of one check, so --status-list cannot be used with it"
+                "--json|credential.txt|--now|${TWDIW_CLI_NOW}|--status-list|status-list-revocation.json|--status-key|status-keys.json")
+  ADD_CLI_TEST (json_with_a_missing_file 2 "^error: the input file cannot be opened"
+                "--json|missing.txt|--now|${TWDIW_CLI_NOW}")
+  ADD_CLI_TEST (status_check_without_json 2 "error: --status-check needs --json"
+                "--status-check|status-list-revocation.json|--status-key|status-keys.json|${TWDIW_CLI_ENTRY}" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_check_without_key 2 "^error: --status-check needs --status-key"
+                "--json|--status-check|status-list-revocation.json|${TWDIW_CLI_ENTRY}")
+  ADD_CLI_TEST (status_check_with_a_missing_key_file 2 "^error: the status key file cannot be opened"
+                "--json|--status-check|status-list-revocation.json|--status-key|missing.json|${TWDIW_CLI_ENTRY}")
+  ADD_CLI_TEST (status_check_without_entry 2 "^error: --status-check needs --entry-list, --entry-index and --entry-purpose"
+                "--json|--status-check|status-list-revocation.json|--status-key|status-keys.json|--entry-index|7|--entry-purpose|revocation")
+  ADD_CLI_TEST (status_check_with_status_lists 2 "^error: with --status-check the status list is the input"
+                "--json|--status-check|status-list-revocation.json|--status-key|status-keys.json|--status-list|status-list-suspension.txt|${TWDIW_CLI_ENTRY}")
+  ADD_CLI_TEST (status_check_with_presentation_options 2 "^error: the input is a status list"
+                "--json|--status-check|status-list-revocation.json|--status-key|status-keys.json|--skip-nonce-check|${TWDIW_CLI_ENTRY}")
+  ADD_CLI_TEST (status_check_named_as_credential 2 "^error: --credential and --status-check cannot be used together"
+                "--json|--credential|--status-check|status-list-revocation.json")
+  ADD_CLI_TEST (status_check_named_as_presentation 2 "^error: --presentation and --status-check cannot be used together"
+                "--json|--status-check|--presentation|status-list-revocation.json")
+  ADD_CLI_TEST (entry_without_status_check 2 "error: --entry-list, --entry-index and --entry-purpose are for a status list given with --status-check"
+                "credential.txt|--entry-index|7" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (entry_list_without_value 2 "error: --entry-list needs a value"
+                "credential.txt|--entry-list" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (help_names_the_json_options 0 "\n  --json  .*\n  --status-check  .*\n  --entry-list <text>  .*\n  --entry-index <digits>  .*\n  --entry-purpose <text>  "
+                "--help" REJECT "${TWDIW_CLI_RESULT_LINE}")
+
+  # Every case of the test data the language bindings share is run through the tool, which
+  # must write the expected output of the case byte for byte, see run-json-test.cmake.
+  IF (CMAKE_VERSION VERSION_LESS 3.19)
+    MESSAGE (STATUS "The shared test data is not run through the command line tool: reading its manifest needs CMake 3.19.")
+  ELSE ()
+    SET (TWDIW_TESTDATA_DIR ${PROJECT_SOURCE_DIR}/testdata)
+
+    SET_PROPERTY (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${TWDIW_TESTDATA_DIR}/manifest.json)
+
+    FILE (READ ${TWDIW_TESTDATA_DIR}/manifest.json TWDIW_TESTDATA_MANIFEST)
+    STRING (JSON TWDIW_TESTDATA_CASE_COUNT LENGTH "${TWDIW_TESTDATA_MANIFEST}" cases)
+    MATH (EXPR TWDIW_TESTDATA_LAST_CASE "${TWDIW_TESTDATA_CASE_COUNT} - 1")
+
+    FOREACH (index RANGE ${TWDIW_TESTDATA_LAST_CASE})
+      STRING (JSON name GET "${TWDIW_TESTDATA_MANIFEST}" cases ${index} name)
+
+      ADD_TEST (
+        NAME twdiw-verify-cli.json.${name}
+        COMMAND ${CMAKE_COMMAND}
+                -DTOOL=$<TARGET_FILE:twdiw-verify-cli>
+                -DTESTDATA=${TWDIW_TESTDATA_DIR}
+                -DCASE=${index}
+                -DOUTPUT_DIR=${TWDIW_CLI_GENERATED_DIR}
+                -P ${TWDIW_CLI_TESTS_DIR}/run-json-test.cmake)
+    ENDFOREACH ()
+  ENDIF ()
+
   ADD_CLI_TEST (help 0 "^Usage: twdiw-verify-cli.*\n  --clock-skew <seconds>  .*\n  --status-list <file>    .*\n  --status-key <file>     .*\n  --status-kid <text>     .*NOT checked"
                 "--help" REJECT "${TWDIW_CLI_RESULT_LINE}")
   ADD_CLI_TEST (help_says_what_the_status_options_do_not_do 0 "the bit is set when any of them has it set\\. A status entry no\n *list was given for is reported as NOT CHECKED and does not make\n *the result invalid\\.\n.*It is an error when\n *the file given with --status-key is a single JWK\\.\n"

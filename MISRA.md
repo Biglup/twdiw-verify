@@ -3,7 +3,11 @@
 The C sources under `lib/src` and `lib/include` use the MISRA C:2012 guidelines as their coding standard.
 
 Compliance is checked with cppcheck and its MISRA addon on every pull request. The rule texts are licensed
-material and are not part of this repository. CI reads them from a repository secret.
+material and are not part of this repository. The CI job reads them from the repository secret
+`MISRA2012_RULESET`, which holds the rule texts file encoded in base64. The job fails without the secret. A
+pull request from a fork does not receive repository secrets, so the job fails there too, whatever the change
+is. Such a change has to be checked locally, as described below, or by a maintainer from a branch of this
+repository.
 
 ## Deviations
 

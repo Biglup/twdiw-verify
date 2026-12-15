@@ -7,6 +7,7 @@ none away: it hands the input to the C library and gives back what the library a
 |----------|--------|-------|
 | TypeScript and JavaScript | [typescript](typescript) | Available. Runs the library as WebAssembly in Node, browsers, Deno and Bun. |
 | Python | [python](python) | Available. Compiles the library into an extension module when the package is installed. |
+| Rust | [rust](rust) | Available. Compiles the library into the crate when it is built, with no dependency at run time. |
 
 Bindings for other languages are planned.
 
@@ -62,3 +63,7 @@ one binding knows the next. A new binding follows them.
    and does not give an option another name.
 3. **The raw JSON is always available.** Every result hands out the document exactly as the library wrote it,
    as bytes or as an exact string. It is never built again from the typed result.
+4. **A defect is an error, never an abort.** A binding never aborts the process or raises a failure that
+   cannot be caught because of something the C layer returned, such as an initialization that fails, a call
+   that writes no document or a document the library never writes. Such a condition is reported through the
+   ordinary error mechanism of the language, apart from misuse, and carries nothing from the input.

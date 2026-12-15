@@ -1,0 +1,30 @@
+name: Fuzzing
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+jobs:
+  fuzz_smoke_test:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install Dependencies
+        run: |
+          sudo apt update
+          sudo apt install build-essential cmake clang
+
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Lower ASLR Entropy For The Sanitizer Runtime
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Fuzz -DCMAKE_C_COMPILER=clang
+          cmake --build build
+
+      - name: Run Each Fuzzer For One Minute
+        run: |
+          for fuzzer in build/fuzz/*_fuzzer; do
+            mkdir -p "corpus/$(basename "$fuzzer")"
+            "$fuzzer" -max_total_time=60 -max_len=4096 "corpus/$(basename "$fuzzer")"
+          done

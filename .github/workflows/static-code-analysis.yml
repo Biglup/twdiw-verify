@@ -1,0 +1,53 @@
+name: Static Code Analysis
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+jobs:
+  static_code_analysis:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          sudo apt update
+          sudo apt install cppcheck dos2unix python3 build-essential cmake clang-format-15
+
+      - name: Style Check
+        run: |
+          chmod +x ./scripts/run-clang-format.sh
+          CLANG_FORMAT="/usr/bin/clang-format-15" ./scripts/run-clang-format.sh
+          echo "Style check complete"
+
+      - name: Check General Rules
+        run: cppcheck --enable=all -I "./lib/include" --error-exitcode=1 --suppress=missingIncludeSystem --suppress=unusedFunction --language=c --std=c99 ./lib/src
+
+      - name: Check MISRA 2012 Rules
+        env:
+          MISRA2012: ${{ secrets.MISRA2012_RULESET }}
+        run: |
+          echo $MISRA2012 | base64 -di >> $GITHUB_WORKSPACE/scripts/misra/misra2012
+          cd $GITHUB_WORKSPACE/scripts/misra/
+          mkdir .results
+          chmod +x check_misra.sh
+          ./check_misra.sh -c /usr/bin -o ./.results -q
+          echo "Scan complete"
+
+      - name: Generate MISRA Compliance Report
+        if: always()
+        id: misra-compliance-report
+        uses: Biglup/misra-compliance-github-action@v0.5
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          project: 'twdiw-verify'
+          parser: 'Cppcheck'
+          results: './scripts/misra/.results/results'
+          rules: './scripts/misra/misra2012'
+          suppressions: './scripts/misra/suppressions'
+          files: './scripts/misra/.results/files.txt'

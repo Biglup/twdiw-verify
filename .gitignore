@@ -4,6 +4,11 @@ cmake-build-*/
 compile_commands.json
 Testing/
 
+# TypeScript binding: dependencies, the compiled package and the module build-wasm.sh embeds.
+node_modules/
+bindings/typescript/dist/
+bindings/typescript/src/wasm.ts
+
 # MISRA rule texts are licensed material and are never committed.
 scripts/misra/misra2012
 scripts/misra/.results/

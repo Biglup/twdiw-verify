@@ -14,9 +14,11 @@
 **本函式庫不檢查發行端是否受信任，也不檢查憑證是否已被撤銷或停用。** 這些檢查需要網路連線。驗證成功時會回傳
 發行端識別碼與每張憑證的狀態清單項目，由呼叫端自行查驗。詳見[檢查與未檢查的項目](#檢查與未檢查的項目)。
 
-**本函式庫尚未以數位發展部系統實際發行的憑證測試過。** 測試中的憑證與憑證出示都是合成資料，依照
-[docs/credential-format.md](docs/credential-format.md) 的格式產生，而該文件是閱讀數位發展部的原始碼整理而成。
-如何取得沙盒的憑證來測試，請見 [docs/testing-with-the-sandbox.md](docs/testing-with-the-sandbox.md)（英文）。
+**本函式庫已用數位發展部沙盒發行的一張憑證測試過，但尚未以實際的憑證出示測試過。** 2026 年 12 月 16 日，
+命令列工具驗證了一張沙盒憑證的簽章部分：發行端簽章、有效期間與持有人綁定。
+憑證出示與 Disclosure 尚未以實際資料測試過。測試中的憑證與憑證出示都是合成資料，依照
+[docs/credential-format.md](docs/credential-format.md) 的格式產生，而該文件是閱讀數位發展部的原始碼整理而成。這次測試的經過與重做的方法，請見
+[docs/testing-with-the-sandbox.md](docs/testing-with-the-sandbox.md)（英文）。
 
 | 元件 | 狀態 |
 |------|------|

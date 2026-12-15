@@ -16,10 +16,12 @@ credential or a presentation from a file through the library.
 checks need the network. A successful verification returns the issuer identifier and the status list entries
 of each credential so the caller can do them. See [What is checked and what is not](#what-is-checked-and-what-is-not).
 
-**It has not been run against a credential issued by a ministry system.** Every credential and presentation in
-the tests is synthetic, built from the layout in [docs/credential-format.md](docs/credential-format.md), which
-was derived from the ministry's source code. [docs/testing-with-the-sandbox.md](docs/testing-with-the-sandbox.md)
-describes how to try one from the sandbox.
+**It has been run against one credential issued by the ministry sandbox, and against no real presentation.**
+On December 16, 2026 the command line tool verified the signed part of a sandbox credential: issuer signature,
+validity period and holder binding. Presentations and disclosures have not been exercised on real data. Every
+credential and presentation in the tests is synthetic, built from the layout in
+[docs/credential-format.md](docs/credential-format.md), which was derived from the ministry's source code.
+[docs/testing-with-the-sandbox.md](docs/testing-with-the-sandbox.md) describes the run and how to repeat it.
 
 | Component | State |
 |-----------|-------|

@@ -42,6 +42,7 @@ TEST(twdiw_error_to_string, describesEveryKnownCode)
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_HOLDER_MISMATCH), "Holder key mismatch.");
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_AUDIENCE_MISMATCH), "Audience mismatch.");
   EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_NONCE_MISMATCH), "Nonce mismatch.");
+  EXPECT_STREQ(twdiw_error_to_string(TWDIW_ERROR_STATUS_LIST_MISMATCH), "Status list mismatch.");
 }
 
 TEST(twdiw_error_to_string, describesUnknownCodes)

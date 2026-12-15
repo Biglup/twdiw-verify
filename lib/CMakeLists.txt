@@ -7,6 +7,7 @@ SET (TWDIW_VERIFY_SOURCES
   src/encoding/base58.c
   src/encoding/base64.c
   src/encoding/base64url.c
+  src/encoding/gzip.c
   src/jose/jwk.c
   src/jose/jws.c
   src/json/json.c
@@ -100,6 +101,7 @@ IF (TESTING_ENABLED)
     tests/encoding/base58.cpp
     tests/encoding/base64.cpp
     tests/encoding/base64url.cpp
+    tests/encoding/gzip.cpp
     tests/jose/jwk.cpp
     tests/jose/jws.cpp
     tests/json/json.cpp

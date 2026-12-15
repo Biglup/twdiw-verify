@@ -7,7 +7,8 @@ SET (TWDIW_VERIFY_SOURCES
   src/encoding/base64url.c
   src/jose/jwk.c
   src/jose/jws.c
-  src/json/json.c)
+  src/json/json.c
+  src/sdjwt/sd_jwt.c)
 
 # HACL* is vendored, formally verified code. It is built apart from the library sources so it
 # keeps its own flags: no library warnings and no clang-tidy.
@@ -82,7 +83,8 @@ IF (TESTING_ENABLED)
     tests/encoding/base64url.cpp
     tests/jose/jwk.cpp
     tests/jose/jws.cpp
-    tests/json/json.cpp)
+    tests/json/json.cpp
+    tests/sdjwt/sd_jwt.cpp)
 
   TARGET_LINK_LIBRARIES (twdiw-verify-tests PRIVATE twdiw-verify GTest::gtest GTest::gtest_main)
 

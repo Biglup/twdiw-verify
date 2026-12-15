@@ -15,3 +15,8 @@ ADD_FUZZER (did_key_fuzzer)
 ADD_FUZZER (json_fuzzer)
 ADD_FUZZER (jws_fuzzer)
 ADD_FUZZER (sd_jwt_fuzzer)
+ADD_FUZZER (verify_fuzzer)
+
+# The library cannot sign, so the verification fuzzer starts from the signed fixtures of the
+# unit tests.
+TARGET_INCLUDE_DIRECTORIES (verify_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)

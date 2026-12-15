@@ -9,6 +9,7 @@ FUNCTION (ADD_FUZZER name)
   TARGET_LINK_LIBRARIES (${name} PRIVATE twdiw-verify)
 ENDFUNCTION ()
 
+ADD_FUZZER (base58_fuzzer)
 ADD_FUZZER (base64url_fuzzer)
 ADD_FUZZER (json_fuzzer)
 ADD_FUZZER (jws_fuzzer)

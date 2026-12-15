@@ -26,6 +26,9 @@ failed=0
 # Loop names are the ones "cbmc --show-loops" prints.
 harness_options() {
   case "$1" in
+    base58_decode_harness)
+      echo "--unwind 25"
+      ;;
     json_parse_harness)
       echo "--unwind 9 --unwindset measure_character.0:4,read_code_unit.0:5,scan_literal.0:6"
       ;;

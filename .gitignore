@@ -19,6 +19,11 @@ bindings/python/dist/
 bindings/rust/target/
 bindings/rust/vendor/
 
+# Examples: the compiled TypeScript example and the databases the examples write.
+examples/typescript/dist/
+*.sqlite3
+*.sqlite3-journal
+
 # MISRA rule texts are licensed material and are never committed.
 scripts/misra/misra2012
 scripts/misra/.results/

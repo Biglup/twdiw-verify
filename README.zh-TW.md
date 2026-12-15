@@ -460,6 +460,17 @@ $ ../build/tools/twdiw-verify-cli --json --status-check inputs/status-list-revoc
 {"valid":true,"error":"TWDIW_SUCCESS","error_code":0,"message":"Successful operation.","set":false}
 ```
 
+## 範例
+
+[examples](examples) 資料夾為 Python 與 TypeScript 的綁定各提供一個小型的驗證端服務：顯示連結與 QR Code，接收皮夾
+回傳的憑證出示，用綁定驗證，再把結果存進 SQLite 資料庫。每個範例只有幾個檔案，而且都依照同一份說明
+[examples/SPEC.md](examples/SPEC.md)（英文）實作。[e2e](e2e) 資料夾裡的模擬皮夾會讓每個範例跑過同一組情境，
+並把範例存下的文件，與命令列工具對同一份憑證出示輸出的文件逐位元組比對。
+
+**這些範例只是示範，不是可以直接部署的服務。** 它們沒有經過安全強化，沒有登錄在任何信任清單，不檢查發行端是否
+受信任，也不查驗撤銷與停用，不可以原樣開放到網際網路上。目前只用模擬皮夾測試過，尚未用實際的皮夾測試。
+執行方式請見 [examples/README.md](examples/README.md)（英文）。
+
 ## 檢查與未檢查的項目
 
 對憑證離線檢查的項目：

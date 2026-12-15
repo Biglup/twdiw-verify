@@ -1,5 +1,6 @@
 SET (TWDIW_VERIFY_SOURCES
   src/error.c
+  src/verify.c
   src/crypto/es256.c
   src/crypto/sha256.c
   src/did/did_key.c
@@ -76,6 +77,7 @@ IF (TESTING_ENABLED)
 
   ADD_EXECUTABLE (twdiw-verify-tests
     tests/error.cpp
+    tests/verify.cpp
     tests/crypto/es256.cpp
     tests/crypto/sha256.cpp
     tests/did/did_key.cpp

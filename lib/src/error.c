@@ -75,6 +75,9 @@ twdiw_error_to_string(const twdiw_error_t error)
     case TWDIW_ERROR_NONCE_MISMATCH:
       message = "Nonce mismatch.";
       break;
+    case TWDIW_ERROR_STATUS_LIST_MISMATCH:
+      message = "Status list mismatch.";
+      break;
     default:
       message = "Unknown error.";
       break;

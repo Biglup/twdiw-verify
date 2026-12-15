@@ -20,6 +20,7 @@ IF (TESTING_ENABLED)
 
   FILE (STRINGS ${TWDIW_CLI_FIXTURES_DIR}/credential.txt TWDIW_CLI_CREDENTIAL LIMIT_COUNT 1)
   FILE (STRINGS ${TWDIW_CLI_FIXTURES_DIR}/presentation.txt TWDIW_CLI_PRESENTATION LIMIT_COUNT 1)
+  FILE (STRINGS ${TWDIW_CLI_FIXTURES_DIR}/status-list-expires-at.txt TWDIW_CLI_STATUS_LIST_EXPIRES_AT LIMIT_COUNT 1)
 
   SET (TWDIW_CLI_MAX_INPUT_SIZE 262144)
   MATH (EXPR TWDIW_CLI_OVERSIZED_INPUT_SIZE "${TWDIW_CLI_MAX_INPUT_SIZE} + 1")
@@ -174,6 +175,106 @@ IF (TESTING_ENABLED)
   ADD_CLI_TEST (presentation_without_nonce 2 "error: the input is a presentation, which needs --nonce"
                 "presentation.txt|--now|${TWDIW_CLI_NOW}|--audience|${TWDIW_CLI_AUDIENCE}" REJECT "${TWDIW_CLI_RESULT_LINE}")
 
+  # The status lists of the fixtures are valid for one day, which ends inside the validity period
+  # of the credentials. The key set holds the issuer key as key-1 and the status list key as key-2.
+  MATH (EXPR TWDIW_CLI_STATUS_LIST_LAST_SECOND "${TWDIW_CLI_STATUS_LIST_EXPIRES_AT} - 1")
+  MATH (EXPR TWDIW_CLI_STATUS_LIST_WITHIN_SKEW "${TWDIW_CLI_STATUS_LIST_EXPIRES_AT} + 9")
+
+  SET (TWDIW_CLI_REVOCATION "--status-list|status-list-revocation.json")
+  SET (TWDIW_CLI_SUSPENSION "--status-list|status-list-suspension.txt")
+  SET (TWDIW_CLI_STATUS_KEYS "--status-key|status-keys.json")
+  SET (TWDIW_CLI_STATUS "${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_SUSPENSION}|${TWDIW_CLI_STATUS_KEYS}")
+  SET (TWDIW_CLI_STATUS_CHECKED "NOT CHECKED: issuer trust, the origin of the status list key and the credential schema\\.\n")
+  SET (TWDIW_CLI_STATUS_LINE "\n    Status: ")
+  SET (TWDIW_CLI_SEVERAL_LISTS "    Status lists: 2 of the lists given are the list of this entry\\. The bit is set when any of them has it set\\.\n")
+  SET (TWDIW_CLI_REVOKED "RESULT: INVALID \\(Revoked: the bit of a revocation entry is set in its status list\\.\\)\n$")
+  SET (TWDIW_CLI_SUSPENDED "RESULT: INVALID \\(Suspended: the bit of a suspension entry is set in its status list\\.\\)\n$")
+
+  ADD_CLI_TEST (credential_without_status_lists_has_no_status_lines 0 "${TWDIW_CLI_NOT_CHECKED}.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}" REJECT "${TWDIW_CLI_STATUS_LINE}|status list key|Status list ")
+  ADD_CLI_TEST (credential_in_good_standing 0 "Purpose: revocation\n    Status: bit 0, not set in status list 1\n.*Purpose: suspension\n    Status: bit 0, not set in status list 2\n.*${TWDIW_CLI_STATUS_CHECKED}.*Status list key: the status lists were verified with the key given with\n    --status-key.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_STATUS}" REJECT "revocation, suspension and|Revocation and suspension: download|is not the list of any")
+  ADD_CLI_TEST (credential_in_good_standing_with_lists_in_another_order 0 "Purpose: revocation\n    Status: bit 0, not set in status list 2\n.*Purpose: suspension\n    Status: bit 0, not set in status list 1\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_SUSPENSION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_STATUS_KEYS}")
+  ADD_CLI_TEST (credential_in_good_standing_with_a_single_key 0 "Status: bit 0, not set in status list 1\n.*Status: bit 0, not set in status list 2\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_SUSPENSION}|--status-key|status-key.json")
+  ADD_CLI_TEST (credential_in_good_standing_with_the_key_id_named 0 "Status: bit 0, not set in status list 1\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_STATUS}|--status-kid|key-2")
+  ADD_CLI_TEST (credential_revoked 1 "Purpose: revocation\n    Status: bit 1, SET in status list 1\n.*Purpose: suspension\n    Status: bit 0, not set in status list 2\n.*${TWDIW_CLI_STATUS_CHECKED}.*${TWDIW_CLI_REVOKED}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|--status-list|status-list-revocation-set.json|${TWDIW_CLI_SUSPENSION}|${TWDIW_CLI_STATUS_KEYS}")
+  ADD_CLI_TEST (credential_suspended 1 "Purpose: revocation\n    Status: bit 0, not set in status list 1\n.*Purpose: suspension\n    Status: bit 1, SET in status list 2\n.*${TWDIW_CLI_SUSPENDED}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REVOCATION}|--status-list|status-list-suspension-set.txt|${TWDIW_CLI_STATUS_KEYS}")
+  ADD_CLI_TEST (credential_revoked_and_suspended 1 "Status: bit 1, SET in status list 2\n.*Status: bit 1, SET in status list 1\n.*${TWDIW_CLI_REVOKED}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|--status-list|status-list-suspension-set.txt|--status-list|status-list-revocation-set.json|${TWDIW_CLI_STATUS_KEYS}")
+  ADD_CLI_TEST (credential_with_one_status_list 0 "Status: bit 0, not set in status list 1\n.*Status: NOT CHECKED, none of the status lists given is the list of this entry\n.*NOT CHECKED: issuer trust, the origin of the status list key, 1 of 2 status entries and the credential schema\\.\n.*Revocation and suspension: download.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_STATUS_KEYS}")
+  ADD_CLI_TEST (credential_revoked_with_one_status_list 1 "Status: bit 1, SET in status list 1\n.*Status: NOT CHECKED.*${TWDIW_CLI_REVOKED}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|--status-list|status-list-revocation-set.json|${TWDIW_CLI_STATUS_KEYS}")
+  ADD_CLI_TEST (credential_with_the_same_status_list_twice 0 "Status: bit 0, not set in status list 1\n${TWDIW_CLI_SEVERAL_LISTS}.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_STATUS_KEYS}" REJECT "is not the list of any")
+  ADD_CLI_TEST (credential_revoked_in_the_second_of_two_lists_of_one_entry 1 "Purpose: revocation\n    Status: bit 1, SET in status list 2\n${TWDIW_CLI_SEVERAL_LISTS}.*${TWDIW_CLI_REVOKED}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REVOCATION}|--status-list|status-list-revocation-set.json|${TWDIW_CLI_STATUS_KEYS}" REJECT "is not the list of any|not set in status list")
+  ADD_CLI_TEST (credential_revoked_in_the_first_of_two_lists_of_one_entry 1 "Purpose: revocation\n    Status: bit 1, SET in status list 1\n${TWDIW_CLI_SEVERAL_LISTS}.*${TWDIW_CLI_REVOKED}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|--status-list|status-list-revocation-set.json|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_STATUS_KEYS}" REJECT "is not the list of any|not set in status list")
+  ADD_CLI_TEST (credential_suspended_in_the_last_of_three_lists 1 "Purpose: revocation\n    Status: bit 0, not set in status list 1\n  Status entry 2.*Purpose: suspension\n    Status: bit 1, SET in status list 3\n${TWDIW_CLI_SEVERAL_LISTS}.*${TWDIW_CLI_SUSPENDED}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_SUSPENSION}|--status-list|status-list-suspension-set.txt|${TWDIW_CLI_STATUS_KEYS}" REJECT "is not the list of any")
+  ADD_CLI_TEST (one_status_list_for_an_entry_has_no_line_about_several 0 "${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_STATUS}" REJECT "Status lists: ")
+  ADD_CLI_TEST (status_list_signed_by_another_key 1 "Purpose: revocation\n    Status: UNKNOWN, status list 1 was refused \\(Invalid signature\\.\\)\n.*Status: bit 0, not set in status list 2\n.*RESULT: INVALID \\(Status unknown, a status list was refused: Invalid signature\\.\\)\n$"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|--status-list|status-list-revocation-forged.json|${TWDIW_CLI_SUSPENSION}|${TWDIW_CLI_STATUS_KEYS}" REJECT "bit 0, not set in status list 1")
+  ADD_CLI_TEST (status_list_verified_with_the_issuer_key 1 "Status: UNKNOWN, status list 1 was refused \\(Invalid signature\\.\\)\n.*RESULT: INVALID \\(Status unknown, a status list was refused: Invalid signature\\.\\)\n$"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_STATUS}|--status-kid|key-1" REJECT "${TWDIW_CLI_STATUS_LINE}bit")
+  ADD_CLI_TEST (status_list_in_its_last_second 0 "Status: bit 0, not set in status list 1\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_STATUS_LIST_LAST_SECOND}|${TWDIW_CLI_STATUS}")
+  ADD_CLI_TEST (status_list_expired 1 "Status: UNKNOWN, status list 1 was refused \\(Expired\\.\\)\n.*RESULT: INVALID \\(Status unknown, a status list was refused: Expired\\.\\)\n$"
+                "credential.txt|--now|${TWDIW_CLI_STATUS_LIST_EXPIRES_AT}|${TWDIW_CLI_STATUS}")
+  ADD_CLI_TEST (status_list_expired_within_clock_skew 0 "Status: bit 0, not set in status list 1\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_STATUS_LIST_WITHIN_SKEW}|--clock-skew|10|${TWDIW_CLI_STATUS}")
+  ADD_CLI_TEST (status_list_expired_beyond_clock_skew 1 "RESULT: INVALID \\(Status unknown, a status list was refused: Expired\\.\\)\n$"
+                "credential.txt|--now|${TWDIW_CLI_STATUS_LIST_WITHIN_SKEW}|--clock-skew|9|${TWDIW_CLI_STATUS}")
+  ADD_CLI_TEST (status_list_that_is_another_token 1 "Status: UNKNOWN, status list 1 was refused \\(Invalid signature\\.\\)\n.*RESULT: INVALID \\(Status unknown"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|--status-list|presentation.txt|--status-key|status-key.json")
+  ADD_CLI_TEST (status_lists_are_not_read_for_an_input_that_failed 1 "${TWDIW_CLI_NOT_CHECKED}.*\nStatus list 1 is not the list of any status entry that was read and was not used\\.\nStatus list 2 [^\n]*\nRESULT: INVALID \\(Invalid signature\\.\\)\n$"
+                "credential-tampered.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_STATUS}" REJECT "${TWDIW_CLI_STATUS_LINE}|status list key")
+  ADD_CLI_TEST (presentation_in_good_standing 0 "Credential 1 of 1\n.*Status: bit 0, not set in status list 1\n.*Status: bit 0, not set in status list 2\n.*${TWDIW_CLI_STATUS_CHECKED}.*${TWDIW_CLI_VALID}"
+                "presentation.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REQUEST}|${TWDIW_CLI_STATUS}")
+  ADD_CLI_TEST (presentation_of_a_revoked_credential 1 "Credential 1 of 1\n.*Status: bit 1, SET in status list 1\n.*${TWDIW_CLI_REVOKED}"
+                "presentation.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REQUEST}|--status-list|status-list-revocation-set.json|${TWDIW_CLI_STATUS_KEYS}")
+  ADD_CLI_TEST (status_list_without_key 2 "error: --status-list needs --status-key"
+                "credential.txt|${TWDIW_CLI_REVOCATION}" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_key_without_list 2 "error: --status-key and --status-kid are for the status lists given with --status-list"
+                "credential.txt|${TWDIW_CLI_STATUS_KEYS}" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_key_id_without_list 2 "error: --status-key and --status-kid are for the status lists given with --status-list"
+                "credential.txt|--status-kid|key-2" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_list_without_value 2 "error: --status-list needs a value"
+                "credential.txt|--status-list" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_key_without_value 2 "error: --status-key needs a value"
+                "credential.txt|${TWDIW_CLI_REVOCATION}|--status-key" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (eight_status_lists 0 "Status: bit 0, not set in status list 1\n    Status lists: 8 of the lists given are the list of this entry\\.[^\n]*\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_STATUS_KEYS}")
+  ADD_CLI_TEST (nine_status_lists 2 "error: more than 8 status lists"
+                "credential.txt|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_REVOCATION}|${TWDIW_CLI_STATUS_KEYS}" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (missing_status_list_file 2 "error: the status list file cannot be opened"
+                "credential.txt|--status-list|no-such-file.json|${TWDIW_CLI_STATUS_KEYS}" REJECT "${TWDIW_CLI_RESULT_LINE}|Input: ")
+  ADD_CLI_TEST (missing_status_key_file 2 "error: the status key file cannot be opened"
+                "credential.txt|${TWDIW_CLI_REVOCATION}|--status-key|no-such-file.json" REJECT "${TWDIW_CLI_RESULT_LINE}|Input: ")
+  ADD_CLI_TEST (empty_status_list_file 2 "error: the status list is empty"
+                "credential.txt|--status-list|${TWDIW_CLI_GENERATED_DIR}/empty.txt|${TWDIW_CLI_STATUS_KEYS}" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (oversized_status_key_file 2 "error: the status key is larger than 256 KiB"
+                "credential.txt|${TWDIW_CLI_REVOCATION}|--status-key|${TWDIW_CLI_GENERATED_DIR}/oversized.txt" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_list_that_is_no_token 2 "error: status list 2 is not a status list"
+                "credential.txt|${TWDIW_CLI_REVOCATION}|--status-list|credential.txt|${TWDIW_CLI_STATUS_KEYS}" REJECT "${TWDIW_CLI_RESULT_LINE}|Input: ")
+  ADD_CLI_TEST (status_key_that_is_no_json 2 "error: the status key is not a JWK or a key set"
+                "credential.txt|${TWDIW_CLI_REVOCATION}|--status-key|credential.txt" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_key_that_is_no_key 2 "error: the status key is not a key set and not a P-256 public key as a JWK"
+                "credential.txt|${TWDIW_CLI_REVOCATION}|--status-key|status-list-revocation.json" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_key_id_with_a_single_key 2 "error: --status-kid names a key in a key set, but the status key file is a single JWK"
+                "credential.txt|${TWDIW_CLI_REVOCATION}|--status-key|status-key.json|--status-kid|key-2" REJECT "${TWDIW_CLI_RESULT_LINE}|Input: ")
+  ADD_CLI_TEST (status_key_id_not_in_the_key_set 2 "error: the status key file has no key with the key id of status list 1"
+                "credential.txt|${TWDIW_CLI_STATUS}|--status-kid|key-9" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (status_list_that_names_no_key_id 2 "error: status list 1 names no key id in its header, give the key id with --status-kid"
+                "credential.txt|--status-list|presentation.txt|${TWDIW_CLI_STATUS_KEYS}" REJECT "${TWDIW_CLI_RESULT_LINE}")
+
   ADD_CLI_TEST (missing_file 2 "error: the input file cannot be opened"
                 "no-such-file.txt" REJECT "${TWDIW_CLI_RESULT_LINE}")
   ADD_CLI_TEST (empty_input 2 "error: the input is empty"
@@ -220,6 +321,8 @@ IF (TESTING_ENABLED)
                 "credential.txt|--clock-skew|99999999999999999999" REJECT "${TWDIW_CLI_RESULT_LINE}")
   ADD_CLI_TEST (audience_with_skip 2 "error: --audience and --skip-audience-check cannot be used together"
                 "presentation.txt|--audience|a|--skip-audience-check|--skip-nonce-check" REJECT "${TWDIW_CLI_RESULT_LINE}")
-  ADD_CLI_TEST (help 0 "^Usage: twdiw-verify-cli.*\n  --clock-skew <seconds>  .*NOT checked"
+  ADD_CLI_TEST (help 0 "^Usage: twdiw-verify-cli.*\n  --clock-skew <seconds>  .*\n  --status-list <file>    .*\n  --status-key <file>     .*\n  --status-kid <text>     .*NOT checked"
+                "--help" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (help_says_what_the_status_options_do_not_do 0 "the bit is set when any of them has it set\\. A status entry no\n *list was given for is reported as NOT CHECKED and does not make\n *the result invalid\\.\n.*It is an error when\n *the file given with --status-key is a single JWK\\.\n"
                 "--help" REJECT "${TWDIW_CLI_RESULT_LINE}")
 ENDIF ()

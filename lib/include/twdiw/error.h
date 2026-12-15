@@ -109,7 +109,13 @@ typedef enum
   /**
    * \brief The presentation does not answer the expected request: its nonce is another one.
    */
-  TWDIW_ERROR_NONCE_MISMATCH = 13
+  TWDIW_ERROR_NONCE_MISMATCH = 13,
+
+  /**
+   * \brief The status list is not the one the status entry of the credential names: it is
+   *        published at another address or tells another kind of status.
+   */
+  TWDIW_ERROR_STATUS_LIST_MISMATCH = 14
 } twdiw_error_t;
 
 /**

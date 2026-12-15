@@ -631,11 +631,12 @@ This section records what one run against the ministry's sandbox showed on Decem
 apart from the rest of the document, which is derived from the source code. One credential was issued from a
 credential type created for the test, with two holder data fields and a validity period of one year, to a
 wallet application, and was then read back with the issuer service's lookup call. The steps are in
-[testing-with-the-sandbox.md](testing-with-the-sandbox.md). Identifiers, keys and the credential text are
-left out on purpose.
+[testing-with-the-sandbox.md](testing-with-the-sandbox.md). The status list its status entry names and the
+key set that list names were then downloaded and run through the command line tool together with the
+credential. Identifiers, keys and the text of the credential and of the status list are left out on purpose.
 
-Each statement describes that one credential or that one answer. None of them was checked on a second
-credential.
+Each statement describes that one credential, that one status list or that one answer. None of them was
+checked on a second credential or on a second list.
 
 ### What the lookup call returned
 
@@ -702,10 +703,56 @@ answered with `code` 0, `data.status` 1 and the name of the issuer's organizatio
 December 16, 2026). The name is returned in Traditional Chinese and reads "Digital Credential Wallet Sandbox"
 in English. Whether `code` was written as a number or as a string was not recorded.
 
+### Status list
+
+The list was downloaded from the address in the status entry of the credential, and the key set from the
+address in the `jku` of the list header. Both addresses are public and answered without an access token
+(observed: sandbox, December 16, 2026).
+
+- The answer for the list was a JSON object with one member, `statusList`, holding a JWT (observed: sandbox,
+  December 16, 2026). This agrees with [Container](#container).
+- The answer for the key set was a JSON object with a `keys` array of two P-256 keys, with the `kid` values
+  `key-1` and `key-2` (observed: sandbox, December 16, 2026). This agrees with
+  [Endpoints that publish issuer material](#endpoints-that-publish-issuer-material).
+
+The header of the list:
+
+| Field | Value seen |
+|-------|------------|
+| `alg` | `ES256` |
+| `typ` | `JWT` |
+| `kid` | `key-2` |
+| `jku` | Present, the address the key set was downloaded from |
+
+The members seen in the payload were `iss`, `sub`, `jti`, `nbf`, `exp`, `nonce` and `vc`:
+
+| Member | What was seen |
+|--------|---------------|
+| `iss` | Present |
+| `sub` | The list address followed by `#list` |
+| `jti` | The list address, `https://issuer-vc.wallet.gov.tw/api/status-list/<vcUid>/r0`, exactly as the status entry of the credential gives it |
+| `nbf`, `exp` | `exp` was `nbf` plus exactly one day |
+| `nonce` | Present |
+| `vc.type` | `VerifiableCredential` and `StatusList2021Credential` |
+| `vc.credentialSubject.statusPurpose` | `revocation` |
+| `vc.credentialSubject.encodedList` | Standard base64 of a GZIP member that expanded to 16384 bytes, all zero |
+
+All rows of both tables are (observed: sandbox, December 16, 2026). They agree with [Container](#container)
+and [Bit string](#bit-string). The other members of `vc` were not recorded.
+
+The command line tool of this library, given the credential, the list and the key set, took the key `key-2`
+from the key set, accepted the list for the status entry, reported the bit at index 0 as 0, not set, and
+reported the credential as valid (observed: sandbox, December 16, 2026). So the ES256 signature of the list
+verified under the key the list names, and its `typ`, validity period, `jti`, `vc.type`, purpose, encoding
+and size passed the checks of this library.
+
+A list with a bit set was not seen: the credential was not revoked, and every bit of the list was 0.
+
 ### Not exercised
 
-No presentation was produced or verified. The verifier service, revocation, the download and reading of a
-status list, the schema check and the production services were not exercised.
+No presentation was produced or verified. The verifier service, revocation through the issuer service, a
+status list with a bit set, a suspension list, the schema check and the production services were not
+exercised.
 
 ## Open questions
 
@@ -751,8 +798,10 @@ a point, or a part of one, the item says so and the rest stays open.
 11. **Real samples.** The repository has no test fixture with a real credential, presentation or status list.
     The example in this document is synthetic. **Answered in part:** the header and payload members of one
     sandbox credential were compared with this document, and the credential verified with this library
-    (observed: sandbox, December 16, 2026). It is not stored in the repository. No real disclosure,
-    presentation or status list has been examined.
+    (observed: sandbox, December 16, 2026). The status list of that credential and its key set were compared
+    with this document too, and the list verified with this library (observed: sandbox, December 16, 2026).
+    Neither is stored in the repository. No real disclosure, presentation, suspension list or status list
+    with a bit set has been examined.
 12. **When a suspension entry appears.** The issuer source gives every newly issued credential a revocation
     entry and a suspension entry. The sandbox credential carried a revocation entry only (observed: sandbox,
     December 16, 2026). Whether the sandbox runs other code than the commit read for this document, whether

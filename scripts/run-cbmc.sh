@@ -4,8 +4,8 @@
 # Each harness is a bounded proof: it holds for all inputs within the bounds
 # the harness states, not for inputs of unbounded size.
 #
-# The HACL* headers are on the include path so the library sources compile, but the
-# HACL* sources are left out: CBMC treats their functions as returning arbitrary values.
+# The HACL* and puff headers are on the include path so the library sources compile, but
+# their sources are left out: CBMC treats their functions as returning arbitrary values.
 #
 # Loops are unwound CBMC_UNWIND times (12 by default). A harness whose loops need other
 # bounds lists them in harness_options below. Unwinding assertions are always on, so a
@@ -18,6 +18,7 @@ root_folder="$(dirname "$(dirname "$(readlink -f "$0")")")"
 cbmc_bin="${CBMC:-cbmc}"
 unwind="${CBMC_UNWIND:-12}"
 hacl_folder="$root_folder/lib/external/hacl"
+puff_folder="$root_folder/lib/external/puff"
 
 sources=$(find "$root_folder/lib/src" -name '*.c' | sort)
 failed=0
@@ -28,6 +29,12 @@ harness_options() {
   case "$1" in
     base58_decode_harness)
       echo "--unwind 25"
+      ;;
+    base64_decode_harness)
+      echo "--unwind 14"
+      ;;
+    gzip_decompress_harness)
+      echo "--unwind 48"
       ;;
     json_parse_harness)
       echo "--unwind 9 --unwindset measure_character.0:4,read_code_unit.0:5,scan_literal.0:6"
@@ -52,6 +59,7 @@ for harness in "$root_folder"/proofs/cbmc/*_harness.c; do
        -I "$hacl_folder" \
        -I "$hacl_folder/karamel/include" \
        -I "$hacl_folder/karamel/krmllib/dist/minimal" \
+       -I "$puff_folder" \
        -D_DEFAULT_SOURCE \
        $(harness_options "$(basename "$harness" .c)") --unwinding-assertions \
        --bounds-check --pointer-check --pointer-overflow-check \

@@ -21,6 +21,25 @@ Files, all under `lib/external/hacl`:
 | `Hacl_Hash_SHA2.h`, `Hacl_P256.h`, `Hacl_Krmllib.h`, `Hacl_Streaming_Types.h`, `Hacl_IntTypes_Intrinsics.h`, `Hacl_IntTypes_Intrinsics_128.h`, `lib_intrinsics.h`, `internal/*.h` | `dist/gcc-compatible` | Headers needed by the two sources above. |
 | `karamel/include/**`, `karamel/krmllib/dist/minimal/*.h` | `dist/karamel` | Support headers of KaRaMeL, the compiler that produces the HACL* C code. Their file headers state: Copyright (c) INRIA and Microsoft Corporation, licensed under the Apache 2.0 and MIT Licenses. |
 
+## puff
+
+puff is a small implementation of inflate, the decompression half of deflate, written by Mark Adler as part of
+zlib. twdiw-verify uses it to decompress the bit string of a status list, and compiles it into the library.
+
+- Source: https://github.com/madler/zlib, folder `contrib/puff`
+- Commit: `3a4e51569cbdf19726935cd308e69d395d051935`
+- Version: 2.3, 21 Jan 2013
+- License: zlib license. The full text is in [lib/external/puff/LICENSE.txt](lib/external/puff/LICENSE.txt) and
+  at the top of `puff.h`.
+- Copyright (C) 2002-2013 Mark Adler.
+
+Files, all under `lib/external/puff`:
+
+| Files | Taken from | Use |
+|-------|------------|-----|
+| `puff.c` | `contrib/puff` | Compiled into the library. Not modified. |
+| `puff.h` | `contrib/puff` | Header of the source above. Not modified. |
+
 ## Wycheproof
 
 Wycheproof is a collection of test vectors that check cryptographic implementations against known attacks. The

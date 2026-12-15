@@ -27,7 +27,9 @@
 #include <twdiw/crypto/sha256.h>
 #include <twdiw/did/did_key.h>
 #include <twdiw/encoding/base58.h>
+#include <twdiw/encoding/base64.h>
 #include <twdiw/encoding/base64url.h>
+#include <twdiw/encoding/gzip.h>
 #include <twdiw/error.h>
 #include <twdiw/export.h>
 #include <twdiw/jose/jwk.h>
@@ -41,6 +43,9 @@
 #include <twdiw/sdjwt/sd_jwt_claim.h>
 #include <twdiw/sdjwt/sd_jwt_disclosure.h>
 #include <twdiw/sdjwt/sd_jwt_view.h>
+#include <twdiw/status/status_list.h>
+#include <twdiw/status/status_list_options.h>
+#include <twdiw/status/status_list_workspace.h>
 #include <twdiw/typedefs.h>
 #include <twdiw/verify.h>
 #include <twdiw/verify/credential.h>

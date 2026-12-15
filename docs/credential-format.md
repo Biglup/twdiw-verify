@@ -678,7 +678,7 @@ The members seen in `vc` were `@context`, `type`, `credentialStatus`, `credentia
 | Member of `vc` | What was seen |
 |----------------|---------------|
 | `type` | `VerifiableCredential` and the credential type. The credential type is the value the sandbox calls `vcUid`: for a general account, the code of the credential type prefixed with `00000000_`. |
-| `credentialStatus` | One entry: type `StatusList2021Entry`, purpose `revocation`, list address `https://issuer-vc.wallet.gov.tw/api/status-list/<vcUid>/r0`, index 0. There was no suspension entry. Whether the member was a single object or an array was not recorded. |
+| `credentialStatus` | One entry: type `StatusList2021Entry`, purpose `revocation`, list address `https://issuer-vc.wallet.gov.tw/api/status-list/<vcUid>/r0`, index 0. There was no suspension entry. The member was a single object, not an array. |
 | `credentialSchema` | An `id` under `https://frontend-uat.wallet.gov.tw/api/schema/` |
 | `credentialSubject` | `_sd` with two digests, one for each holder data field, and `_sd_alg` |
 

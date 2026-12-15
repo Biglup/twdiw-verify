@@ -46,24 +46,6 @@
  */
 #define CHECK_RUN_SIZE 48U
 
-/* TYPES *********************************************************************/
-
-/**
- * \brief Working storage for checking a JOSE header: its decoded text and its JSON values.
- */
-typedef struct
-{
-    /**
-     * \brief The decoded header followed by a null terminator.
-     */
-    char text[TWDIW_JWS_MAX_HEADER_SIZE + 1U];
-
-    /**
-     * \brief The JSON values of the header. They refer to \c text.
-     */
-    twdiw_json_token_t tokens[TWDIW_JWS_MAX_HEADER_VALUES];
-} header_t;
-
 /* STATIC FUNCTIONS **********************************************************/
 
 /**
@@ -272,11 +254,12 @@ check_header(const twdiw_jws_t* jws)
     return TWDIW_ERROR_UNSUPPORTED;
   }
 
-  header_t header;
-  size_t   header_length = 0U;
+  char               text[TWDIW_JWS_MAX_HEADER_SIZE + 1U];
+  twdiw_json_token_t tokens[TWDIW_JWS_MAX_HEADER_VALUES];
+  size_t             header_length = 0U;
 
   const twdiw_error_t decode_result =
-    decode_part(jws->header, jws->header_length, header.text, sizeof(header.text), &header_length);
+    decode_part(jws->header, jws->header_length, text, sizeof(text), &header_length);
 
   if (decode_result != TWDIW_SUCCESS)
   {
@@ -286,7 +269,7 @@ check_header(const twdiw_jws_t* jws)
   twdiw_json_t json = { NULL, 0U, NULL, 0U };
 
   const twdiw_error_t parse_result =
-    twdiw_json_parse(header.text, header_length, header.tokens, TWDIW_JWS_MAX_HEADER_VALUES, &json);
+    twdiw_json_parse(text, header_length, tokens, TWDIW_JWS_MAX_HEADER_VALUES, &json);
 
   if (parse_result == TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE)
   {

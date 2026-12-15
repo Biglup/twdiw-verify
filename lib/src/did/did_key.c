@@ -57,25 +57,6 @@
  */
 #define MAX_DECODED_SIZE (KEY_TYPE_SIZE + TWDIW_DID_KEY_MAX_JWK_SIZE)
 
-/* TYPES *********************************************************************/
-
-/**
- * \brief Working storage for reading an identifier: its decoded bytes and the JSON values of
- *        its JWK.
- */
-typedef struct
-{
-    /**
-     * \brief The decoded bytes: the key type prefix followed by the JWK text.
-     */
-    byte_t bytes[MAX_DECODED_SIZE];
-
-    /**
-     * \brief The JSON values of the JWK. They refer to \c bytes.
-     */
-    twdiw_json_token_t tokens[TWDIW_DID_KEY_MAX_JWK_VALUES];
-} decoded_t;
-
 /* STATIC FUNCTIONS **********************************************************/
 
 /**
@@ -112,7 +93,7 @@ starts_with(const char* text, const size_t text_length, const char* prefix, cons
 /**
  * \brief Reads the P-256 public key from the decoded bytes of an identifier.
  *
- * \param[in] decoded The decoded bytes. Its tokens are used as scratch space.
+ * \param[in] decoded The decoded bytes: the key type prefix followed by the JWK text.
  * \param[in] decoded_length Number of decoded bytes.
  * \param[out] public_key Buffer that receives the key. Its first
  *             \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes must be zero on entry and are zero on
@@ -127,7 +108,7 @@ starts_with(const char* text, const size_t text_length, const char* prefix, cons
  *         \ref TWDIW_DID_KEY_MAX_JWK_VALUES, or the JWK is not a P-256 key.
  */
 static twdiw_error_t
-read_key(decoded_t* decoded, const size_t decoded_length, byte_t* public_key, const size_t public_key_size)
+read_key(const byte_t* decoded, const size_t decoded_length, byte_t* public_key, const size_t public_key_size)
 {
   static const byte_t key_type[KEY_TYPE_SIZE] = { 0xD1U, 0xD6U, 0x03U };
 
@@ -138,18 +119,19 @@ read_key(decoded_t* decoded, const size_t decoded_length, byte_t* public_key, co
 
   for (size_t i = 0U; i < KEY_TYPE_SIZE; ++i)
   {
-    if (decoded->bytes[i] != key_type[i])
+    if (decoded[i] != key_type[i])
     {
       return TWDIW_ERROR_UNSUPPORTED;
     }
   }
 
-  twdiw_json_t json = { NULL, 0U, NULL, 0U };
+  twdiw_json_token_t tokens[TWDIW_DID_KEY_MAX_JWK_VALUES];
+  twdiw_json_t       json = { NULL, 0U, NULL, 0U };
 
   const twdiw_error_t parse_result = twdiw_json_parse(
-    (const char*)&decoded->bytes[KEY_TYPE_SIZE],
+    (const char*)&decoded[KEY_TYPE_SIZE],
     decoded_length - KEY_TYPE_SIZE,
-    decoded->tokens,
+    tokens,
     TWDIW_DID_KEY_MAX_JWK_VALUES,
     &json);
 
@@ -212,11 +194,11 @@ twdiw_did_key_to_es256_public_key(
     return TWDIW_ERROR_UNSUPPORTED;
   }
 
-  decoded_t decoded;
-  size_t    decoded_length = 0U;
+  byte_t decoded[MAX_DECODED_SIZE];
+  size_t decoded_length = 0U;
 
   const twdiw_error_t decode_result =
-    twdiw_base58_decode(&did[ENVELOPE_LENGTH], encoded_length, decoded.bytes, sizeof(decoded.bytes), &decoded_length);
+    twdiw_base58_decode(&did[ENVELOPE_LENGTH], encoded_length, decoded, sizeof(decoded), &decoded_length);
 
   if (decode_result == TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE)
   {
@@ -228,5 +210,5 @@ twdiw_did_key_to_es256_public_key(
     return decode_result;
   }
 
-  return read_key(&decoded, decoded_length, public_key, public_key_size);
+  return read_key(decoded, decoded_length, public_key, public_key_size);
 }

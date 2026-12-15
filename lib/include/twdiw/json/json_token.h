@@ -45,11 +45,6 @@ extern "C" {
 typedef struct
 {
     /**
-     * \brief The kind of value.
-     */
-    twdiw_json_type_t type;
-
-    /**
      * \brief Offset of the value in the text. For a string this is the character after the
      *        opening quote.
      */
@@ -74,6 +69,11 @@ typedef struct
      * \brief Index of the enclosing object or array. The root value holds its own index.
      */
     size_t parent;
+
+    /**
+     * \brief The kind of value.
+     */
+    twdiw_json_type_t type;
 
     /**
      * \brief Whether a string contains backslash escape sequences. A string without them can

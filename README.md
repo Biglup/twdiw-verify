@@ -8,7 +8,12 @@ C library for verifying Taiwan Digital Identity Wallet (數位憑證皮夾) cred
 
 ## Status
 
-Early development. The library cannot verify a credential yet.
+Early development. The library verifies a credential and a presentation offline: signatures, validity
+periods, holder binding, disclosures, and the audience and nonce of a presentation.
+
+**It does not check whether the issuer is trusted, or whether a credential was revoked or suspended.** Those
+checks need the network. A successful verification returns the issuer identifier and the status list entries
+of each credential so the caller can do them.
 
 | Component | State |
 |-----------|-------|
@@ -18,10 +23,14 @@ Early development. The library cannot verify a credential yet.
 | JWS compact parsing and ES256 verification, P-256 keys from JWK | Done |
 | P-256 keys from did:key identifiers | Done |
 | SD-JWT parsing | Done |
-| Issuer signature verification (ES256) | Not started |
+| Issuer signature verification (ES256) | Done |
 | Disclosure digest checks | Done |
-| Holder key binding | Not started |
-| Revocation status | Not started |
+| Holder key binding | Done |
+| Credential verification: issuer signature, validity period, holder binding, disclosures | Done |
+| Presentation verification: holder signature, audience, nonce, every credential it carries | Done |
+| Revocation and suspension status | Not checked. The status list entries are returned for the caller to check. |
+| Issuer trust registry | Not checked. The issuer identifier is returned for the caller to look up. |
+| Credential schema | Not checked. The schema identifier is returned for the caller to check. |
 
 ## Goals
 

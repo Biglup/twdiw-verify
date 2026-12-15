@@ -154,7 +154,7 @@ TEST(twdiw_es256_verify, givesTheExpectedOutcomeForEveryWycheproofVector)
     }
   }
 
-  EXPECT_EQ(count, 262U);
+  EXPECT_EQ(count, ES256_WYCHEPROOF_VECTOR_COUNT);
 }
 
 TEST(twdiw_es256_verify, acceptsValidSignature)

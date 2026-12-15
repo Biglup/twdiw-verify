@@ -27,10 +27,10 @@
 /* CONSTANTS *****************************************************************/
 
 #ifndef MAX_TEXT_LENGTH
-#define MAX_TEXT_LENGTH 8U
+#define MAX_TEXT_LENGTH 12U
 #endif
 
-#define TOKENS_CAPACITY 4U
+#define TOKENS_CAPACITY 5U
 
 #define MAX_NAME_LENGTH 4U
 

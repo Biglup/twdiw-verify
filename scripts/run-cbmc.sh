@@ -33,7 +33,7 @@ harness_options() {
       echo "--unwind 9 --unwindset measure_character.0:4,read_code_unit.0:5,scan_literal.0:6"
       ;;
     json_object_get_harness)
-      echo "--unwind 9 --unwindset twdiw_json_object_get.0:3,twdiw_json_array_get.0:4,string_equals.0:5,twdiw_json_string_copy.0:5,read_code_unit.0:5"
+      echo "--unwind 13 --unwindset twdiw_json_object_get.0:4,twdiw_json_array_get.0:5,string_equals.0:5,twdiw_json_string_copy.0:13,read_code_unit.0:5"
       ;;
     sd_jwt_parse_harness)
       echo "--unwind 13"

@@ -5,6 +5,7 @@ SET (TWDIW_VERIFY_SOURCES
   src/crypto/sha256.c
   src/did/did_key.c
   src/encoding/base58.c
+  src/encoding/base64.c
   src/encoding/base64url.c
   src/jose/jwk.c
   src/jose/jws.c
@@ -97,6 +98,7 @@ IF (TESTING_ENABLED)
     tests/crypto/sha256.cpp
     tests/did/did_key.cpp
     tests/encoding/base58.cpp
+    tests/encoding/base64.cpp
     tests/encoding/base64url.cpp
     tests/jose/jwk.cpp
     tests/jose/jws.cpp

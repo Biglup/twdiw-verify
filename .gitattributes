@@ -1,0 +1,4 @@
+lib/tests/** linguist-vendored
+
+* text=auto
+*.sh text eol=lf

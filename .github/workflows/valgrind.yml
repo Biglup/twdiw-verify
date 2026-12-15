@@ -1,0 +1,28 @@
+name: Memory Leak Detection
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+jobs:
+  build_and_run_valgrind:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install Dependencies
+        run: |
+          sudo apt update
+          sudo apt install build-essential cmake libgtest-dev valgrind
+
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON
+          cmake --build build
+
+      - name: Run Unit Tests Under Valgrind
+        run: valgrind --leak-check=full --error-exitcode=1 ./build/lib/twdiw-verify-tests

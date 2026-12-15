@@ -1,0 +1,12 @@
+IF (NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+  MESSAGE (FATAL_ERROR "The Fuzz build type requires clang (libFuzzer).")
+ENDIF ()
+
+FUNCTION (ADD_FUZZER name)
+  ADD_EXECUTABLE (${name} ${name}.c)
+  TARGET_COMPILE_OPTIONS (${name} PRIVATE -g -O1 -fsanitize=fuzzer,address,undefined)
+  TARGET_LINK_OPTIONS (${name} PRIVATE -fsanitize=fuzzer,address,undefined)
+  TARGET_LINK_LIBRARIES (${name} PRIVATE twdiw-verify)
+ENDFUNCTION ()
+
+ADD_FUZZER (base64url_fuzzer)

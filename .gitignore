@@ -1,0 +1,18 @@
+# Build output
+build/
+cmake-build-*/
+compile_commands.json
+Testing/
+
+# MISRA rule texts are licensed material and are never committed.
+scripts/misra/misra2012
+scripts/misra/.results/
+
+# Local credentials for the wallet sandbox.
+.env
+.env.*
+
+# Editors
+.idea/
+.vscode/
+*.swp

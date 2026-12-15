@@ -1,0 +1,39 @@
+name: Build and Unit Tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+jobs:
+  build_and_unit_tests:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler:
+          - { cc: gcc, cxx: g++ }
+          - { cc: clang, cxx: clang++ }
+    steps:
+      - name: Install Dependencies
+        run: |
+          sudo apt update
+          sudo apt install build-essential cmake clang clang-tidy libgtest-dev
+
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Lower ASLR Entropy For The Sanitizer Runtime
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON -DSANITIZERS_ENABLED=ON \
+                -DCLANG_TIDY_ENABLED=ON \
+                -DCMAKE_C_COMPILER=${{ matrix.compiler.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler.cxx }}
+          cmake --build build
+
+      - name: Run Unit Tests
+        run: ctest --test-dir build --output-on-failure

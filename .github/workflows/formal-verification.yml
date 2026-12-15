@@ -1,0 +1,26 @@
+name: Formal Verification
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+env:
+  CBMC_VERSION: 6.11.0
+jobs:
+  cbmc_proofs:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install CBMC
+        run: |
+          wget -q "https://github.com/diffblue/cbmc/releases/download/cbmc-${CBMC_VERSION}/ubuntu-22.04-cbmc-${CBMC_VERSION}-Linux.deb"
+          sudo apt install -y "./ubuntu-22.04-cbmc-${CBMC_VERSION}-Linux.deb"
+          cbmc --version
+
+      - name: Run Proofs
+        run: ./scripts/run-cbmc.sh

@@ -1,0 +1,89 @@
+/**
+ * \file error.h
+ *
+ * \author angel.castillo
+ * \date   Dec 15, 2026
+ *
+ * Copyright 2026 Biglup Labs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef BIGLUP_LABS_INCLUDE_TWDIW_ERROR_H
+#define BIGLUP_LABS_INCLUDE_TWDIW_ERROR_H
+
+/* INCLUDES ******************************************************************/
+
+#include <twdiw/export.h>
+
+/* DECLARATIONS **************************************************************/
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
+
+/**
+ * \brief Result codes returned by the library.
+ *
+ * Every fallible function returns one of these codes. A credential is only to be
+ * trusted when the function that checked it returned \ref TWDIW_SUCCESS.
+ */
+typedef enum
+{
+  /**
+   * \brief Successful operation.
+   */
+  TWDIW_SUCCESS = 0,
+
+  /**
+   * \brief Generic error.
+   */
+  TWDIW_ERROR_GENERIC = 1,
+
+  /**
+   * \brief A required pointer argument was NULL.
+   */
+  TWDIW_ERROR_POINTER_IS_NULL = 2,
+
+  /**
+   * \brief The buffer supplied by the caller is too small for the result.
+   */
+  TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE = 3,
+
+  /**
+   * \brief An argument is outside the range the function accepts.
+   */
+  TWDIW_ERROR_INVALID_ARGUMENT = 4,
+
+  /**
+   * \brief The input is not a valid encoding.
+   */
+  TWDIW_ERROR_DECODING = 5
+} twdiw_error_t;
+
+/**
+ * \brief Converts a result code to a human readable string.
+ *
+ * \param[in] error The result code to describe.
+ *
+ * \return A statically allocated, null terminated string. It must not be freed. Unknown
+ *         codes yield "Unknown error.".
+ */
+TWDIW_NODISCARD
+TWDIW_EXPORT const char* twdiw_error_to_string(twdiw_error_t error);
+
+#ifdef __cplusplus
+}
+#endif /* __cplusplus */
+
+#endif // BIGLUP_LABS_INCLUDE_TWDIW_ERROR_H

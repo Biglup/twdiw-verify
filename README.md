@@ -397,6 +397,17 @@ functions and the tests of the command line tool run them through `--json`. Ever
 reproduce the same documents byte for byte, which is what keeps their verdicts identical.
 [testdata/README.md](testdata/README.md) describes the format.
 
+### From other languages
+
+Language bindings live in [bindings](bindings), one folder for each language. Each wraps only the layer above
+and reproduces the shared test data byte for byte. [bindings/README.md](bindings/README.md) has the rules they
+follow.
+
+| Language | State |
+|----------|-------|
+| TypeScript and JavaScript | Available in [bindings/typescript](bindings/typescript): the library as WebAssembly, for Node, browsers, Deno and Bun. |
+| Other languages | Planned. |
+
 ### From the command line
 
 ```bash

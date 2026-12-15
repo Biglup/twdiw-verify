@@ -82,6 +82,7 @@ NONCE = "n-0S6_WzA2Mj"
 NFC_NONCE = "00000000-0000-4000-8000-000000000003"
 UNICODE_AUDIENCE = "https://驗證端.example/回應/café"
 UNICODE_NONCE = "隨機數-é-🙂-n"
+NORMALIZATION_TEXT = "café Ångström 한글"
 FAR_NOT_BEFORE = 2**32
 FAR_EXPIRES_AT = 2**40
 MAX_CLAIM_DEPTH = 32
@@ -951,6 +952,15 @@ def gzip_fixtures():
     ]
 
 
+def cut_short_list(bits):
+    """Returns the encodedList of a bit string whose deflate stream ends before its last block does.
+
+    The GZIP member has its whole header and its whole trailer, so the inflater is the part that
+    runs out of input.
+    """
+    return base64.b64encode(gzip_header() + deflate(bits)[:-3] + gzip_trailer(bits)).decode("ascii")
+
+
 def encoded_list(bits):
     """Returns the encodedList of a bit string: GZIP, then base64 with padding."""
     return base64.b64encode(gzip.compress(bits, mtime=0)).decode("ascii")
@@ -1437,6 +1447,23 @@ def claim_values():
     return with_claims(texts, setter(["jti"], ISSUER_BASE + 'api/credential/"quoted"\\\n\t\u0001王🙂'))
 
 
+def normalization_form_claims():
+    """Returns a credential whose claims hold the same text in the two canonical normalization forms of Unicode.
+
+    The composed form and the decomposed form of the text are different bytes. The library
+    reports each of them as the issuer wrote it, so a binding that normalizes the document it
+    hands out does not reproduce the expected output. The last claim has the decomposed form as
+    its name and the composed form as its value.
+    """
+    composed = unicodedata.normalize("NFC", NORMALIZATION_TEXT)
+    decomposed = unicodedata.normalize("NFD", NORMALIZATION_TEXT)
+
+    if composed == decomposed:
+        raise ValueError("the two normalization forms of the text do not differ")
+
+    return with_claims([disclosure("composed", composed), disclosure("decomposed", decomposed), disclosure(decomposed, composed)])
+
+
 def written(name, value, layout='[%s,%s,%s]'):
     """Returns the disclosure of a claim whose value is JSON text written by hand.
 
@@ -1675,6 +1702,7 @@ def test_data():
     add_credential("far_future_expired_but_for_clock_skew", "credential-far-future.txt", far_future, "TWDIW_SUCCESS", now=FAR_EXPIRES_AT + 4294967294, clock_skew=4294967295)
     add_credential("far_future_expired_beyond_clock_skew", "credential-far-future.txt", far_future, "TWDIW_ERROR_EXPIRED", now=FAR_EXPIRES_AT + 4294967295, clock_skew=4294967295)
     add_credential("claim_white_space", "credential-claim-white-space.txt", white_space_claims(), "TWDIW_SUCCESS")
+    add_credential("claim_normalization_forms", "credential-claim-normalization-forms.txt", normalization_form_claims(), "TWDIW_SUCCESS")
     add_credential("claim_depth_at_limit", "credential-claim-depth-limit.txt", depth_claims(MAX_CLAIM_DEPTH), "TWDIW_SUCCESS")
     add_credential("claim_depth_beyond_limit", "credential-claim-too-deep.txt", depth_claims(MAX_CLAIM_DEPTH + 1), "TWDIW_ERROR_UNSUPPORTED")
     add_credential("claim_depth_far_beyond_limit", "credential-claim-far-too-deep.txt", with_claims([disclosure("name", "王小明"), written("arrays", "[" * 2000 + "]" * 2000)]), "TWDIW_ERROR_UNSUPPORTED")
@@ -1771,6 +1799,7 @@ def test_data():
     add_status_list("expired_but_for_clock_skew", "status-list-revocation-set.json", answer_set, "TWDIW_SUCCESS", now=STATUS_LIST_EXPIRES_AT, clock_skew=1)
     add_status_list("negative_time", "status-list-revocation.json", answer, "TWDIW_ERROR_INVALID_ARGUMENT", now=-1)
     add_status_list("time_beyond_32_bits", "status-list-revocation.json", answer, "TWDIW_ERROR_EXPIRED", now=2**32 + NOW)
+    add_status_list("deflate_stream_cut_short", "status-list-deflate-cut-short.txt", status_list(encoded=cut_short_list(CLEAR_BITS)), "TWDIW_ERROR_DECODING")
     add_status_list("too_large", "status-list-too-large.txt", status_list(bytes(STATUS_LIST_MAX_SIZE + 1)), "TWDIW_ERROR_UNSUPPORTED")
     add_status_list("is_a_credential", "credential.txt", credential(), "TWDIW_ERROR_DECODING")
     add_status_list("is_not_a_status_list", "not-a-jws.txt", "This is not a credential.", "TWDIW_ERROR_DECODING")

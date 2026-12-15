@@ -358,6 +358,16 @@ schema，以及狀態清單與金鑰的下載，仍由呼叫端負責，詳見[�
 綁定都必須逐位元組產生相同的文件，這樣各語言的判定結果才會一致。格式請見
 [testdata/README.md](testdata/README.md)（英文）。
 
+### 在其他程式語言中使用
+
+各語言的綁定放在 [bindings](bindings) 資料夾，每種語言一個子資料夾。每個綁定都只包裝上述這一層介面，
+並且逐位元組重現共用測試資料的結果。綁定共同遵守的規則請見 [bindings/README.md](bindings/README.md)。
+
+| 語言 | 狀態 |
+|------|------|
+| TypeScript 與 JavaScript | 已可使用，位於 [bindings/typescript](bindings/typescript)：以 WebAssembly 執行本函式庫，可用於 Node、瀏覽器、Deno 與 Bun。 |
+| 其他語言 | 規劃中。 |
+
 ### 在命令列使用
 
 ```bash

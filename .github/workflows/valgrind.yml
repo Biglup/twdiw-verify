@@ -21,8 +21,29 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON -DTOOLS_ENABLED=ON
           cmake --build build
 
       - name: Run Unit Tests Under Valgrind
         run: valgrind --leak-check=full --error-exitcode=1 ./build/lib/twdiw-verify-tests
+
+      - name: Run Command Line Tool Under Valgrind
+        working-directory: tools/twdiw-verify-cli/tests/fixtures
+        run: |
+          run_tool() {
+            expected="$1"
+            shift
+            status=0
+            valgrind --leak-check=full --error-exitcode=99 "$GITHUB_WORKSPACE/build/tools/twdiw-verify-cli" "$@" || status=$?
+            test "$status" -eq "$expected"
+          }
+
+          now="$(cat now.txt)"
+
+          run_tool 0 credential.txt --now "$now"
+          run_tool 1 credential-tampered.txt --now "$now"
+          run_tool 0 credential-unsafe-characters.txt --now "$now"
+          run_tool 0 presentation.txt --now "$now" \
+                   --audience "$(cat presentation-audience.txt)" --nonce "$(cat presentation-nonce.txt)"
+          run_tool 1 presentation.txt --now "$now" --audience "$(cat presentation-audience.txt)" --nonce other
+          run_tool 2 no-such-file.txt

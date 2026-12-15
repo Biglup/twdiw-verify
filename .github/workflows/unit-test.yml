@@ -31,9 +31,9 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON -DSANITIZERS_ENABLED=ON \
-                -DCLANG_TIDY_ENABLED=ON \
+                -DCLANG_TIDY_ENABLED=ON -DTOOLS_ENABLED=ON \
                 -DCMAKE_C_COMPILER=${{ matrix.compiler.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler.cxx }}
           cmake --build build
 
-      - name: Run Unit Tests
+      - name: Run Unit Tests And Command Line Tool Tests
         run: ctest --test-dir build --output-on-failure

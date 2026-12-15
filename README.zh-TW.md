@@ -39,7 +39,8 @@
 ## 目標
 
 數位憑證皮夾的官方驗證端是一組 Java 服務。本函式庫希望用可攜的 C99、不配置堆積記憶體的方式提供相同的檢查，
-讓嵌入式設備可以驗證憑證，其他程式語言也能透過 binding 使用。
+讓嵌入式設備可以驗證憑證，其他程式語言也能透過 binding 使用。目前做到什麼程度，請見
+[函式庫對平台的需求](#函式庫對平台的需求)。
 
 ## 建置
 
@@ -49,10 +50,49 @@ cmake --build build
 ctest --test-dir build
 ```
 
-測試需要 GoogleTest 與 C++17 編譯器；函式庫本身只需要 C99 編譯器。
+測試需要 GoogleTest 與 C++17 編譯器；函式庫本身需要 C99 編譯器與 hosted 環境的 C 標準函式庫標頭檔，詳見
+[函式庫對平台的需求](#函式庫對平台的需求)。
 
 加上 `-DTOOLS_ENABLED=ON` 會一併建置命令列工具 `build/tools/twdiw-verify-cli`，預設不建置。若同時加上
 `-DTESTING_ENABLED=ON`，`ctest` 也會用 `tools/twdiw-verify-cli/tests/fixtures` 內的檔案測試這個工具。
+
+### 安裝與連結
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+cmake --install build --prefix /usr/local
+```
+
+這會把靜態函式庫安裝為 `lib/libtwdiw-verify.a`，標頭檔安裝在 `include/twdiw`，兩者都位於 prefix 之下。加上
+`-DTOOLS_ENABLED=ON` 時，命令列工具會安裝為 `bin/twdiw-verify-cli`。安裝內容不含 CMake 套件設定檔，也不含
+pkg-config 檔，所以程式要自行指定標頭檔路徑與靜態函式庫檔：
+
+```bash
+cc -I/usr/local/include app.c /usr/local/lib/libtwdiw-verify.a -o app
+```
+
+### 函式庫對平台的需求
+
+本函式庫自己的原始碼（`lib/src`）不配置記憶體、不做輸入輸出，也不呼叫 C 標準函式庫的任何函式。但整個靜態函式庫
+的需求不只如此，主要原因是 `lib/external` 內附的 HACL* 程式碼：
+
+- **連結時需要的符號。** `nm -u libtwdiw-verify.a` 會列出 `malloc`、`calloc`、`free`、`memcpy` 與 `memset`。
+  前三個配置函式是 `Hacl_Hash_SHA2.c` 的串流雜湊函式所引用的。本函式庫從不呼叫那些函式，所以執行時不會配置
+  記憶體，但連結程式時這些符號必須能夠解析。只有在以 `-ffunction-sections` 編譯函式庫，並以 `--gc-sections`
+  連結程式，讓連結器捨棄沒用到的函式時，才不需要它們。`memcpy` 與 `memset` 則一定需要。啟用安全強化的編譯器
+  還會加上自己的符號，例如 Ubuntu 的 gcc 會加上 `__stack_chk_fail` 與 `__memcpy_chk`；不開最佳化的建置還會引用
+  `fprintf`、`exit` 與 `stderr`。
+- **建置需要 hosted 環境的 C 標準函式庫。** 內附的 KaRaMeL 標頭檔會引入 `stdio.h`、`stdlib.h`、`string.h`，
+  在 Linux 上還有 `endian.h`。freestanding 環境無法直接建置。
+- **不能有另一份 HACL\*。** 靜態函式庫匯出 60 個全域的 `Hacl_*` 符號。同一個程式若再連結另一份 HACL*，這些
+  符號會衝突。
+- **堆疊。** 以數位憑證皮夾的憑證實測，開啟最佳化建置時，`twdiw_credential_verify` 使用 5.5 到 7.5 KB 的堆疊，
+  `twdiw_presentation_verify` 使用 6 到 8 KB；不開最佳化時分別約為 9 KB 與 9.6 KB。其中大部分是 HACL* 程式碼
+  用掉的。這些數字是在 x86-64 Linux 上以 gcc 11 與 clang 14 量測的，不是保證值：實際需求會隨編譯器、編譯選項與
+  目標平台而變，堆疊空間吃緊時請在目標平台上實際量測。各函式的數字請見標頭檔。
+- **測試過的平台。** 只測試過 x86-64 Linux 上的 gcc 11 與 clang 14。MSVC、32 位元、big-endian 與 freestanding
+  的目標平台都沒有測試過，雖然建置檔中有針對 MSVC 的分支。
 
 ## 使用方式
 
@@ -137,6 +177,7 @@ cmake --build build
 $ ./build/tools/twdiw-verify-cli tools/twdiw-verify-cli/tests/fixtures/credential-tampered.txt --now 1781000000
 Input: credential, 2520 characters (kind decided from the input)
 Verified at: 1781000000 (2026-06-09T10:13:20Z) (given with --now)
+Clock skew allowed, in seconds: 0
 
 Nothing is shown from an input that failed verification.
 
@@ -148,6 +189,7 @@ RESULT: INVALID (Invalid signature.)
 | 選項 | 說明 |
 |------|------|
 | `--now <秒數>` | 驗證時採用的時間，以 Unix epoch 起算的秒數表示。預設為系統時間。`Verified at` 那一行會註明採用的是哪一個。 |
+| `--clock-skew <秒數>` | 提供時間的時鐘與發行端或皮夾的時鐘之間可容許的誤差。憑證或憑證出示在有效期間開始前這麼多秒內、結束後這麼多秒內仍會被接受。預設為 0，與函式庫相同；`Clock skew allowed` 那一行會顯示採用的值。若手機的時鐘稍微快了一點，不加這個選項時，剛產生的憑證出示會得到 `Not yet valid`。 |
 | `--credential`、`--presentation` | 指定輸入的種類。未指定時，含有 `~` 或標頭的 `typ` 為 `vc+sd-jwt` 的輸入視為憑證，其他 compact serialization 格式的 JWS 視為憑證出示。兩者皆非的輸入會被拒絕。 |
 | `--audience <文字>`、`--nonce <文字>` | 憑證出示必須帶有的 audience 與 nonce。驗證憑證出示時兩者都必須提供。 |
 | `--skip-audience-check`、`--skip-nonce-check` | 接受任何 audience 或任何 nonce 的憑證出示。僅適用於皮夾在沒有請求的情況下產生的憑證出示，例如透過 NFC 傳送時。 |
@@ -195,6 +237,15 @@ RESULT: INVALID (Invalid signature.)
 ## 程式碼的檢查方式
 
 請見[英文版 README](README.md#how-the-code-is-checked)。
+
+### 貢獻前的檢查
+
+CI 以 clang-format 15 檢查格式，其他版本排出來的結果可能有出入，所以請使用相同的版本：
+`CLANG_FORMAT=/usr/bin/clang-format-15 ./scripts/run-clang-format.sh`。沒有設定 `CLANG_FORMAT` 時，腳本會執行
+`/usr/bin/clang-format`，不論它是哪一個版本。腳本會直接改寫原始碼的格式，之後只要 `git diff` 顯示任何變更就
+視為失敗，所以請在沒有未提交變更的工作目錄上執行：未提交的變更也會被當成差異回報。`.githooks/pre-commit` 會在
+每次提交前檢查已暫存的檔案，不會改動任何檔案。它要先以 `git config core.hooksPath .githooks` 啟用才會生效，
+而且固定執行 `/usr/bin/clang-format`。
 
 ## 授權
 

@@ -43,7 +43,8 @@ describes how to try one from the sandbox.
 
 The wallet's reference verifier is a set of Java services. This library aims to provide the same checks as
 portable C99 with no heap allocation, so that credentials can be verified on embedded devices and from other
-languages through bindings.
+languages through bindings. [What the library needs from the platform](#what-the-library-needs-from-the-platform)
+says how far that goes today.
 
 ## Building
 
@@ -53,11 +54,54 @@ cmake --build build
 ctest --test-dir build
 ```
 
-The tests need GoogleTest and a C++17 compiler. The library itself needs only a C99 compiler.
+The tests need GoogleTest and a C++17 compiler. The library itself needs a C99 compiler and the headers of a
+hosted C library, see [What the library needs from the platform](#what-the-library-needs-from-the-platform).
 
 Add `-DTOOLS_ENABLED=ON` to build the command line tool, `build/tools/twdiw-verify-cli`. It is off by default.
 With `-DTESTING_ENABLED=ON` as well, `ctest` also runs the tool on the files in
 `tools/twdiw-verify-cli/tests/fixtures`.
+
+### Installing and linking
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+cmake --install build --prefix /usr/local
+```
+
+This installs the static library as `lib/libtwdiw-verify.a` and the headers under `include/twdiw`, both below
+the prefix. With `-DTOOLS_ENABLED=ON` the command line tool is installed as `bin/twdiw-verify-cli`. No CMake
+package file and no pkg-config file is installed, so a program names the include path and the archive itself:
+
+```bash
+cc -I/usr/local/include app.c /usr/local/lib/libtwdiw-verify.a -o app
+```
+
+### What the library needs from the platform
+
+The sources of the library, in `lib/src`, do not allocate, do no input or output and call no function of the
+C library. The archive needs more than that, mostly because of the HACL* code vendored under `lib/external`:
+
+- **Symbols at link time.** `nm -u libtwdiw-verify.a` lists `malloc`, `calloc`, `free`, `memcpy` and `memset`.
+  The three allocation functions are named by the streaming hash functions of `Hacl_Hash_SHA2.c`. The library
+  never calls those, so no memory is allocated at run time, but the symbols must resolve when the program is
+  linked. They are not needed only when the library is compiled with `-ffunction-sections` and the program is
+  linked with `--gc-sections`, so that the linker discards the functions that are not used. `memcpy` and
+  `memset` are needed in every case. A compiler with hardening turned on adds symbols of its own, such as
+  `__stack_chk_fail` and `__memcpy_chk` with the gcc of Ubuntu, and a build without optimization also names
+  `fprintf`, `exit` and `stderr`.
+- **A hosted C library to build.** The vendored KaRaMeL headers include `stdio.h`, `stdlib.h`, `string.h` and,
+  on Linux, `endian.h`. A freestanding build does not work as is.
+- **No other copy of HACL\*.** The archive exports 60 global `Hacl_*` symbols. They clash with another copy of
+  HACL* linked into the same program.
+- **Stack.** With a wallet credential, `twdiw_credential_verify` was measured at 5.5 to 7.5 kilobytes of stack
+  and `twdiw_presentation_verify` at 6 to 8 kilobytes when the library is built with optimization, and at about
+  9 and 9.6 kilobytes when it is built without. Most of it is used by the HACL* code. The measurements were
+  taken on x86-64 Linux with gcc 11 and clang 14. They are not guarantees: the need changes with the compiler,
+  its options and the target, so measure on the target when the stack is tight. The headers give the figure of
+  each function.
+- **Tested platforms.** Only gcc 11 and clang 14 on x86-64 Linux are tested. MSVC, 32 bit, big endian and
+  freestanding targets are untested, although the build files have branches for MSVC.
 
 ## Usage
 
@@ -147,6 +191,7 @@ the disclosed claims, then what it did not check, and ends with `RESULT: VALID` 
 $ ./build/tools/twdiw-verify-cli tools/twdiw-verify-cli/tests/fixtures/credential-tampered.txt --now 1781000000
 Input: credential, 2520 characters (kind decided from the input)
 Verified at: 1781000000 (2026-06-09T10:13:20Z) (given with --now)
+Clock skew allowed, in seconds: 0
 
 Nothing is shown from an input that failed verification.
 
@@ -158,6 +203,7 @@ RESULT: INVALID (Invalid signature.)
 | Option | Meaning |
 |--------|---------|
 | `--now <seconds>` | The time to verify at, in seconds since the Unix epoch. The default is the system clock. The `Verified at` line says which of the two was used. |
+| `--clock-skew <seconds>` | How far the clock that gives the time may be from the clock of the issuer or of the wallet. A credential or a presentation is accepted this many seconds before its validity period starts and this many seconds after it ends. The default is 0, as in the library, and the `Clock skew allowed` line shows the value used. A presentation made on a phone whose clock is a little ahead is `Not yet valid` without it. |
 | `--credential`, `--presentation` | Say what the input is. Without either, an input with a `~`, or whose header has the `typ` `vc+sd-jwt`, is a credential, and any other JWS in compact serialization is a presentation. An input that is neither is refused. |
 | `--audience <text>`, `--nonce <text>` | The audience and the nonce a presentation must carry. Both are required for a presentation. |
 | `--skip-audience-check`, `--skip-nonce-check` | Accept a presentation made for any audience, or with any nonce. Only for a presentation the wallet makes with no request, as it does over NFC. |
@@ -254,6 +300,16 @@ every input within them:
   rejects one, the view holds nothing. The check of the disclosures against the payload is not part of the proof.
 
 They are not proofs for inputs of unbounded length.
+
+### Contributing checks
+
+CI checks the format with clang-format 15, and another version may format a line differently, so use the same
+one: `CLANG_FORMAT=/usr/bin/clang-format-15 ./scripts/run-clang-format.sh`. Without `CLANG_FORMAT` the script
+runs `/usr/bin/clang-format`, whatever version that is. The script formats the sources in place and then
+fails when `git diff` shows any change, so run it on a tree with no uncommitted changes: it reports those as
+differences too. `.githooks/pre-commit` checks the staged files before each commit and changes nothing. It is
+not active until it is enabled with `git config core.hooksPath .githooks`, and it always runs
+`/usr/bin/clang-format`.
 
 ## License
 

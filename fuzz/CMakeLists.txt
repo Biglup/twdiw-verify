@@ -11,3 +11,4 @@ ENDFUNCTION ()
 
 ADD_FUZZER (base64url_fuzzer)
 ADD_FUZZER (json_fuzzer)
+ADD_FUZZER (jws_fuzzer)

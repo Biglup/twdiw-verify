@@ -82,7 +82,34 @@ typedef enum
   /**
    * \brief The requested element is not present.
    */
-  TWDIW_ERROR_ELEMENT_NOT_FOUND = 8
+  TWDIW_ERROR_ELEMENT_NOT_FOUND = 8,
+
+  /**
+   * \brief The credential or presentation cannot be used yet: the current time is before the
+   *        start of its validity period.
+   */
+  TWDIW_ERROR_NOT_YET_VALID = 9,
+
+  /**
+   * \brief The credential or presentation can no longer be used: its validity period is over.
+   */
+  TWDIW_ERROR_EXPIRED = 10,
+
+  /**
+   * \brief The key that signed a presentation is not the holder key its credentials are bound
+   *        to, or a credential names its holder by two different keys.
+   */
+  TWDIW_ERROR_HOLDER_MISMATCH = 11,
+
+  /**
+   * \brief The presentation was made for a verifier other than the expected one.
+   */
+  TWDIW_ERROR_AUDIENCE_MISMATCH = 12,
+
+  /**
+   * \brief The presentation does not answer the expected request: its nonce is another one.
+   */
+  TWDIW_ERROR_NONCE_MISMATCH = 13
 } twdiw_error_t;
 
 /**

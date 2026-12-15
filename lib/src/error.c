@@ -60,6 +60,21 @@ twdiw_error_to_string(const twdiw_error_t error)
     case TWDIW_ERROR_ELEMENT_NOT_FOUND:
       message = "Element not found.";
       break;
+    case TWDIW_ERROR_NOT_YET_VALID:
+      message = "Not yet valid.";
+      break;
+    case TWDIW_ERROR_EXPIRED:
+      message = "Expired.";
+      break;
+    case TWDIW_ERROR_HOLDER_MISMATCH:
+      message = "Holder key mismatch.";
+      break;
+    case TWDIW_ERROR_AUDIENCE_MISMATCH:
+      message = "Audience mismatch.";
+      break;
+    case TWDIW_ERROR_NONCE_MISMATCH:
+      message = "Nonce mismatch.";
+      break;
     default:
       message = "Unknown error.";
       break;

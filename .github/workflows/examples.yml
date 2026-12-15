@@ -1,0 +1,124 @@
+name: Examples
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'examples/**'
+      - 'e2e/**'
+      - 'bindings/**'
+      - 'lib/**'
+      - 'tools/**'
+      - 'testdata/**'
+      - 'scripts/generate-test-credentials.py'
+      - 'VERSION'
+      - '.github/workflows/examples.yml'
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+    paths:
+      - 'examples/**'
+      - 'e2e/**'
+      - 'bindings/**'
+      - 'lib/**'
+      - 'tools/**'
+      - 'testdata/**'
+      - 'scripts/generate-test-credentials.py'
+      - 'VERSION'
+      - '.github/workflows/examples.yml'
+env:
+  EMSCRIPTEN_VERSION: 4.0.10
+jobs:
+  python_example:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.14']
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Build The Command Line Tool
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOOLS_ENABLED=ON
+          cmake --build build --target twdiw-verify-cli
+
+      - name: Install The Binding, The Example And The Mock Wallet
+        run: |
+          python --version
+          gcc --version
+          python -m venv "$RUNNER_TEMP/example"
+          "$RUNNER_TEMP/example/bin/pip" install ./bindings/python \
+            -r examples/python/requirements.txt -r e2e/requirements.txt
+
+      - name: Compile The Python Sources
+        run: |
+          "$RUNNER_TEMP/example/bin/python" -m compileall -q examples/python e2e
+
+      - name: Run The End To End Test
+        run: |
+          "$RUNNER_TEMP/example/bin/python" e2e/run.py --cli build/tools/twdiw-verify-cli -- \
+            "$RUNNER_TEMP/example/bin/python" examples/python/verifier.py
+
+  typescript_example:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.13.0', '22', '24']
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021 # v14
+        with:
+          version: ${{ env.EMSCRIPTEN_VERSION }}
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Build The Command Line Tool
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOOLS_ENABLED=ON
+          cmake --build build --target twdiw-verify-cli
+
+      - name: Build The Binding
+        working-directory: bindings/typescript
+        run: |
+          node --version
+          emcc --version
+          npm ci
+          npm run build
+
+      - name: Build The Example
+        working-directory: examples/typescript
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Install The Mock Wallet
+        run: |
+          python -m venv "$RUNNER_TEMP/wallet"
+          "$RUNNER_TEMP/wallet/bin/pip" install -r e2e/requirements.txt
+          "$RUNNER_TEMP/wallet/bin/python" -m compileall -q e2e
+
+      - name: Run The End To End Test
+        run: |
+          "$RUNNER_TEMP/wallet/bin/python" e2e/run.py --cli build/tools/twdiw-verify-cli -- \
+            node examples/typescript/dist/verifier.js

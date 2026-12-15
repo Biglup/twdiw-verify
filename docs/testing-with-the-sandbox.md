@@ -167,6 +167,19 @@ cd tools/twdiw-verify-cli/tests/fixtures
 their validity period is fixed. A sandbox credential is verified at the time of the system clock, so leave
 `--now` out unless you want to test an expired or a not yet valid one.
 
+`--clock-skew` sets how many seconds the clock that gives the time may be from the clock of the issuer or of
+the wallet. A credential or a presentation is then accepted that many seconds before its validity period
+starts and that many seconds after it ends. The default is 0, so a presentation made on a phone whose clock
+is a few seconds ahead of the computer is refused as not yet valid. The wallet verifier accepts a
+presentation up to 30 seconds before its start, which `--clock-skew 30` matches:
+
+```bash
+./build/tools/twdiw-verify-cli ~/twdiw-samples/presentation.txt --clock-skew 30 \
+  --audience "<client_id of the request>" --nonce "<nonce of the request>"
+```
+
+This form is **exercised** with the synthetic files and **untested** with anything from the sandbox.
+
 ### Reading the output
 
 The last line is the answer:
@@ -182,7 +195,8 @@ says so. When it decides and the input is not even a JWS in compact serializatio
 wrong file was saved, it ends with exit code 2 and says that the input is not a credential or a presentation.
 
 The `Verified at` line ends with `(system clock)` or `(given with --now)`, so the output shows which time the
-validity period was compared with.
+validity period was compared with. The `Clock skew allowed` line under it shows the value of `--clock-skew`
+that was used.
 
 An `INVALID` result on a real sandbox credential is not proof that the credential is bad. The library was
 written from the ministry's source code and has not met a real credential, so the first thing to suspect is a
@@ -196,7 +210,7 @@ useful to report:
 | `Unsupported algorithm or feature.` | The input uses something the library deliberately refuses, for example another `typ`, another kind of key in the identifier, or a selective disclosure feature outside `vc.credentialSubject`. |
 | `Invalid signature.` | The key the library read from the issuer or holder identifier is not the key that signed. |
 | `Element not found.` | A disclosure has no digest in `_sd`. The digest computation may differ from the issuer's. |
-| `Expired.` or `Not yet valid.` | The time is outside the validity period. Check the system clock, then the open question about time zones. |
+| `Expired.` or `Not yet valid.` | The time is outside the validity period. Check the system clock, try again with `--clock-skew 30` if the wallet clock may be ahead, then see the open question about time zones. |
 
 ## Step 5: do the checks the tool does not do
 

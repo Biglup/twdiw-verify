@@ -86,6 +86,11 @@ struct Es256WycheproofVector
     Es256WycheproofExpectation expected;
 };
 
+/**
+ * \brief Number of cases the Wycheproof test file declares.
+ */
+static const unsigned int ES256_WYCHEPROOF_VECTOR_COUNT = 262U;
+
 // clang-format off
 
 /**

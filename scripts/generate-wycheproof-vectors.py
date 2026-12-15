@@ -110,7 +110,16 @@ struct Es256WycheproofVector
     Es256WycheproofExpectation expected;
 };
 
-// clang-format off
+"""
+
+COUNT = """/**
+ * \\brief Number of cases the Wycheproof test file declares.
+ */
+static const unsigned int ES256_WYCHEPROOF_VECTOR_COUNT = {}U;
+
+"""
+
+VECTORS = """// clang-format off
 
 /**
  * \\brief Every case of the Wycheproof ecdsa_secp256r1_sha256_p1363 test file.
@@ -168,7 +177,7 @@ def render(document):
     if len(rows) != document["numberOfTests"]:
         raise ValueError("the document does not hold the number of tests it declares")
 
-    return HEADER + ",\n".join(rows) + "\n" + FOOTER
+    return HEADER + COUNT.format(document["numberOfTests"]) + VECTORS + ",\n".join(rows) + "\n" + FOOTER
 
 
 def main(arguments):

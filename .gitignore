@@ -24,6 +24,12 @@ bindings/rust/vendor/
 bindings/java/target/
 bindings/java/vendor/
 
+# Go binding: the test programs and the profiles the go tool writes when it is asked for them. A build
+# writes nothing else into the repository.
+bindings/go/**/*.test
+bindings/go/**/*.out
+bindings/go/**/*.prof
+
 # Examples: the compiled TypeScript example and the databases the examples write.
 examples/typescript/dist/
 *.sqlite3

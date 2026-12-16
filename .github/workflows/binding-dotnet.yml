@@ -36,7 +36,6 @@ jobs:
             runtime_major: '11'
             roll_forward: LatestMajor
     env:
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       DOTNET_NOLOGO: 1
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
     defaults:
@@ -45,6 +44,10 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
+
+      - name: Choose Where .NET Is Installed
+        working-directory: ${{ github.workspace }}
+        run: echo "DOTNET_INSTALL_DIR=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
 
       - name: Install .NET
         uses: actions/setup-dotnet@v6

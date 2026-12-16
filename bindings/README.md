@@ -10,6 +10,7 @@ none away: it hands the input to the C library and gives back what the library a
 | Rust | [rust](rust) | Available. Compiles the library into the crate when it is built, with no dependency at run time. |
 | Java and Kotlin | [java](java) | Available. Compiles the library into a native library the jar carries, reached through JNI, with no dependency at run time. |
 | Go | [go](go) | Available. Compiles the library into the package through cgo when it is built, with no dependency outside the standard library. |
+| C# and .NET | [dotnet](dotnet) | Available. Compiles the library into a native library the package carries, reached through P/Invoke, with no dependency at run time. |
 
 Bindings for other languages are planned.
 

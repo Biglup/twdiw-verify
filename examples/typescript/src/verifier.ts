@@ -550,7 +550,8 @@ class Verifier {
    * @param result What the library said about the presentation.
    */
   store(state: string, result: PresentationResult): void {
-    const credentials = result.valid ? result.credentials : [];
+    const presentation = result.presentation();
+    const credentials = presentation === null ? [] : presentation.credentials;
     const insertResult = this.database.prepare(
       "INSERT INTO results" +
         " (received_at, state, valid, error, error_code, holder, credential_count, document)" +
@@ -569,9 +570,9 @@ class Verifier {
         result.valid ? 1 : 0,
         result.error,
         result.errorCode,
-        result.valid ? result.holder : null,
+        presentation === null ? null : presentation.holder,
         credentials.length,
-        result.json
+        result.json()
       );
 
       credentials.forEach((credential, index) => {

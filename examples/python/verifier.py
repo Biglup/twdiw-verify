@@ -476,7 +476,7 @@ class Verifier:
             state: The state of the session the presentation answered.
             result: What the library said about the presentation.
         """
-        presentation = result.presentation
+        presentation = result.presentation()
         credentials = presentation.credentials if presentation is not None else ()
 
         with self.lock, self.database:
@@ -491,7 +491,7 @@ class Verifier:
                     result.error_code,
                     presentation.holder if presentation is not None else None,
                     len(credentials),
-                    result.json_text,
+                    result.json_text(),
                 ),
             )
             self.database.executemany(

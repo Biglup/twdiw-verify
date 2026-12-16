@@ -111,12 +111,15 @@ twdiw_base64url_encode(
   /* Largest length whose encoding, plus the terminator, still fits in a size_t. */
   const size_t max_data_length = ((SIZE_MAX / 4U) * 3U) - 3U;
 
+  if (output_length != NULL)
+  {
+    *output_length = 0U;
+  }
+
   if ((data == NULL) || (output == NULL) || (output_length == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  *output_length = 0U;
 
   if (data_length > max_data_length)
   {
@@ -167,12 +170,15 @@ twdiw_base64url_decode(
   const size_t output_size,
   size_t*      output_length)
 {
+  if (output_length != NULL)
+  {
+    *output_length = 0U;
+  }
+
   if ((input == NULL) || (output == NULL) || (output_length == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  *output_length = 0U;
 
   if ((input_length % 4U) == 1U)
   {

@@ -276,3 +276,17 @@ TEST(twdiw_base58_decode, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_base58_decode("2g", 2U, nullptr, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(twdiw_base58_decode("2g", 2U, out, sizeof(out), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
 }
+
+TEST(twdiw_base58_decode, clearsOutputLengthIfOtherInputIsNull)
+{
+  uint8_t out[8] = { 0 };
+  size_t  length = 99U;
+
+  EXPECT_EQ(twdiw_base58_decode(nullptr, 2U, out, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+
+  length = 99U;
+
+  EXPECT_EQ(twdiw_base58_decode("2g", 2U, nullptr, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+}

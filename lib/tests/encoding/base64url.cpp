@@ -121,6 +121,21 @@ TEST(twdiw_base64url_encode, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_base64url_encode(data, 1U, out, sizeof(out), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
 }
 
+TEST(twdiw_base64url_encode, clearsOutputLengthIfOtherInputIsNull)
+{
+  const uint8_t data[] = { 0U };
+  char          out[8] = { 0 };
+  size_t        length = 99U;
+
+  EXPECT_EQ(twdiw_base64url_encode(nullptr, 1U, out, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+
+  length = 99U;
+
+  EXPECT_EQ(twdiw_base64url_encode(data, 1U, nullptr, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+}
+
 TEST(twdiw_base64url_decode, decodesKnownVectors)
 {
   for (const Vector& vector: VECTORS)
@@ -202,6 +217,20 @@ TEST(twdiw_base64url_decode, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_base64url_decode(nullptr, 4U, out, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(twdiw_base64url_decode("Zm9v", 4U, nullptr, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(twdiw_base64url_decode("Zm9v", 4U, out, sizeof(out), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
+}
+
+TEST(twdiw_base64url_decode, clearsOutputLengthIfOtherInputIsNull)
+{
+  uint8_t out[4] = { 0 };
+  size_t  length = 99U;
+
+  EXPECT_EQ(twdiw_base64url_decode(nullptr, 4U, out, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+
+  length = 99U;
+
+  EXPECT_EQ(twdiw_base64url_decode("Zm9v", 4U, nullptr, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
 }
 
 TEST(twdiw_base64url, roundTripsEveryLengthUpTo64)

@@ -1,8 +1,14 @@
 /**
  * \file json_document.h
+ * \brief Declares the parsed JSON document.
+ *
+ * Contains \ref twdiw_json_t, which pairs a JSON text with the tokens that describe it.
+ *
+ * \ingroup json
  *
  * \author angel.castillo
  *
+ * \cond LICENSE
  * Copyright 2026 Biglup Labs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,6 +22,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * \endcond
  */
 
 #ifndef BIGLUP_LABS_INCLUDE_TWDIW_JSON_JSON_DOCUMENT_H
@@ -26,6 +33,9 @@
 #include <twdiw/json/json_token.h>
 #include <twdiw/typedefs.h>
 
+/** \addtogroup json
+ *  \{ */
+
 /* DECLARATIONS **************************************************************/
 
 #ifdef __cplusplus
@@ -34,6 +44,8 @@ extern "C" {
 
 /**
  * \brief A parsed JSON text.
+ *
+ * \see twdiw_json_parse, twdiw_json_token_t
  */
 typedef struct
 {
@@ -43,7 +55,7 @@ typedef struct
     const char* text;
 
     /**
-     * \brief Length of the text in characters.
+     * \brief Length of \c text in characters.
      */
     size_t length;
 
@@ -53,7 +65,7 @@ typedef struct
     const twdiw_json_token_t* tokens;
 
     /**
-     * \brief Number of tokens.
+     * \brief Number of tokens in \c tokens.
      */
     size_t count;
 } twdiw_json_t;
@@ -61,5 +73,7 @@ typedef struct
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
+
+/** \} */
 
 #endif // BIGLUP_LABS_INCLUDE_TWDIW_JSON_JSON_DOCUMENT_H

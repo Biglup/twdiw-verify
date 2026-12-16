@@ -1,8 +1,15 @@
 /**
  * \file sd_jwt_view.h
+ * \brief Declares the view of an SD-JWT credential split into its parts.
+ *
+ * Contains \ref twdiw_sd_jwt_t, which \ref twdiw_sd_jwt_parse fills and
+ * \ref twdiw_sd_jwt_check_disclosures completes.
+ *
+ * \ingroup sdjwt
  *
  * \author angel.castillo
  *
+ * \cond LICENSE
  * Copyright 2026 Biglup Labs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,6 +23,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * \endcond
  */
 
 #ifndef BIGLUP_LABS_INCLUDE_TWDIW_SDJWT_SD_JWT_VIEW_H
@@ -28,6 +36,9 @@
 #include <twdiw/sdjwt/sd_jwt_disclosure.h>
 #include <twdiw/typedefs.h>
 
+/** \addtogroup sdjwt
+ *  \{ */
+
 /* DECLARATIONS **************************************************************/
 
 #ifdef __cplusplus
@@ -37,21 +48,25 @@ extern "C" {
 /**
  * \brief A credential in SD-JWT compact form, split into its parts.
  *
- * Nothing is copied. The token and the disclosures point into the credential that was parsed,
- * and what \ref twdiw_sd_jwt_check_disclosures adds points into the work buffer and the tokens
- * it was given. The credential, the work buffer and the tokens must outlive the view and must
- * not be modified while the view or its claims are in use.
+ * \remarks Nothing is copied. The JWT and the disclosures point into the credential that was
+ *          parsed. The parts that \ref twdiw_sd_jwt_check_disclosures adds point into the work
+ *          buffer and the tokens given to it.
+ *
+ * \warning The credential, the work buffer and the tokens must outlive the view and must not be
+ *          modified while the view or its claims are in use.
+ *
+ * \see twdiw_sd_jwt_parse, twdiw_sd_jwt_check_disclosures, twdiw_sd_jwt_get_claim
  */
 typedef struct
 {
     /**
-     * \brief The JWT signed by the issuer.
+     * \brief JWT signed by the issuer.
      */
     twdiw_jws_t jws;
 
     /**
-     * \brief The disclosures, in the order they appear in the credential. This is the array
-     *        given to \ref twdiw_sd_jwt_parse.
+     * \brief Disclosures, in the order they appear in the credential. This is the array given
+     *        to \ref twdiw_sd_jwt_parse.
      */
     twdiw_sd_jwt_disclosure_t* disclosures;
 
@@ -61,9 +76,9 @@ typedef struct
     size_t disclosure_count;
 
     /**
-     * \brief The payload of the JWT as a parsed JSON object. It holds no tokens until
-     *        \ref twdiw_sd_jwt_check_disclosures has accepted the credential. It is not to be
-     *        trusted until the signature of \c jws has been verified.
+     * \brief Payload of the JWT as a parsed JSON object. It holds no tokens until
+     *        \ref twdiw_sd_jwt_check_disclosures accepts the credential. Do not trust it until
+     *        the signature of \c jws is verified.
      */
     twdiw_json_t payload;
 
@@ -76,5 +91,7 @@ typedef struct
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
+
+/** \} */
 
 #endif // BIGLUP_LABS_INCLUDE_TWDIW_SDJWT_SD_JWT_VIEW_H

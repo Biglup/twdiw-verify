@@ -1,8 +1,15 @@
 /**
  * \file jwk.h
+ * \brief Declares the readers of P-256 public keys in JSON Web Key form.
+ *
+ * Contains \ref twdiw_jwk_to_es256_public_key, which reads one key, and
+ * \ref twdiw_jwk_set_get_es256_public_key, which selects a key from a key set by its key ID.
+ *
+ * \ingroup jose
  *
  * \author angel.castillo
  *
+ * \cond LICENSE
  * Copyright 2026 Biglup Labs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,6 +23,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * \endcond
  */
 
 #ifndef BIGLUP_LABS_INCLUDE_TWDIW_JOSE_JWK_H
@@ -29,6 +37,9 @@
 #include <twdiw/json/json.h>
 #include <twdiw/typedefs.h>
 
+/** \addtogroup jose
+ *  \{ */
+
 /* DECLARATIONS **************************************************************/
 
 #ifdef __cplusplus
@@ -40,40 +51,43 @@ extern "C" {
  *
  * The object must have a \c kty member with the value \c EC, a \c crv member with the value
  * \c P-256, and the coordinates \c x and \c y as unpadded base64url strings. Other members are
- * ignored. A member that is needed and appears more than once is rejected.
- *
- * RFC 7518 requires each coordinate to be exactly 32 bytes. This function is lenient on that
- * one point, because the wallet is not strict about it: on Android it writes each coordinate
- * as the two's complement bytes of a big integer, which adds a zero byte in front when the top
- * bit of the coordinate is set and drops the leading zero bytes the coordinate has. That text
- * is what the holder's identifier and the credential carry, so a strict reader could refuse
- * the credentials of valid holders. A coordinate is therefore accepted when it decodes to:
- *
- * - 32 bytes, which are used as they are.
- * - 33 bytes of which the first is zero. The first byte is dropped.
- * - 1 to 31 bytes. Zero bytes are added in front.
- *
- * Every accepted form stands for the same integer as its 32 byte form, so the leniency does not
- * let two different keys through as one. Anything else is rejected.
- *
- * The result is not checked to be a point on the curve. \ref twdiw_es256_verify checks that
- * when the key is used.
+ * ignored. A required member that appears more than once is rejected.
  *
  * \param[in] json The parsed document that holds the key.
  * \param[in] object_index Index of the object token of the key.
  * \param[out] public_key Buffer that receives the key: X then Y, 32 bytes each, big endian. On
- *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, unless it is
- *             too small.
- * \param[in] public_key_size Size of \p public_key in bytes. It must be at least
+ *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, unless it is too
+ *             small or the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ * \param[in] public_key_size Size of \p public_key in bytes. Must be at least
  *            \ref TWDIW_ES256_PUBLIC_KEY_SIZE.
  *
- * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL.
- *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if \p public_key is too small.
- *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p object_index is not an object of \p json.
- *         \ref TWDIW_ERROR_UNSUPPORTED if \c kty or \c crv is missing or names another kind of
- *         key. \ref TWDIW_ERROR_DECODING if \c kty or \c crv appears more than once, or if a
- *         coordinate is missing, appears more than once, is not a string, is not valid
- *         base64url or does not have an accepted length.
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p json or \p public_key is NULL, or the text or tokens of
+ *         \p json are NULL.
+ * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p public_key is too small.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p object_index is not an object of \p json.
+ * \retval TWDIW_ERROR_UNSUPPORTED \c kty or \c crv is missing or names another kind of key.
+ * \retval TWDIW_ERROR_DECODING \c kty or \c crv appears more than once, or a coordinate is
+ *         missing, appears more than once, is not a string, is not valid base64url or does not
+ *         have an accepted length.
+ *
+ * \remarks RFC 7518 requires each coordinate to be exactly 32 bytes. This function is lenient on
+ *          that point because the wallet is not strict about it: on Android it writes each
+ *          coordinate as the two's complement bytes of a big integer, which adds a zero byte in
+ *          front when the top bit is set and drops leading zero bytes. That text is what holder
+ *          identifiers and credentials carry, so a strict reader could refuse the credentials of
+ *          valid holders. A coordinate is accepted when it decodes to:
+ *          - 32 bytes, used as they are;
+ *          - 33 bytes of which the first is zero, which is dropped;
+ *          - 1 to 31 bytes, which are padded with leading zero bytes.
+ *
+ * \remarks Every accepted form stands for the same integer as its 32-byte form, so the leniency
+ *          does not let two different keys pass as one. Anything else is rejected.
+ *
+ * \remarks The result is not checked to be a point on the curve. \ref twdiw_es256_verify checks
+ *          that when the key is used.
+ *
+ * \see twdiw_jwk_set_get_es256_public_key, twdiw_did_key_to_es256_public_key
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_jwk_to_es256_public_key(
@@ -83,40 +97,44 @@ TWDIW_EXPORT twdiw_error_t twdiw_jwk_to_es256_public_key(
   size_t              public_key_size);
 
 /**
- * \brief Reads the P-256 public key with a given key id from a JSON Web Key Set (RFC 7517
+ * \brief Reads the P-256 public key with a given key ID from a JSON Web Key Set (RFC 7517
  *        section 5).
  *
- * The issuer of the wallet publishes its keys as such a set, a JSON object whose \c keys
- * member is an array of keys, at the address the \c jku member of a status list header names.
- * The set holds the key of the issuer identifier and the key that signs the status lists, and
- * the \c kid member of the header says which one signed.
- *
- * The lookup is strict. Every element of \c keys must be an object. A key whose \c kid member
- * is missing or is not a string is passed over. A set in which more than one key has the
- * requested id is rejected. The key that is found is read with
- * \ref twdiw_jwk_to_es256_public_key, with the same rules and the same leniency.
- *
- * Reading a key from a set says nothing about whether the set is to be trusted. That is for
- * the caller to decide from where the set came from.
+ * The wallet issuer publishes its keys as such a set, a JSON object whose \c keys member is an
+ * array of keys, at the address the \c jku member of a status list header names. The set holds
+ * the key of the issuer identifier and the key that signs the status lists. The \c kid member
+ * of the header identifies which one signed.
  *
  * \param[in] json The parsed document that holds the set.
  * \param[in] object_index Index of the object token of the set.
- * \param[in] key_id The key id to look for, as UTF-8. It does not need a null terminator.
+ * \param[in] key_id The key ID to look for, as UTF-8. It does not need a null terminator.
  * \param[in] key_id_length Number of characters in \p key_id.
  * \param[out] public_key Buffer that receives the key: X then Y, 32 bytes each, big endian. On
- *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, unless it is
- *             too small.
- * \param[in] public_key_size Size of \p public_key in bytes. It must be at least
+ *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, unless it is too
+ *             small or the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ * \param[in] public_key_size Size of \p public_key in bytes. Must be at least
  *            \ref TWDIW_ES256_PUBLIC_KEY_SIZE.
  *
- * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL.
- *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if \p public_key is too small.
- *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p object_index is not an object of \p json.
- *         \ref TWDIW_ERROR_DECODING if \c keys is missing, appears more than once or is not an
- *         array, an element of it is not an object or has more than one \c kid member, or more
- *         than one key has the requested id. \ref TWDIW_ERROR_ELEMENT_NOT_FOUND if no key has
- *         it. Otherwise the code of \ref twdiw_jwk_to_es256_public_key for a key that cannot
- *         be read.
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p json, \p key_id or \p public_key is NULL.
+ * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p public_key is too small.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p object_index is not an object of \p json.
+ * \retval TWDIW_ERROR_DECODING \c keys is missing, appears more than once or is not an array, an
+ *         element of it is not an object or has more than one \c kid member, more than one key
+ *         has the requested ID, or the text or tokens of \p json are NULL.
+ * \retval TWDIW_ERROR_ELEMENT_NOT_FOUND No key has the requested ID.
+ *
+ * \remarks A matching key that cannot be read yields the code
+ *          \ref twdiw_jwk_to_es256_public_key returns for it.
+ *
+ * \remarks The lookup is strict. Every element of \c keys must be an object. A key whose \c kid
+ *          member is missing or is not a string is skipped. The key that is found is read with
+ *          \ref twdiw_jwk_to_es256_public_key, with the same rules and the same leniency.
+ *
+ * \warning Reading a key from a set says nothing about whether the set is trustworthy. Decide
+ *          that from where the set was obtained.
+ *
+ * \see twdiw_jwk_to_es256_public_key, twdiw_simple_status_list_check
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_jwk_set_get_es256_public_key(
@@ -130,5 +148,7 @@ TWDIW_EXPORT twdiw_error_t twdiw_jwk_set_get_es256_public_key(
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
+
+/** \} */
 
 #endif // BIGLUP_LABS_INCLUDE_TWDIW_JOSE_JWK_H

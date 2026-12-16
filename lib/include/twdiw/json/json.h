@@ -1,8 +1,15 @@
 /**
  * \file json.h
+ * \brief Declares the strict, non-allocating JSON parser and its accessors.
+ *
+ * Contains \ref twdiw_json_parse, which tokenizes a JSON text into a caller-provided array, and
+ * the functions that look up object members, array elements and string values in the result.
+ *
+ * \ingroup json
  *
  * \author angel.castillo
  *
+ * \cond LICENSE
  * Copyright 2026 Biglup Labs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,6 +23,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * \endcond
  */
 
 #ifndef BIGLUP_LABS_INCLUDE_TWDIW_JSON_JSON_H
@@ -30,6 +38,9 @@
 #include <twdiw/json/json_type.h>
 #include <twdiw/typedefs.h>
 
+/** \addtogroup json
+ *  \{ */
+
 /* DECLARATIONS **************************************************************/
 
 #ifdef __cplusplus
@@ -41,28 +52,32 @@ extern "C" {
  *
  * The parser follows RFC 8259 strictly: exactly one value, no trailing data, no comments, no
  * control characters inside strings and only the escape sequences the RFC defines. It does not
- * allocate memory and does not recurse. The nesting depth is limited only by \p tokens_size.
- *
- * Strings must be well formed UTF-8. Overlong forms, surrogates and values above U+10FFFF are
- * rejected. A \\u escape sequence must stand for a Unicode scalar value, so a high surrogate
- * must be followed by a low surrogate and a surrogate on its own is rejected.
- *
- * A text never has more values than it has characters, so a token array as long as the text
- * is always enough.
+ * allocate memory and does not recurse.
  *
  * \param[in] text The JSON text. It does not need a null terminator.
  * \param[in] length Number of characters in \p text.
- * \param[out] tokens Array that receives the tokens.
+ * \param[out] tokens Array that receives the tokens. A token array as long as the text is
+ *             always enough, because a text never has more values than characters.
  * \param[in] tokens_size Number of tokens \p tokens can hold.
  * \param[out] json Receives the parsed document. It refers to \p text and \p tokens. On failure
- *             it holds no tokens.
+ *             it holds no tokens, unless the function returns \ref TWDIW_ERROR_POINTER_IS_NULL,
+ *             in which case it is not modified.
  *
- * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL,
- *         \ref TWDIW_ERROR_DECODING if the text is not valid JSON, or
- *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if the text has more values than \p tokens
- *         can hold. A text that is not valid JSON also returns
- *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE when \p tokens fills before the parser reaches
- *         the part that is not valid.
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p text, \p tokens or \p json is NULL.
+ * \retval TWDIW_ERROR_DECODING The text is not valid JSON.
+ * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE The text has more values than \p tokens can hold.
+ *         A text that is not valid JSON also yields this code when \p tokens fills before the
+ *         parser reaches the invalid part.
+ *
+ * \remarks The nesting depth is limited only by \p tokens_size.
+ *
+ * \remarks Strings must be well-formed UTF-8. Overlong forms, surrogates and values above
+ *          U+10FFFF are rejected. A \\u escape sequence must stand for a Unicode scalar value,
+ *          so a high surrogate must be followed by a low surrogate, and a lone surrogate is
+ *          rejected.
+ *
+ * \see twdiw_json_object_get, twdiw_json_array_get, twdiw_json_string_copy
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_json_parse(
@@ -75,22 +90,26 @@ TWDIW_EXPORT twdiw_error_t twdiw_json_parse(
 /**
  * \brief Finds the value of an object member by name.
  *
- * The lookup is strict. An object that has the requested name more than once is rejected.
- * Member names are compared after decoding their escape sequences, so a name matches no
- * matter how it is written in the text.
+ * The lookup is strict: an object that has the requested name more than once is rejected.
+ * Member names are compared after their escape sequences are decoded, so a name matches however
+ * it is written in the text.
  *
  * \param[in] json The parsed document.
  * \param[in] object_index Index of the object token to search.
  * \param[in] name The member name, as UTF-8. It does not need a null terminator.
  * \param[in] name_length Number of characters in \p name.
- * \param[out] value_index Receives the index of the member's value token. On failure it is
- *             set to zero.
+ * \param[out] value_index Receives the index of the value token of the member. Set to zero on
+ *             failure, unless the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
  *
  * \return \ref TWDIW_SUCCESS if exactly one member has the name.
- *         \ref TWDIW_ERROR_ELEMENT_NOT_FOUND if none has. \ref TWDIW_ERROR_DECODING if the name
- *         is duplicated. \ref TWDIW_ERROR_INVALID_ARGUMENT if \p object_index is not an object
- *         of \p json or the tokens are not the ones the parser produced, or
- *         \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p json, \p name or \p value_index is NULL, or the text or
+ *         tokens of \p json are NULL.
+ * \retval TWDIW_ERROR_ELEMENT_NOT_FOUND No member has the name.
+ * \retval TWDIW_ERROR_DECODING More than one member has the name.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p object_index is not an object of \p json, or the
+ *         tokens are not the ones the parser produced.
+ *
+ * \see twdiw_json_parse, twdiw_json_string_equals
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_json_object_get(
@@ -109,13 +128,17 @@ TWDIW_EXPORT twdiw_error_t twdiw_json_object_get(
  * \param[in] json The parsed document.
  * \param[in] array_index Index of the array token.
  * \param[in] element Position of the element, starting at zero.
- * \param[out] value_index Receives the index of the element's token. On failure it is set to
- *             zero.
+ * \param[out] value_index Receives the index of the token of the element. Set to zero on
+ *             failure, unless the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
  *
- * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_ELEMENT_NOT_FOUND if the array has no
- *         element at \p element. \ref TWDIW_ERROR_INVALID_ARGUMENT if \p array_index is not an
- *         array of \p json or the tokens are not the ones the parser produced, or
- *         \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL.
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p json or \p value_index is NULL, or the text or tokens
+ *         of \p json are NULL.
+ * \retval TWDIW_ERROR_ELEMENT_NOT_FOUND The array has no element at \p element.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p array_index is not an array of \p json, or the tokens
+ *         are not the ones the parser produced.
+ *
+ * \see twdiw_json_parse, twdiw_json_token_t
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_json_array_get(
@@ -125,45 +148,54 @@ TWDIW_EXPORT twdiw_error_t twdiw_json_array_get(
   size_t*             value_index);
 
 /**
- * \brief Tells whether a string token is exactly a given text.
+ * \brief Determines whether a string token equals a given text.
  *
- * The string is compared after decoding its escape sequences, so it matches no matter how it
- * is written in the JSON text.
+ * The string is compared after its escape sequences are decoded, so it matches however it is
+ * written in the JSON text.
  *
  * \param[in] json The parsed document.
  * \param[in] index Index of the token to compare.
  * \param[in] text The text to compare with, as UTF-8. It does not need a null terminator.
  * \param[in] text_length Number of characters in \p text.
  *
- * \return true if the token is a string whose decoded value is \p text, false otherwise.
+ * \return \c true if the token is a string whose decoded value is \p text; otherwise \c false.
+ *         The result is also \c false when \p json or \p text is NULL, including a NULL
+ *         \p text with \p text_length zero.
+ *
+ * \see twdiw_json_object_get
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT bool twdiw_json_string_equals(const twdiw_json_t* json, size_t index, const char* text, size_t text_length);
 
 /**
- * \brief Copies a string token into a buffer, decoding its escape sequences.
+ * \brief Copies a string token into a buffer and decodes its escape sequences.
  *
- * The result is UTF-8 and ends with a null terminator. A \\u escape sequence can stand for the
- * null character, so the result may hold null characters before the terminator. Use
- * \p output_length, not the terminator, to know where it ends.
- *
- * The decoded string is never longer than the token, so a buffer one character larger than
- * the length of the token is always enough.
+ * The result is UTF-8 followed by a null terminator. A \\u escape sequence can stand for the
+ * null character, so the result may contain null characters before the terminator. Use
+ * \p output_length, not the terminator, to find its end.
  *
  * \param[in] json The parsed document.
  * \param[in] index Index of the string token.
- * \param[out] output Buffer that receives the decoded string. On failure it holds an empty
- *             string, unless \p output_size is zero.
+ * \param[out] output Buffer that receives the decoded string. A buffer one character longer than
+ *             the token is always enough, because decoding never lengthens a string. On failure
+ *             it holds an empty string, unless \p output_size is zero or the function returns
+ *             \ref TWDIW_ERROR_POINTER_IS_NULL.
  * \param[in] output_size Number of characters \p output can hold, including the terminator.
- * \param[out] output_length Receives the length of the decoded string, without the
- *             terminator. On failure it is set to zero.
+ * \param[out] output_length Receives the length of the decoded string, without the terminator.
+ *             Set to zero on failure, unless the function returns
+ *             \ref TWDIW_ERROR_POINTER_IS_NULL.
  *
- * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if
- *         \p output cannot hold the decoded string and its terminator.
- *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p index is not a string of \p json.
- *         \ref TWDIW_ERROR_DECODING if the tokens are not the ones the parser produced and the
- *         string has a malformed escape sequence, or \ref TWDIW_ERROR_POINTER_IS_NULL if a
- *         pointer is NULL.
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p json, \p output or \p output_length is NULL, or the text
+ *         or tokens of \p json are NULL.
+ * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p output cannot hold the decoded string and its
+ *         terminator. An \p output_size of zero yields this code before any other check of
+ *         \p json or \p index.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p index is not a string of \p json.
+ * \retval TWDIW_ERROR_DECODING The tokens are not the ones the parser produced and the string has
+ *         a malformed escape sequence.
+ *
+ * \see twdiw_json_parse, twdiw_json_token_t
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_json_string_copy(
@@ -176,5 +208,7 @@ TWDIW_EXPORT twdiw_error_t twdiw_json_string_copy(
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
+
+/** \} */
 
 #endif // BIGLUP_LABS_INCLUDE_TWDIW_JSON_JSON_H

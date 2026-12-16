@@ -1,8 +1,15 @@
 /**
  * \file jws.h
+ * \brief Declares the parsing, decoding and ES256 verification of JSON Web Signatures.
+ *
+ * Contains \ref twdiw_jws_parse, \ref twdiw_jws_verify_es256, the functions that decode the
+ * header and the payload of a token, and the limits on the JOSE header.
+ *
+ * \ingroup jose
  *
  * \author angel.castillo
  *
+ * \cond LICENSE
  * Copyright 2026 Biglup Labs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,6 +23,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * \endcond
  */
 
 #ifndef BIGLUP_LABS_INCLUDE_TWDIW_JOSE_JWS_H
@@ -29,21 +37,24 @@
 #include <twdiw/jose/jws_view.h>
 #include <twdiw/typedefs.h>
 
+/** \addtogroup jose
+ *  \{ */
+
 /* CONSTANTS *****************************************************************/
 
 /**
- * \brief Largest JOSE header, in bytes of decoded JSON text, that
+ * \brief Maximum size, in bytes of decoded JSON text, of a JOSE header that
  *        \ref twdiw_jws_verify_es256 accepts.
  *
- * The header is decoded into a buffer of this size, plus a null terminator, on the stack. The
- * headers the wallet and the issuer produce hold the algorithm, the type and either a key id
+ * The header is decoded on the stack into a buffer of this size plus a null terminator. The
+ * headers the wallet and the issuer produce hold the algorithm, the type and either a key ID
  * with a key set URL or one P-256 public key, which is well under half of this size.
  */
 #define TWDIW_JWS_MAX_HEADER_SIZE 512U
 
 /**
- * \brief Largest number of JSON values a JOSE header may hold for
- *        \ref twdiw_jws_verify_es256 to accept it.
+ * \brief Maximum number of JSON values in a JOSE header that \ref twdiw_jws_verify_es256
+ *        accepts.
  *
  * The header object, every member name, every member value and everything nested in a value
  * count as one value each. A header that carries a P-256 public key next to the algorithm and
@@ -61,21 +72,27 @@ extern "C" {
 /**
  * \brief Splits a JWS in compact serialization into its header, payload and signature.
  *
- * The token must be exactly three parts separated by a period. Each part must have at least
- * one character and only characters of the base64url alphabet. Anything else is rejected,
- * including padding, whitespace and the disclosures that follow the signature of an SD-JWT,
- * which have to be split off before calling this function.
- *
- * The parts are not decoded here. A part can still fail to decode later, because of its
- * length or its trailing bits. \ref twdiw_jws_verify_es256 refuses a token with such a part.
+ * The token must consist of exactly three parts separated by periods. Each part must have at
+ * least one character, all from the base64url alphabet. The parts are not decoded.
  *
  * \param[in] token The token. It does not need a null terminator.
  * \param[in] length Number of characters in \p token.
- * \param[out] jws Receives the parts. They refer to \p token. On failure every pointer is
- *             NULL and every length is zero.
+ * \param[out] jws Receives the parts, which refer to \p token. On failure every pointer is NULL
+ *             and every length is zero, unless the function returns
+ *             \ref TWDIW_ERROR_POINTER_IS_NULL.
  *
- * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL,
- *         or \ref TWDIW_ERROR_DECODING if \p token is not a compact JWS.
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p token or \p jws is NULL.
+ * \retval TWDIW_ERROR_DECODING \p token is not a compact JWS.
+ *
+ * \remarks Padding, white space and the disclosures that follow the signature of an SD-JWT are
+ *          rejected. Split off the disclosures before calling this function, or use
+ *          \ref twdiw_sd_jwt_parse.
+ *
+ * \remarks A part can still fail to decode later, because of its length or its trailing bits.
+ *          \ref twdiw_jws_verify_es256 refuses a token with such a part.
+ *
+ * \see twdiw_jws_t, twdiw_jws_verify_es256
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_jws_parse(const char* token, size_t length, twdiw_jws_t* jws);
@@ -83,46 +100,72 @@ TWDIW_EXPORT twdiw_error_t twdiw_jws_parse(const char* token, size_t length, twd
 /**
  * \brief Verifies the ES256 signature of a JWS and the header that announces it.
  *
- * The checks run in this order, and the first one that fails decides the result:
- *
- * -# The header decodes to at most \ref TWDIW_JWS_MAX_HEADER_SIZE bytes.
- * -# The header is a JSON object of at most \ref TWDIW_JWS_MAX_HEADER_VALUES values.
- * -# The header has one \c alg member and it is the string \c ES256. Every other algorithm,
- *    including \c none, is refused.
- * -# The header has no \c crit member. No extension that must be understood is supported.
- * -# The payload is valid base64url, so a token that verifies has a payload that
- *    \ref twdiw_jws_decode_payload can decode.
- * -# The signature decodes to exactly \ref TWDIW_ES256_SIGNATURE_SIZE bytes.
- * -# The signature is valid for the ASCII characters of the encoded header, a period and the
- *    encoded payload, under the given key.
- *
- * The other header members are not looked at. The key is not taken from the header: the caller
- * decides which key the token must be signed with.
- *
- * Nothing is allocated. The decoded header and its JSON values live on the stack while the
- * header is checked: \ref TWDIW_JWS_MAX_HEADER_SIZE bytes plus a terminator for the text and
- * \ref TWDIW_JWS_MAX_HEADER_VALUES tokens of 48 bytes each for the values, which is about 2
- * kilobytes on a 64 bit target. The signature check of \ref twdiw_es256_verify runs after the
- * header is checked and needs more than twice that. A compiler may release the storage of the
- * header before the signature check or keep both at once, so the total differs between
- * compilers: counting the functions it calls, the function was measured at 4.9 to 7 kilobytes
- * of stack when the library is built with optimization and at about 8 kilobytes when it is
- * built without. \ref twdiw_es256_verify says how the figures were measured. They are
- * measurements on one platform and not guarantees.
+ * The header must announce ES256 and no critical extension, and the signature must verify
+ * with the given key over the encoded header, a period and the encoded payload. The key is
+ * never taken from the header: the caller decides which key must have signed the token.
  *
  * \param[in] jws The token, as split by \ref twdiw_jws_parse.
- * \param[in] public_key The signer's public key: X then Y, 32 bytes each, big endian.
- * \param[in] public_key_size Size of \p public_key. It must be \ref TWDIW_ES256_PUBLIC_KEY_SIZE.
+ * \param[in] public_key The public key of the signer: X then Y, 32 bytes each, big endian.
+ * \param[in] public_key_size Size of \p public_key in bytes. Must be
+ *            \ref TWDIW_ES256_PUBLIC_KEY_SIZE.
  *
- * \return \ref TWDIW_SUCCESS only if every check passes. \ref TWDIW_ERROR_POINTER_IS_NULL if a
- *         pointer is NULL. \ref TWDIW_ERROR_INVALID_ARGUMENT if \p public_key_size is wrong or
- *         \p jws does not hold the parts of a parsed token. \ref TWDIW_ERROR_UNSUPPORTED if the
- *         header is larger than the limits, has no \c alg member, has one that is not the string
- *         \c ES256, or has a \c crit member. \ref TWDIW_ERROR_DECODING if the header, the
- *         payload or the signature is not valid base64url, or the header is not a JSON object,
- *         or has more than one \c alg or \c crit member. \ref TWDIW_ERROR_INVALID_SIGNATURE if the signature does
- *         not have the size of an ES256 signature, does not match, or the key is not a point on
- *         the curve.
+ * \return \ref TWDIW_SUCCESS only if every check passes.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p jws or \p public_key is NULL.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p public_key_size is wrong, \p jws does not hold the
+ *         parts of a parsed token, or the signing input is 4 GiB or more.
+ * \retval TWDIW_ERROR_UNSUPPORTED The header exceeds \ref TWDIW_JWS_MAX_HEADER_SIZE or
+ *         \ref TWDIW_JWS_MAX_HEADER_VALUES, has no \c alg member, has an \c alg other than the
+ *         string \c ES256, or has a \c crit member.
+ * \retval TWDIW_ERROR_DECODING The header, payload or signature is not valid base64url, the
+ *         header is not a JSON object, or the header has more than one \c alg or \c crit
+ *         member.
+ * \retval TWDIW_ERROR_INVALID_SIGNATURE The signature does not decode to
+ *         \ref TWDIW_ES256_SIGNATURE_SIZE bytes, does not verify with the key, or the key is not
+ *         a point on the curve.
+ *
+ * \remarks The checks run in this order; the first one that fails determines the result:
+ *          -# The header decodes to at most \ref TWDIW_JWS_MAX_HEADER_SIZE bytes.
+ *          -# The header is a JSON object of at most \ref TWDIW_JWS_MAX_HEADER_VALUES values. A
+ *             header with more values yields \ref TWDIW_ERROR_UNSUPPORTED even when it is not
+ *             valid JSON.
+ *          -# The header has one \c alg member, and it is the string \c ES256. Every other
+ *             algorithm, including \c none, is refused.
+ *          -# The header has no \c crit member. No extension that must be understood is
+ *             supported.
+ *          -# The payload is valid base64url, so a token that verifies has a payload that
+ *             \ref twdiw_jws_decode_payload can decode.
+ *          -# The signature decodes to exactly \ref TWDIW_ES256_SIGNATURE_SIZE bytes.
+ *          -# The signature is valid for the ASCII characters of the encoded header, a period
+ *             and the encoded payload, under the given key.
+ *
+ * \remarks The other header members are not examined.
+ *
+ * \remarks Stack use: nothing is allocated. While the header is checked, the decoded header and
+ *          its JSON values live on the stack: \ref TWDIW_JWS_MAX_HEADER_SIZE bytes plus a
+ *          terminator for the text and \ref TWDIW_JWS_MAX_HEADER_VALUES tokens of 48 bytes each,
+ *          about 2 KB on a 64-bit target. The signature check of \ref twdiw_es256_verify runs
+ *          afterwards and needs more than twice that. A compiler may release the header storage
+ *          before the signature check or keep both at once, so the total varies. Including the
+ *          functions it calls, the function was measured at 4.9 to 7 KB with optimization and
+ *          about 8 KB without. See \ref twdiw_es256_verify for the measurement method and its
+ *          limits.
+ *
+ * \code{.c}
+ * twdiw_jws_t jws;
+ * twdiw_error_t result = twdiw_jws_parse(token, token_length, &jws);
+ *
+ * if (result == TWDIW_SUCCESS)
+ * {
+ *   result = twdiw_jws_verify_es256(&jws, public_key, TWDIW_ES256_PUBLIC_KEY_SIZE);
+ * }
+ *
+ * if (result != TWDIW_SUCCESS)
+ * {
+ *   printf("Refused: %s\n", twdiw_error_to_string(result));
+ * }
+ * \endcode
+ *
+ * \see twdiw_jws_parse, twdiw_es256_verify, twdiw_did_key_to_es256_public_key
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t
@@ -131,21 +174,27 @@ twdiw_jws_verify_es256(const twdiw_jws_t* jws, const byte_t* public_key, size_t 
 /**
  * \brief Decodes the JOSE header of a JWS into its JSON text.
  *
- * The text is only decoded. It is not checked to be JSON, and it is not to be trusted until
- * \ref twdiw_jws_verify_es256 has accepted the token.
+ * The text is only decoded. It is not checked to be JSON.
  *
  * \param[in] jws The token, as split by \ref twdiw_jws_parse.
  * \param[out] output Buffer that receives the decoded text followed by a null terminator. On
- *             failure it holds an empty string, unless \p output_size is zero.
- * \param[in] output_size Size of \p output in bytes. It must be at least
+ *             failure it holds an empty string, unless \p output_size is zero or the function
+ *             returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ * \param[in] output_size Size of \p output in bytes. Must be at least
  *            \ref twdiw_base64url_get_decoded_length of the header length, plus one.
  * \param[out] output_length Receives the number of bytes decoded, not counting the null
- *             terminator. On failure it is set to zero.
+ *             terminator. Set to zero on failure, unless the function returns
+ *             \ref TWDIW_ERROR_POINTER_IS_NULL.
  *
- * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL,
- *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p jws does not hold the parts of a parsed token,
- *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if \p output is too small, or
- *         \ref TWDIW_ERROR_DECODING if the header is not valid base64url.
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p jws, \p output or \p output_length is NULL.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p jws does not hold the parts of a parsed token.
+ * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p output is too small.
+ * \retval TWDIW_ERROR_DECODING The header is not valid base64url.
+ *
+ * \warning Do not trust the header until \ref twdiw_jws_verify_es256 accepts the token.
+ *
+ * \see twdiw_jws_decode_payload, twdiw_jws_verify_es256
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t
@@ -154,22 +203,28 @@ twdiw_jws_decode_header(const twdiw_jws_t* jws, char* output, size_t output_size
 /**
  * \brief Decodes the payload of a JWS.
  *
- * The payload is only decoded. It is not to be trusted until \ref twdiw_jws_verify_es256 has
- * accepted the token. It can hold any bytes, so use \p output_length, not the terminator, to
- * know where it ends.
+ * The payload is only decoded. It can contain any bytes, so use \p output_length, not the
+ * terminator, to find its end.
  *
  * \param[in] jws The token, as split by \ref twdiw_jws_parse.
- * \param[out] output Buffer that receives the decoded payload followed by a null terminator.
- *             On failure it holds an empty string, unless \p output_size is zero.
- * \param[in] output_size Size of \p output in bytes. It must be at least
+ * \param[out] output Buffer that receives the decoded payload followed by a null terminator. On
+ *             failure it holds an empty string, unless \p output_size is zero or the function
+ *             returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ * \param[in] output_size Size of \p output in bytes. Must be at least
  *            \ref twdiw_base64url_get_decoded_length of the payload length, plus one.
  * \param[out] output_length Receives the number of bytes decoded, not counting the null
- *             terminator. On failure it is set to zero.
+ *             terminator. Set to zero on failure, unless the function returns
+ *             \ref TWDIW_ERROR_POINTER_IS_NULL.
  *
- * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_POINTER_IS_NULL if a pointer is NULL,
- *         \ref TWDIW_ERROR_INVALID_ARGUMENT if \p jws does not hold the parts of a parsed token,
- *         \ref TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE if \p output is too small, or
- *         \ref TWDIW_ERROR_DECODING if the payload is not valid base64url.
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p jws, \p output or \p output_length is NULL.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p jws does not hold the parts of a parsed token.
+ * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p output is too small.
+ * \retval TWDIW_ERROR_DECODING The payload is not valid base64url.
+ *
+ * \warning Do not trust the payload until \ref twdiw_jws_verify_es256 accepts the token.
+ *
+ * \see twdiw_jws_decode_header, twdiw_jws_verify_es256
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t
@@ -178,5 +233,7 @@ twdiw_jws_decode_payload(const twdiw_jws_t* jws, char* output, size_t output_siz
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
+
+/** \} */
 
 #endif // BIGLUP_LABS_INCLUDE_TWDIW_JOSE_JWS_H

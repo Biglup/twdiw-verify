@@ -1,8 +1,14 @@
 /**
  * \file json_type.h
+ * \brief Declares the kinds of value a JSON token can hold.
+ *
+ * Contains \ref twdiw_json_type_t.
+ *
+ * \ingroup json
  *
  * \author angel.castillo
  *
+ * \cond LICENSE
  * Copyright 2026 Biglup Labs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,10 +22,14 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * \endcond
  */
 
 #ifndef BIGLUP_LABS_INCLUDE_TWDIW_JSON_JSON_TYPE_H
 #define BIGLUP_LABS_INCLUDE_TWDIW_JSON_JSON_TYPE_H
+
+/** \addtogroup json
+ *  \{ */
 
 /* DECLARATIONS **************************************************************/
 
@@ -29,6 +39,8 @@ extern "C" {
 
 /**
  * \brief Kinds of JSON value.
+ *
+ * \see twdiw_json_token_t
  */
 typedef enum
 {
@@ -43,7 +55,7 @@ typedef enum
   TWDIW_JSON_TYPE_ARRAY = 1,
 
   /**
-   * \brief A string, either a value or the name of an object member.
+   * \brief A string: a value or the name of an object member.
    */
   TWDIW_JSON_TYPE_STRING = 2,
 
@@ -53,12 +65,12 @@ typedef enum
   TWDIW_JSON_TYPE_NUMBER = 3,
 
   /**
-   * \brief The literal true or false.
+   * \brief The literal \c true or \c false.
    */
   TWDIW_JSON_TYPE_BOOLEAN = 4,
 
   /**
-   * \brief The literal null.
+   * \brief The literal \c null.
    */
   TWDIW_JSON_TYPE_NULL = 5
 } twdiw_json_type_t;
@@ -66,5 +78,7 @@ typedef enum
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
+
+/** \} */
 
 #endif // BIGLUP_LABS_INCLUDE_TWDIW_JSON_JSON_TYPE_H

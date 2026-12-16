@@ -1,8 +1,14 @@
 /**
  * \file version.h
+ * \brief Defines the version number of the library.
+ *
+ * Contains the major, minor and patch numbers and the version string.
+ *
+ * \ingroup errors
  *
  * \author angel.castillo
  *
+ * \cond LICENSE
  * Copyright 2026 Biglup Labs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,35 +22,44 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ * \endcond
  */
 
 #ifndef BIGLUP_LABS_INCLUDE_TWDIW_VERSION_H
 #define BIGLUP_LABS_INCLUDE_TWDIW_VERSION_H
 
+/** \addtogroup errors
+ *  \{ */
+
 /* CONSTANTS *****************************************************************/
 
 /**
- * \brief The major number of the version of the library.
+ * \brief Major version number of the library.
  *
- * The version is kept here, so that it is known to the sources however they are built, and in
- * the \c VERSION file of the repository. The two must say the same: the build stops when they
- * do not.
+ * \remarks The version is defined here, so that every build of the sources knows it, and in the
+ *          \c VERSION file of the repository. The two must match: the build stops when they
+ *          differ.
+ *
+ * \see TWDIW_VERSION_STRING, twdiw_simple_get_version
  */
 #define TWDIW_VERSION_MAJOR 0U
 
 /**
- * \brief The minor number of the version of the library.
+ * \brief Minor version number of the library.
  */
 #define TWDIW_VERSION_MINOR 1U
 
 /**
- * \brief The patch number of the version of the library.
+ * \brief Patch version number of the library.
  */
 #define TWDIW_VERSION_PATCH 0U
 
 /**
- * \brief The version of the library as text: the three numbers with a dot between them.
+ * \brief Version of the library as text: the major, minor and patch numbers separated by
+ *        periods.
  */
 #define TWDIW_VERSION_STRING "0.1.0"
+
+/** \} */
 
 #endif // BIGLUP_LABS_INCLUDE_TWDIW_VERSION_H

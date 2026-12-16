@@ -541,3 +541,11 @@ TEST(twdiw_did_key_to_es256_public_key, returnsErrorIfGivenNull)
     twdiw_did_key_to_es256_public_key(RFC_DID.data(), RFC_DID.size(), nullptr, sizeof(key)),
     TWDIW_ERROR_POINTER_IS_NULL);
 }
+
+TEST(twdiw_did_key_to_es256_public_key, clearsKeyIfDidIsNull)
+{
+  std::vector<uint8_t> key(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xa5U);
+
+  EXPECT_EQ(twdiw_did_key_to_es256_public_key(nullptr, RFC_DID.size(), key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, 0U));
+}

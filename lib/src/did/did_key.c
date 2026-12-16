@@ -161,6 +161,14 @@ twdiw_did_key_to_es256_public_key(
   byte_t*      public_key,
   const size_t public_key_size)
 {
+  if ((public_key != NULL) && (public_key_size >= TWDIW_ES256_PUBLIC_KEY_SIZE))
+  {
+    for (size_t i = 0U; i < TWDIW_ES256_PUBLIC_KEY_SIZE; ++i)
+    {
+      public_key[i] = 0U;
+    }
+  }
+
   if ((did == NULL) || (public_key == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
@@ -169,11 +177,6 @@ twdiw_did_key_to_es256_public_key(
   if (public_key_size < TWDIW_ES256_PUBLIC_KEY_SIZE)
   {
     return TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE;
-  }
-
-  for (size_t i = 0U; i < TWDIW_ES256_PUBLIC_KEY_SIZE; ++i)
-  {
-    public_key[i] = 0U;
   }
 
   if (!starts_with(did, did_length, "did:", SCHEME_LENGTH))

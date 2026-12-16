@@ -410,6 +410,14 @@ TEST(twdiw_jws_parse, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_jws_parse(RFC_TOKEN.data(), RFC_TOKEN.size(), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
 }
 
+TEST(twdiw_jws_parse, clearsViewIfTokenIsNull)
+{
+  twdiw_jws_t jws = filled_view();
+
+  EXPECT_EQ(twdiw_jws_parse(nullptr, 0U, &jws), TWDIW_ERROR_POINTER_IS_NULL);
+  expect_empty(jws);
+}
+
 TEST(twdiw_jws_verify_es256, verifiesTheRfc7515Example)
 {
   EXPECT_EQ(parse_and_verify(RFC_TOKEN), TWDIW_SUCCESS);
@@ -828,5 +836,34 @@ TEST(twdiw_jws_decode_header_and_payload, returnsErrorIfGivenNull)
     EXPECT_EQ(decode(nullptr, output, sizeof(output), &length), TWDIW_ERROR_POINTER_IS_NULL);
     EXPECT_EQ(decode(&jws, nullptr, sizeof(output), &length), TWDIW_ERROR_POINTER_IS_NULL);
     EXPECT_EQ(decode(&jws, output, sizeof(output), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
+  }
+}
+
+TEST(twdiw_jws_decode_header_and_payload, clearsOutputsIfOtherInputIsNull)
+{
+  char        output[128] = { 0 };
+  size_t      length      = 99U;
+  twdiw_jws_t jws         = {};
+
+  ASSERT_EQ(parse(RFC_TOKEN, jws), TWDIW_SUCCESS);
+
+  for (const decode_function_t decode: DECODE_FUNCTIONS)
+  {
+    output[0] = 'x';
+    length    = 99U;
+
+    EXPECT_EQ(decode(nullptr, output, sizeof(output), &length), TWDIW_ERROR_POINTER_IS_NULL);
+    EXPECT_EQ(output[0], '\0');
+    EXPECT_EQ(length, 0U);
+
+    length = 99U;
+
+    EXPECT_EQ(decode(&jws, nullptr, sizeof(output), &length), TWDIW_ERROR_POINTER_IS_NULL);
+    EXPECT_EQ(length, 0U);
+
+    output[0] = 'x';
+
+    EXPECT_EQ(decode(&jws, output, sizeof(output), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
+    EXPECT_EQ(output[0], '\0');
   }
 }

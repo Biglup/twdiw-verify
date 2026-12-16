@@ -175,6 +175,14 @@ twdiw_jwk_to_es256_public_key(
   byte_t*             public_key,
   const size_t        public_key_size)
 {
+  if ((public_key != NULL) && (public_key_size >= TWDIW_ES256_PUBLIC_KEY_SIZE))
+  {
+    for (size_t i = 0U; i < TWDIW_ES256_PUBLIC_KEY_SIZE; ++i)
+    {
+      public_key[i] = 0U;
+    }
+  }
+
   if ((json == NULL) || (public_key == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
@@ -183,11 +191,6 @@ twdiw_jwk_to_es256_public_key(
   if (public_key_size < TWDIW_ES256_PUBLIC_KEY_SIZE)
   {
     return TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE;
-  }
-
-  for (size_t i = 0U; i < TWDIW_ES256_PUBLIC_KEY_SIZE; ++i)
-  {
-    public_key[i] = 0U;
   }
 
   const twdiw_error_t kty_result = require_string(json, object_index, "kty", 3U, "EC", 2U);
@@ -237,6 +240,14 @@ twdiw_jwk_set_get_es256_public_key(
   byte_t*             public_key,
   const size_t        public_key_size)
 {
+  if ((public_key != NULL) && (public_key_size >= TWDIW_ES256_PUBLIC_KEY_SIZE))
+  {
+    for (size_t i = 0U; i < TWDIW_ES256_PUBLIC_KEY_SIZE; ++i)
+    {
+      public_key[i] = 0U;
+    }
+  }
+
   if ((json == NULL) || (key_id == NULL) || (public_key == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
@@ -245,11 +256,6 @@ twdiw_jwk_set_get_es256_public_key(
   if (public_key_size < TWDIW_ES256_PUBLIC_KEY_SIZE)
   {
     return TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE;
-  }
-
-  for (size_t i = 0U; i < TWDIW_ES256_PUBLIC_KEY_SIZE; ++i)
-  {
-    public_key[i] = 0U;
   }
 
   size_t              keys        = 0U;

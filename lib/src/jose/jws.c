@@ -172,16 +172,19 @@ is_base64url(const char* text, const size_t length)
 /**
  * \brief Makes an output buffer hold an empty string.
  *
- * \param[out] output The buffer. It is left untouched when \p output_size is zero.
+ * \param[out] output The buffer. It is left untouched when it is NULL or \p output_size is zero.
  * \param[in] output_size Size of \p output in bytes.
- * \param[out] output_length Receives zero.
+ * \param[out] output_length Receives zero. It is left untouched when it is NULL.
  */
 static void
 reset_output(char* output, const size_t output_size, size_t* output_length)
 {
-  *output_length = 0U;
+  if (output_length != NULL)
+  {
+    *output_length = 0U;
+  }
 
-  if (output_size > 0U)
+  if ((output != NULL) && (output_size > 0U))
   {
     output[0] = '\0';
   }
@@ -319,12 +322,15 @@ check_header(const twdiw_jws_t* jws)
 twdiw_error_t
 twdiw_jws_parse(const char* token, const size_t length, twdiw_jws_t* jws)
 {
+  if (jws != NULL)
+  {
+    reset(jws);
+  }
+
   if ((token == NULL) || (jws == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  reset(jws);
 
   size_t separators[SEPARATOR_COUNT] = { 0U, 0U };
   size_t separator_count             = 0U;
@@ -428,6 +434,8 @@ twdiw_jws_verify_es256(const twdiw_jws_t* jws, const byte_t* public_key, const s
 twdiw_error_t
 twdiw_jws_decode_header(const twdiw_jws_t* jws, char* output, const size_t output_size, size_t* output_length)
 {
+  reset_output(output, output_size, output_length);
+
   if ((jws == NULL) || (output == NULL) || (output_length == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
@@ -435,8 +443,6 @@ twdiw_jws_decode_header(const twdiw_jws_t* jws, char* output, const size_t outpu
 
   if (!is_parsed(jws))
   {
-    reset_output(output, output_size, output_length);
-
     return TWDIW_ERROR_INVALID_ARGUMENT;
   }
 
@@ -446,6 +452,8 @@ twdiw_jws_decode_header(const twdiw_jws_t* jws, char* output, const size_t outpu
 twdiw_error_t
 twdiw_jws_decode_payload(const twdiw_jws_t* jws, char* output, const size_t output_size, size_t* output_length)
 {
+  reset_output(output, output_size, output_length);
+
   if ((jws == NULL) || (output == NULL) || (output_length == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
@@ -453,8 +461,6 @@ twdiw_jws_decode_payload(const twdiw_jws_t* jws, char* output, const size_t outp
 
   if (!is_parsed(jws))
   {
-    reset_output(output, output_size, output_length);
-
     return TWDIW_ERROR_INVALID_ARGUMENT;
   }
 

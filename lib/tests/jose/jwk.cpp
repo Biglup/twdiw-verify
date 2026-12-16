@@ -605,7 +605,14 @@ TEST(twdiw_jwk_to_es256_public_key, returnsErrorIfGivenNull)
 
   EXPECT_EQ(twdiw_jwk_to_es256_public_key(nullptr, 0U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(twdiw_jwk_to_es256_public_key(&json, 0U, nullptr, key.size()), TWDIW_ERROR_POINTER_IS_NULL);
-  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, FILLER));
+}
+
+TEST(twdiw_jwk_to_es256_public_key, clearsKeyIfOtherInputIsNull)
+{
+  std::vector<uint8_t> key(TWDIW_ES256_PUBLIC_KEY_SIZE, FILLER);
+
+  EXPECT_EQ(twdiw_jwk_to_es256_public_key(nullptr, 0U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, 0U));
 }
 
 TEST(twdiw_jwk_set_get_es256_public_key, readsEachKeyOfTheKeySetOfTheIssuer)
@@ -733,5 +740,18 @@ TEST(twdiw_jwk_set_get_es256_public_key, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(nullptr, 0U, "a", 1U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 0U, nullptr, 1U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 0U, "a", 1U, nullptr, key.size()), TWDIW_ERROR_POINTER_IS_NULL);
-  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U));
+}
+
+TEST(twdiw_jwk_set_get_es256_public_key, clearsKeyIfOtherInputIsNull)
+{
+  const Document       document(FIXTURE_KEY_SET);
+  std::vector<uint8_t> key(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U);
+
+  EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(nullptr, 0U, "a", 1U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, 0U));
+
+  key.assign(TWDIW_ES256_PUBLIC_KEY_SIZE, 0xA5U);
+
+  EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 0U, nullptr, 1U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, 0U));
 }

@@ -18,7 +18,11 @@
 
 //! The types of the results the functions give.
 
+use std::fmt;
+
 /// A JSON value: what the value of a claim is read into.
+///
+/// It is plain data: its `Debug` writes the value.
 ///
 /// The value of a claim is JSON the issuer wrote. Reading it keeps everything JSON can say but
 /// the exact text of a number: one with a fraction or an exponent, and a whole one that does
@@ -97,6 +101,8 @@ impl Value {
 }
 
 /// One claim a credential discloses.
+///
+/// It is plain data: its `Debug` writes the name and the value of the claim.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Claim {
     pub(crate) name: String,
@@ -124,6 +130,8 @@ impl Claim {
 }
 
 /// One status entry of a credential: where its revocation or suspension status is published.
+///
+/// It is plain data: its `Debug` writes its members.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatusEntry {
     pub(crate) list: String,
@@ -149,6 +157,10 @@ impl StatusEntry {
 }
 
 /// What a verified credential says.
+///
+/// It is what the caller asked for, and its `Debug` discloses it: printing a `Credential` with
+/// `{:?}` or `dbg!` writes every claim, the identifiers of the issuer and of the holder and the
+/// key of the holder. Only a result is safe to log, see [`CredentialResult`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Credential {
     pub(crate) issuer: String,
@@ -218,6 +230,11 @@ impl Credential {
 }
 
 /// What a verified presentation says.
+///
+/// It is what the caller asked for, and its `Debug` discloses it: printing a `Presentation`
+/// with `{:?}` or `dbg!` writes the identifier and the key of the holder, the audience, the
+/// nonce and every credential with its claims. Only a result is safe to log, see
+/// [`PresentationResult`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Presentation {
     pub(crate) holder: String,
@@ -273,7 +290,9 @@ impl Presentation {
 }
 
 /// The members every result starts with, and the document they were read from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// It has no `Debug`, so that no result can print its document by deriving one.
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Outcome {
     pub(crate) valid: bool,
     pub(crate) error: String,
@@ -282,9 +301,51 @@ pub(crate) struct Outcome {
     pub(crate) json: String,
 }
 
-/// Gives a result the methods every result has.
+impl Outcome {
+    /// Writes what `Debug` gives for a result: its type, the validity, the name of the result
+    /// code and the result code, and two dots for what is left out.
+    fn fmt_debug(&self, name: &str, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct(name)
+            .field("valid", &self.valid)
+            .field("error", &self.error)
+            .field("error_code", &self.error_code)
+            .finish_non_exhaustive()
+    }
+
+    /// Writes what `Display` gives for a result: its type, the validity, the name of the
+    /// result code and the result code.
+    fn fmt_display(&self, name: &str, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{name} {{ valid: {}, error: {}, error_code: {} }}",
+            self.valid, self.error, self.error_code
+        )
+    }
+}
+
+/// Gives a result the methods every result has, and the `Debug` and the `Display` that make it
+/// safe to print.
 macro_rules! outcome_methods {
-    ($result:ty) => {
+    ($result:ident) => {
+        /// Writes the type, the validity, the name of the result code and the result code, as
+        /// `CredentialResult { valid: false, error: "TWDIW_ERROR_INVALID_SIGNATURE", error_code: 6, .. }`,
+        /// and nothing a credential discloses.
+        impl fmt::Debug for $result {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.outcome.fmt_debug(stringify!($result), formatter)
+            }
+        }
+
+        /// Writes the type, the validity, the name of the result code and the result code, as
+        /// `CredentialResult { valid: false, error: TWDIW_ERROR_INVALID_SIGNATURE, error_code: 6 }`,
+        /// and nothing a credential discloses.
+        impl fmt::Display for $result {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.outcome.fmt_display(stringify!($result), formatter)
+            }
+        }
+
         impl $result {
             /// Whether the check succeeded. It is true only when the result code is
             /// `TWDIW_SUCCESS`.
@@ -311,7 +372,8 @@ macro_rules! outcome_methods {
 
             /// The JSON document exactly as the library wrote it, as its UTF-8 bytes. Every
             /// binding of the library gives the same document for the same input, byte for
-            /// byte.
+            /// byte. The document of a valid result holds everything that was verified, so
+            /// printing it writes that out.
             pub fn json(&self) -> &[u8] {
                 self.outcome.json.as_bytes()
             }
@@ -325,7 +387,12 @@ macro_rules! outcome_methods {
 }
 
 /// The result of [`verify_credential`](crate::verify_credential).
-#[derive(Debug, Clone, PartialEq)]
+///
+/// A result is safe to print: its `Debug` and its `Display` write the type, the validity, the
+/// name of the result code and the result code, and never the document, a claim, an identifier
+/// or a key, however the result is held. What [`credential`](Self::credential) and [`json`](Self::json) give is
+/// another matter: it is everything the credential discloses, and printing it writes that out.
+#[derive(Clone, PartialEq)]
 pub struct CredentialResult {
     pub(crate) outcome: Outcome,
     pub(crate) credential: Option<Credential>,
@@ -359,7 +426,12 @@ impl CredentialResult {
 }
 
 /// The result of [`verify_presentation`](crate::verify_presentation).
-#[derive(Debug, Clone, PartialEq)]
+///
+/// A result is safe to print: its `Debug` and its `Display` write the type, the validity, the
+/// name of the result code and the result code, and never the document, a claim, an identifier
+/// or a key, however the result is held. What [`presentation`](Self::presentation) and [`json`](Self::json) give is
+/// another matter: it is everything the presentation discloses, and printing it writes that out.
+#[derive(Clone, PartialEq)]
 pub struct PresentationResult {
     pub(crate) outcome: Outcome,
     pub(crate) presentation: Option<Presentation>,
@@ -397,7 +469,11 @@ impl PresentationResult {
 }
 
 /// The result of [`check_status_list`](crate::check_status_list).
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// It is safe to print in the way a [`CredentialResult`] is: its `Debug` and its `Display`
+/// write the type, the validity, the name of the result code and the result code, and never
+/// the document.
+#[derive(Clone, PartialEq, Eq)]
 pub struct StatusListResult {
     pub(crate) outcome: Outcome,
     pub(crate) set: bool,

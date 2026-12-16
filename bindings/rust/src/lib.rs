@@ -40,6 +40,11 @@
 //! [`StatusListResult::set`] is true on every failure, so a caller that reads it alone fails
 //! closed.
 //!
+//! A result is safe to print: its `Debug` and its `Display` write its type, the validity, the
+//! name of the result code and the result code, and nothing a credential discloses. The
+//! verified data types, [`Credential`], [`Presentation`], [`Claim`], [`StatusEntry`] and
+//! [`Value`], do disclose what they hold when they are printed, and so does the document.
+//!
 //! An [`Error`] means the call was misused or there was no memory for its buffers. One variant
 //! is apart from those: [`Error::Internal`] reports a defect of the C library or of the crate,
 //! which no input is meant to cause. It is an error and not a panic, and it carries nothing

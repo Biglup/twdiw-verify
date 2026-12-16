@@ -344,9 +344,13 @@ and Java with `-Xcheck:jni`.
 
 **Local runs.** Isolate the package manager from developer or corporate configuration: run it with a clean
 environment and an explicit public source, so that a personal or corporate configuration file cannot
-redirect it. The .NET binding has this in the tree: [dotnet/NuGet.Config](dotnet/NuGet.Config) clears every
-inherited source and names one, and `Directory.Build.props` tells the build to read that file and no other.
-The other bindings have no such file, so pass the equivalent on the command line when you run them locally.
+redirect it. The .NET and Java bindings have this in the tree. [dotnet/NuGet.Config](dotnet/NuGet.Config)
+clears every inherited source and names one, and `Directory.Build.props` tells the build to read that file and
+no other. In [java/.mvn](java/.mvn), `maven.config` makes Maven use `settings.xml` there as both the user and
+the global settings file, and that file sends every repository to Maven Central. Java takes `user.home` from
+the operating system account, not from `HOME`, so setting `HOME` to another folder does not hide a personal
+Maven configuration. The other bindings have no such file, so pass the equivalent on the command line when you
+run them locally.
 
 **Optional.** [examples/SPEC.md](../examples/SPEC.md) describes the example verifier service. An example for
 the new binding must follow it, and gets a job in

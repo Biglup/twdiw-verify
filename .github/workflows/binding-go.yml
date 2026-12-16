@@ -1,0 +1,118 @@
+name: Go Binding
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'bindings/go/**'
+      - 'go.mod'
+      - 'lib/**'
+      - 'testdata/**'
+      - 'VERSION'
+      - '.github/workflows/binding-go.yml'
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+    paths:
+      - 'bindings/go/**'
+      - 'go.mod'
+      - 'lib/**'
+      - 'testdata/**'
+      - 'VERSION'
+      - '.github/workflows/binding-go.yml'
+jobs:
+  build_and_test:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.21', '1.27']
+    env:
+      GOTOOLCHAIN: local
+      GOFLAGS: -mod=readonly
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+
+      - name: Show The Versions
+        run: |
+          go version
+          gcc --version
+
+      - name: Build
+        run: go build ./...
+
+      - name: Check That Only The Binding Is In The Module
+        run: |
+          go list ./... | tee "$RUNNER_TEMP/packages"
+          printf '%s\n' \
+            github.com/Biglup/twdiw-verify/bindings/go \
+            github.com/Biglup/twdiw-verify/bindings/go/internal/native \
+            | diff - "$RUNNER_TEMP/packages"
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Check The Formatting
+        run: |
+          gofmt -l bindings/go | tee "$RUNNER_TEMP/unformatted"
+          test ! -s "$RUNNER_TEMP/unformatted"
+
+      - name: Test With The Race Detector And The Checks Of cgo
+        env:
+          GODEBUG: cgocheck=1
+        run: go test -race -count=1 ./...
+
+      - name: Test With The Stricter Checks Of cgo
+        env:
+          GOEXPERIMENT: cgocheck2
+        run: go test -count=1 ./...
+
+      - name: Export The Repository As Git Tracks It
+        run: |
+          mkdir "$RUNNER_TEMP/export"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/export"
+
+      - name: Use The Binding From A Module Away From The Checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir consumer
+          cd consumer
+          cat > main.go <<'EOF'
+          package main
+
+          import (
+          	"bytes"
+          	"fmt"
+          	"os"
+
+          	twdiwverify "github.com/Biglup/twdiw-verify/bindings/go"
+          )
+
+          func main() {
+          	text, err := os.ReadFile(os.Args[1])
+
+          	if err != nil {
+          		panic(err)
+          	}
+
+          	options := &twdiwverify.CredentialOptions{Now: twdiwverify.At(1781000000)}
+          	result, err := twdiwverify.VerifyCredential(bytes.TrimSuffix(text, []byte("\n")), options)
+
+          	fmt.Println(twdiwverify.Version(), result, err)
+
+          	if err != nil || !result.Valid() || len(result.Credential().Claims) != 3 {
+          		os.Exit(1)
+          	}
+          }
+          EOF
+          go mod init consumer.example/consumer
+          go mod edit -require=github.com/Biglup/twdiw-verify@v0.0.0 -replace=github.com/Biglup/twdiw-verify="$RUNNER_TEMP/export"
+          go run . "$RUNNER_TEMP/export/testdata/inputs/credential.txt"

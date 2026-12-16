@@ -1,0 +1,62 @@
+# Platform requirements
+
+What the static library needs from the platform it is linked into, and where it has been tested.
+
+## Summary
+
+| Requirement | Detail |
+|-------------|--------|
+| Compiler | C99. Tested with gcc 11 and clang 14 on x86-64 Linux |
+| C library | A hosted C library is needed to build; freestanding builds are not supported as is |
+| Heap | None at run time. `malloc`, `calloc` and `free` must still resolve at link time unless unused sections are discarded |
+| `setjmp` and `longjmp` | Needed by the status list check (inflate) |
+| Threads | Call `twdiw_gzip_initialize` once before threads use status lists. Bindings do this |
+| Stack | About 5.5 to 8 KB with optimization, 9 to 10 KB without, measured on x86-64 |
+| Symbol clashes | Exports `Hacl_*` and `puff`; do not link another copy of HACL\* or puff |
+
+## Details
+
+The sources of the library, in `lib/src`, do not allocate, do no input or output and call no function of the
+C library. The archive needs more than that, because of the code vendored under `lib/external`: HACL* for the
+cryptography and puff, the inflate implementation from the contrib folder of zlib, for the bit string of a
+status list:
+
+- **Symbols at link time.** `nm -u libtwdiw-verify.a` lists `malloc`, `calloc`, `free`, `memcpy` and `memset`.
+  The three allocation functions are named by the streaming hash functions of `Hacl_Hash_SHA2.c`. The library
+  never calls those, so no memory is allocated at run time, but the symbols must resolve when the program is
+  linked. They are not needed only when the library is compiled with `-ffunction-sections` and the program is
+  linked with `--gc-sections`, so that the linker discards the functions that are not used. `memcpy` and
+  `memset` are needed in every case. A compiler with hardening turned on adds symbols of its own, such as
+  `__stack_chk_fail` and `__memcpy_chk` with the gcc of Ubuntu, and a build without optimization also names
+  `fprintf`, `exit` and `stderr`.
+- **`setjmp` and `longjmp`.** puff leaves a compressed stream that is cut short with `longjmp`, so the archive
+  also names `_setjmp` and `longjmp`, or `__longjmp_chk` with hardening turned on. Only
+  `twdiw_gzip_decompress`, `twdiw_gzip_initialize` and `twdiw_status_list_check` reach that code. A platform
+  without `setjmp` and `longjmp` cannot link the status list check as is.
+- **Writable static storage, and a call to `twdiw_gzip_initialize` in a program with threads.** puff keeps
+  the tables of the fixed deflate codes in about 750 bytes of static storage and builds them the first time a
+  block that uses them is inflated. Everything else in the library works on the memory of the caller only. A
+  call that fails before the bit string is inflated, or whose bit string has no such block, does not build the
+  tables. Two threads that inflate their first such block at the same time write the tables at the same time
+  and can leave them wrong for as long as the program runs, after which status lists are refused or, where
+  the checksum of the bit string does not catch it, read wrongly. **A program with more than one thread must
+  call `twdiw_gzip_initialize` once, from one thread, before any other thread calls `twdiw_gzip_decompress` or
+  `twdiw_status_list_check`.** It inflates a small block the library carries, so the tables are built when it
+  returns and are only read afterwards. Calling it more than once is harmless. A program with a single thread
+  does not need to call it.
+- **A hosted C library to build.** The vendored KaRaMeL headers include `stdio.h`, `stdlib.h`, `string.h` and,
+  on Linux, `endian.h`. A freestanding build does not work as is.
+- **No other copy of HACL\* or of puff.** The archive exports 60 global `Hacl_*` symbols and the symbol `puff`.
+  They clash with another copy of HACL* or of puff linked into the same program. zlib itself does not define
+  `puff`.
+- **Stack.** With a wallet credential, `twdiw_credential_verify` was measured at 5.5 to 7.5 kilobytes of stack
+  and `twdiw_presentation_verify` at 6 to 8 kilobytes when the library is built with optimization, and at about
+  9 and 9.6 kilobytes when it is built without. Most of it is used by the HACL* code. With a status list of the
+  wallet, `twdiw_status_list_check` was measured at 5.3 to 7.5 kilobytes with optimization and at about 8.7
+  without: the signature check is its deepest part too, and the decompression, which runs after it, stays
+  below it at 2 to 2.7 kilobytes with optimization and 1.3 to 2.1 without. The measurements were
+  taken on x86-64 Linux with gcc 11 and clang 14. They are not guarantees: the need changes with the compiler,
+  its options and the target, so measure on the target when the stack is tight. The headers give the figure of
+  each function. The functions for language bindings need 0.2 to 0.8 kilobytes more than the ones they call.
+- **Tested platforms.** Only gcc 11 and clang 14 on x86-64 Linux are tested. MSVC, 32 bit, big endian and
+  freestanding targets are untested, although the build files have branches for MSVC.

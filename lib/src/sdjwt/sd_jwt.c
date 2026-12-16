@@ -988,13 +988,20 @@ twdiw_sd_jwt_parse(
   const size_t               disclosures_size,
   twdiw_sd_jwt_t*            sd_jwt)
 {
+  if (sd_jwt != NULL)
+  {
+    reset(sd_jwt);
+  }
+
+  if (disclosures != NULL)
+  {
+    reset_disclosures(disclosures, disclosures_size);
+  }
+
   if ((text == NULL) || (sd_jwt == NULL) || ((disclosures == NULL) && (disclosures_size > 0U)))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  reset(sd_jwt);
-  reset_disclosures(disclosures, disclosures_size);
 
   const twdiw_error_t result = split(text, length, disclosures, disclosures_size, sd_jwt);
 
@@ -1035,12 +1042,15 @@ twdiw_sd_jwt_check_disclosures(
   twdiw_json_token_t* tokens,
   const size_t        tokens_size)
 {
+  if (sd_jwt != NULL)
+  {
+    reset_check(sd_jwt);
+  }
+
   if ((sd_jwt == NULL) || (work == NULL) || (tokens == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  reset_check(sd_jwt);
 
   if (!is_parsed(sd_jwt))
   {
@@ -1064,12 +1074,15 @@ twdiw_sd_jwt_check_disclosures(
 twdiw_error_t
 twdiw_sd_jwt_get_claim(const twdiw_sd_jwt_t* sd_jwt, const size_t index, twdiw_sd_jwt_claim_t* claim)
 {
+  if (claim != NULL)
+  {
+    reset_claim(claim);
+  }
+
   if ((sd_jwt == NULL) || (claim == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  reset_claim(claim);
 
   if (!sd_jwt->is_checked || ((sd_jwt->disclosures == NULL) && (sd_jwt->disclosure_count > 0U)))
   {

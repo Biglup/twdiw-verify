@@ -50,8 +50,9 @@ from .testdata import ROOT_FOLDER, as_bytes, as_str, get_case, read_expected, re
 NOW = 1781000000
 """The time the cases of the shared test data are valid at."""
 
-OUTCOME_FIELDS = ("valid", "error", "error_code", "message", "json")
-"""The fields every result starts with."""
+OUTCOME_FIELDS = ("valid", "error", "error_code", "message")
+"""The attributes every result has, which are the members every document starts with. The
+document and the verified data are not among them."""
 
 STATUS_LIST_TEXTS = ("text", "key", "key_id", "status_list", "status_index", "status_purpose")
 """The arguments of check_status_list that are texts."""
@@ -156,23 +157,30 @@ class Package(unittest.TestCase):
     def test_gives_results_that_cannot_be_changed(self) -> None:
         """Gives results that cannot be changed."""
         result = verify_credential(read_value("inputs/credential.txt"), now=NOW)
+        credential = result.credential()
 
-        assert result.credential is not None
+        assert credential is not None
 
         for target, name in (
             (result, "valid"),
             (result, "json"),
-            (result.credential, "issuer"),
-            (result.credential.claims[0], "value"),
-            (result.credential.status[0], "list"),
+            (result, "note"),
+            (check(), "set"),
+            (credential, "issuer"),
+            (credential.claims[0], "value"),
+            (credential.status[0], "list"),
         ):
             with self.assertRaises(dataclasses.FrozenInstanceError):
                 setattr(target, name, True)
 
-        self.assertIsInstance(result.credential.claims, tuple)
-        self.assertIsInstance(result.credential.types, tuple)
-        self.assertIsInstance(result.credential.status, tuple)
-        self.assertIsInstance(result.json, bytes)
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            del untyped(result).valid
+
+        self.assertIs(result.valid, True)
+        self.assertIsInstance(credential.claims, tuple)
+        self.assertIsInstance(credential.types, tuple)
+        self.assertIsInstance(credential.status, tuple)
+        self.assertIsInstance(result.json(), bytes)
 
 
 class VerifyCredential(unittest.TestCase):
@@ -187,10 +195,10 @@ class VerifyCredential(unittest.TestCase):
         self.assertEqual(result.error, "TWDIW_SUCCESS")
         self.assertEqual(result.error_code, 0)
         self.assertEqual(result.message, "Successful operation.")
-        self.assertEqual(result.json, read_expected("expected/credential_valid.json"))
-        self.assertEqual(result.json_text, read_value("expected/credential_valid.json"))
+        self.assertEqual(result.json(), read_expected("expected/credential_valid.json"))
+        self.assertEqual(result.json_text(), read_value("expected/credential_valid.json"))
 
-        credential = result.credential
+        credential = result.credential()
 
         assert credential is not None
         self.assertRegex(credential.issuer, r"^did:key:z")
@@ -225,10 +233,10 @@ class VerifyCredential(unittest.TestCase):
         self.assertEqual(result.error, "TWDIW_ERROR_EXPIRED")
         self.assertIsInstance(result.error_code, int)
         self.assertNotEqual(result.error_code, 0)
-        self.assertEqual(json.loads(result.json)["error_code"], result.error_code)
-        self.assertEqual(tuple(json.loads(result.json)), OUTCOME_FIELDS[:-1])
-        self.assertIsNone(result.credential)
-        self.assertEqual(tuple(field.name for field in dataclasses.fields(result)), (*OUTCOME_FIELDS, "credential"))
+        self.assertEqual(json.loads(result.json())["error_code"], result.error_code)
+        self.assertEqual(tuple(json.loads(result.json())), OUTCOME_FIELDS)
+        self.assertIsNone(result.credential())
+        self.assertEqual(tuple(vars(result)), OUTCOME_FIELDS)
 
     def test_refuses_text_that_is_not_a_credential_with_a_result_not_an_exception(self) -> None:
         """Refuses text that is not a credential with a result, not an exception."""
@@ -236,15 +244,16 @@ class VerifyCredential(unittest.TestCase):
             result = verify_credential(text, now=NOW)
 
             self.assertIs(result.valid, False)
-            self.assertIsNone(result.credential)
+            self.assertIsNone(result.credential())
 
     def test_keeps_the_value_of_a_claim_as_text_as_well_as_parsed(self) -> None:
         """Keeps the value of a claim as text as well as parsed."""
         result = verify_credential(read_value("inputs/credential-claim-white-space.txt"), now=NOW)
+        credential = result.credential()
 
-        assert result.credential is not None
+        assert credential is not None
 
-        claims = {claim.name: claim for claim in result.credential.claims}
+        claims = {claim.name: claim for claim in credential.claims}
         numbers = claims["numbers"]
         repeated_names = claims["repeatedNames"]
 
@@ -260,18 +269,22 @@ class VerifyCredential(unittest.TestCase):
         self.assertEqual(
             ",".join(
                 f'{{"name":{json.dumps(claim.name, ensure_ascii=False)},"value":{claim.raw_value}}}'
-                for claim in result.credential.claims
+                for claim in credential.claims
             ),
-            result.json_text[result.json_text.index('"claims":[') + 10 : -2],
+            result.json_text()[result.json_text().index('"claims":[') + 10 : -2],
         )
 
     def test_gives_a_time_beyond_2_to_the_53_in_full(self) -> None:
         """Gives a time beyond 2^53 in full."""
         result = run_case(get_case("credential_largest_expiry"))
 
-        assert isinstance(result, CredentialResult) and result.credential is not None
-        self.assertEqual(result.credential.expires_at, 9223372036854775807)
-        self.assertEqual(result.credential.not_before, 1767225600)
+        assert isinstance(result, CredentialResult)
+
+        credential = result.credential()
+
+        assert credential is not None
+        self.assertEqual(credential.expires_at, 9223372036854775807)
+        self.assertEqual(credential.not_before, 1767225600)
 
     def test_hands_a_time_beyond_32_bits_to_the_library_unchanged(self) -> None:
         """Hands a time beyond 32 bits to the library unchanged."""
@@ -317,9 +330,9 @@ class VerifyCredential(unittest.TestCase):
         for seconds, error in clocks:
             with mock.patch("time.time_ns", return_value=seconds * 1000000000 + 999999999):
                 self.assertEqual(verify_credential(text).error, error)
-                self.assertEqual(verify_credential(text, now=None).json, verify_credential(text, now=seconds).json)
-                self.assertEqual(verify(presentation, now=None).json, verify(presentation, now=seconds).json)
-                self.assertEqual(check(now=None).json, check(now=seconds).json)
+                self.assertEqual(verify_credential(text, now=None).json(), verify_credential(text, now=seconds).json())
+                self.assertEqual(verify(presentation, now=None).json(), verify(presentation, now=seconds).json())
+                self.assertEqual(check(now=None).json(), check(now=seconds).json())
 
     def test_raises_when_it_is_misused(self) -> None:
         """Raises when it is misused."""
@@ -366,9 +379,9 @@ class VerifyPresentation(unittest.TestCase):
 
         self.assertIsInstance(result, PresentationResult)
         self.assertIs(result.valid, True)
-        self.assertEqual(result.json, read_expected("expected/presentation_valid.json"))
+        self.assertEqual(result.json(), read_expected("expected/presentation_valid.json"))
 
-        presentation = result.presentation
+        presentation = result.presentation()
 
         assert presentation is not None
         self.assertRegex(presentation.holder, r"^did:key:z")
@@ -393,13 +406,17 @@ class VerifyPresentation(unittest.TestCase):
         most = run_case(get_case("presentation_most_credentials"))
         values = run_case(get_case("presentation_claim_white_space"))
 
-        assert isinstance(most, PresentationResult) and most.presentation is not None
-        assert isinstance(values, PresentationResult) and values.presentation is not None
-        self.assertEqual(len(most.presentation.credentials), 16)
+        assert isinstance(most, PresentationResult) and isinstance(values, PresentationResult)
+
+        most_presented = most.presentation()
+        presented = values.presentation()
+
+        assert most_presented is not None and presented is not None
+        self.assertEqual(len(most_presented.credentials), 16)
         self.assertEqual(
             next(
                 claim.raw_value
-                for credential in values.presentation.credentials
+                for credential in presented.credentials
                 for claim in credential.claims
                 if claim.name == "numbers"
             ),
@@ -416,9 +433,11 @@ class VerifyPresentation(unittest.TestCase):
 
         self.assertNotEqual(len(audience.encode("utf-8")), len(audience))
         self.assertNotEqual(len(nonce.encode("utf-8")), len(nonce))
-        assert result.presentation is not None
-        self.assertEqual(result.presentation.audience, audience)
-        self.assertEqual(result.presentation.nonce, nonce)
+        presentation = result.presentation()
+
+        assert presentation is not None
+        self.assertEqual(presentation.audience, audience)
+        self.assertEqual(presentation.nonce, nonce)
         self.assertIs(
             verify_presentation(text, audience=as_bytes(audience), nonce=as_bytes(nonce), now=item.now).valid, True
         )
@@ -464,7 +483,7 @@ class VerifyPresentation(unittest.TestCase):
             verify(text, audience="https://other.example", skip_nonce_check=True).error,
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
         )
-        self.assertIsNone(verify(text, audience="").presentation)
+        self.assertIsNone(verify(text, audience="").presentation())
 
     def test_takes_no_audience_and_no_nonce_only_when_the_check_is_skipped(self) -> None:
         """Takes None as the audience or as the nonce only when the check is skipped."""
@@ -498,7 +517,7 @@ class VerifyPresentation(unittest.TestCase):
         self.assertEqual(verify(text, now=2**63 - 1).error, "TWDIW_ERROR_EXPIRED")
         self.assertEqual(verify(text, now=-1).error, "TWDIW_ERROR_INVALID_ARGUMENT")
         self.assertEqual(verify(text, now=NOW - 2**32).error, "TWDIW_ERROR_INVALID_ARGUMENT")
-        self.assertIsNone(verify(text, now=-1).presentation)
+        self.assertIsNone(verify(text, now=-1).presentation())
 
     def test_raises_when_it_is_misused(self) -> None:
         """Raises when it is misused."""
@@ -536,19 +555,19 @@ class CheckStatusList(unittest.TestCase):
         is_set = check(text=read_value("inputs/status-list-revocation-set.json"))
 
         self.assertEqual(
-            clear,
-            StatusListResult(
-                valid=True,
-                error="TWDIW_SUCCESS",
-                error_code=0,
-                message="Successful operation.",
-                json=read_expected("expected/status_list_clear.json"),
-                set=False,
-            ),
+            vars(clear),
+            {
+                "valid": True,
+                "error": "TWDIW_SUCCESS",
+                "error_code": 0,
+                "message": "Successful operation.",
+                "set": False,
+            },
         )
+        self.assertEqual(clear.json(), read_expected("expected/status_list_clear.json"))
         self.assertIs(is_set.valid, True)
         self.assertIs(is_set.set, True)
-        self.assertEqual(is_set.json, read_expected("expected/status_list_set.json"))
+        self.assertEqual(is_set.json(), read_expected("expected/status_list_set.json"))
 
     def test_takes_the_key_id_as_given_or_from_the_list_and_an_empty_one_as_given(self) -> None:
         """Takes the key id as given or from the list, and an empty one as given."""
@@ -576,7 +595,7 @@ class CheckStatusList(unittest.TestCase):
         for result in refused:
             self.assertIs(result.valid, False)
             self.assertIs(result.set, True)
-            self.assertEqual(tuple(json.loads(result.json)), (*OUTCOME_FIELDS[:-1], "set"))
+            self.assertEqual(tuple(json.loads(result.json())), (*OUTCOME_FIELDS, "set"))
 
         self.assertEqual(refused[6].error, "TWDIW_ERROR_INVALID_ARGUMENT")
         self.assertEqual(refused[7].error, "TWDIW_ERROR_EXPIRED")
@@ -818,9 +837,9 @@ class TextAsBytes(unittest.TestCase):
         expected = read_expected("expected/credential_valid.json")
         padded = b"~" * 8 + credential + b"~" * 8
 
-        self.assertEqual(verify_credential(credential, now=NOW).json, expected)
-        self.assertEqual(verify_credential(credential.decode("utf-8"), now=NOW).json, expected)
-        self.assertEqual(verify_credential(padded[8:-8], now=NOW).json, expected)
+        self.assertEqual(verify_credential(credential, now=NOW).json(), expected)
+        self.assertEqual(verify_credential(credential.decode("utf-8"), now=NOW).json(), expected)
+        self.assertEqual(verify_credential(padded[8:-8], now=NOW).json(), expected)
         self.assertIs(verify_credential(padded, now=NOW).valid, False)
         self.assertIs(verify_credential(credential + b"\x00", now=NOW).valid, False)
         self.assertIs(run_case(get_case("presentation_audience_and_nonce_outside_ascii"), give=as_bytes).valid, True)

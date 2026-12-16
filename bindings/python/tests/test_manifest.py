@@ -44,11 +44,11 @@ class SharedTestData(unittest.TestCase):
         expected = read_expected(item.expected)
         result = run_case(item)
 
-        self.assertEqual(result.json, expected)
-        self.assertEqual(result.json_text, expected.decode("utf-8"))
+        self.assertEqual(result.json(), expected)
+        self.assertEqual(result.json_text(), expected.decode("utf-8"))
         self.assertEqual(result.error, item.result)
         self.assertIs(result.valid, item.result == "TWDIW_SUCCESS")
-        self.assertEqual(run_case(item, give=as_bytes).json, expected)
+        self.assertEqual(run_case(item, give=as_bytes).json(), expected)
 
     def test_has_documents_that_would_not_be_reproduced_after_normalization(self) -> None:
         """Has documents that would not be reproduced after normalization."""
@@ -67,16 +67,20 @@ class SharedTestData(unittest.TestCase):
                     expected = read_expected(item.expected)
                     result = run_case(item)
 
-                    self.assertEqual(result.json, expected)
-                    self.assertNotEqual(unicodedata.normalize(form, result.json_text).encode("utf-8"), expected)
+                    self.assertEqual(result.json(), expected)
+                    self.assertNotEqual(unicodedata.normalize(form, result.json_text()).encode("utf-8"), expected)
 
     def test_keeps_the_same_text_in_two_normalization_forms_as_the_different_bytes_it_is(self) -> None:
         """Keeps the same text in two normalization forms as the different bytes it is."""
         result = run_case(get_case("credential_claim_normalization_forms"))
 
-        assert isinstance(result, CredentialResult) and result.credential is not None
+        assert isinstance(result, CredentialResult)
 
-        composed, decomposed, mixed = result.credential.claims
+        credential = result.credential()
+
+        assert credential is not None
+
+        composed, decomposed, mixed = credential.claims
 
         self.assertIsInstance(composed.value, str)
         self.assertNotEqual(composed.raw_value, decomposed.raw_value)
@@ -99,10 +103,10 @@ class SharedTestData(unittest.TestCase):
             self.assertEqual(refused.error, "TWDIW_ERROR_DECODING")
             self.assertIs(refused.valid, False)
             self.assertIs(refused.set, True)
-            self.assertEqual(refused.json, read_expected(cut_short.expected))
+            self.assertEqual(refused.json(), read_expected(cut_short.expected))
             self.assertIs(accepted.valid, True)
             self.assertIs(accepted.set, False)
-            self.assertEqual(accepted.json, read_expected(clear.expected))
+            self.assertEqual(accepted.json(), read_expected(clear.expected))
 
 
 def _test_of(item: Case) -> Callable[[SharedTestData], None]:

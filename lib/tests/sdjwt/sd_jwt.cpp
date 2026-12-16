@@ -1153,6 +1153,28 @@ TEST(twdiw_sd_jwt_check_disclosures, rejectsADisclosureWhoseSignedDigestDiffersB
   EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + digest + "=\"]}"), { disclosure })), TWDIW_ERROR_DECODING);
 }
 
+TEST(twdiw_sd_jwt_check_disclosures, rejectsADigestOutsideTheBase64urlAlphabet)
+{
+  const std::string disclosure = encode("[\"c2FsdA\",\"name\",\"Example Holder\"]");
+  const std::string digest     = digest_of(disclosure);
+  const std::string others[]   = { "+", "/", "=", ".", " ", "~", "\\u0000" };
+
+  ASSERT_EQ(digest.size(), 43U);
+
+  for (const std::string& other: others)
+  {
+    for (const size_t position: { static_cast<size_t>(0U), static_cast<size_t>(21U), static_cast<size_t>(42U) })
+    {
+      const std::string wrong = digest.substr(0U, position) + other + digest.substr(position + 1U);
+
+      EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + wrong + "\"]}"), {})), TWDIW_ERROR_DECODING) << other << " at " << position;
+      EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + digest + "\",\"" + wrong + "\"]}"), { disclosure })), TWDIW_ERROR_DECODING) << other << " at " << position;
+    }
+  }
+
+  EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + digest + "\"]}"), { disclosure })), TWDIW_SUCCESS);
+}
+
 TEST(twdiw_sd_jwt_check_disclosures, usesTheDigestOfTheExampleInTheFormatDocument)
 {
   EXPECT_EQ(digest_of(EXAMPLE_NAME_DISCLOSURE), EXAMPLE_NAME_DIGEST);

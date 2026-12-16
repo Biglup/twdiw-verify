@@ -1031,6 +1031,21 @@ TEST(twdiw_credential_get_claim, returnsErrorIfGivenANullPointer)
   EXPECT_EQ(twdiw_credential_get_claim(&credential, 0U, nullptr), TWDIW_ERROR_POINTER_IS_NULL);
 }
 
+TEST(twdiw_credential_get_claim, clearsClaimIfCredentialIsNull)
+{
+  twdiw_sd_jwt_claim_t claim;
+
+  std::memset(&claim, 0xAA, sizeof(claim));
+
+  EXPECT_EQ(twdiw_credential_get_claim(nullptr, 0U, &claim), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(claim.name, nullptr);
+  EXPECT_EQ(claim.name_length, 0U);
+  EXPECT_EQ(claim.raw_name, nullptr);
+  EXPECT_EQ(claim.raw_name_length, 0U);
+  EXPECT_EQ(claim.value, nullptr);
+  EXPECT_EQ(claim.value_length, 0U);
+}
+
 TEST(twdiw_credential_get_claim, returnsErrorIfThereIsNoClaimAtThePosition)
 {
   Workspace            workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);

@@ -28,8 +28,9 @@ package io.biglup.twdiw.verify;
  *
  * <p>A result cannot be changed and can be shared between threads.
  *
- * <p>A result is safe to log: {@link #toString()} gives the name of this class, {@link #valid()},
- * {@link #error()} and {@link #errorCode()}, and nothing of the status list.
+ * <p>A result is safe to print and to serialize: {@link #toString()} gives the name of this class,
+ * {@link #valid()}, {@link #error()} and {@link #errorCode()}, and no field of the result leads to the
+ * document, see {@link VerificationResult}. A serializer that goes by fields writes {@link #set()} as well.
  */
 public final class StatusListResult extends VerificationResult {
     /** Whether the bit of the entry is set, or the check failed. */
@@ -54,7 +55,7 @@ public final class StatusListResult extends VerificationResult {
         byte[] json,
         String jsonText,
         boolean set) {
-        super(valid, error, errorCode, message, json, jsonText);
+        super(valid, error, errorCode, message, json, jsonText, null);
 
         this.set = set;
     }

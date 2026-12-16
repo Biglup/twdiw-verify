@@ -27,13 +27,12 @@ import java.util.Optional;
  *
  * <p>A result cannot be changed and can be shared between threads.
  *
- * <p>A result is safe to log: {@link #toString()} gives the name of this class, {@link #valid()},
- * {@link #error()} and {@link #errorCode()}, and nothing of the presentation.
+ * <p>A result is safe to print and to serialize: {@link #toString()} gives the name of this class,
+ * {@link #valid()}, {@link #error()} and {@link #errorCode()}, and no field of the result leads to the
+ * presentation, see {@link VerificationResult}. The presentation itself, which {@link #presentation()}
+ * gives, is not safe to log: its fields hold what it discloses.
  */
 public final class PresentationResult extends VerificationResult {
-    /** What the presentation says, or null when the result is not valid. */
-    private final Presentation presentation;
-
     /**
      * Creates the result of a presentation.
      *
@@ -53,9 +52,7 @@ public final class PresentationResult extends VerificationResult {
         byte[] json,
         String jsonText,
         Presentation presentation) {
-        super(valid, error, errorCode, message, json, jsonText);
-
-        this.presentation = presentation;
+        super(valid, error, errorCode, message, json, jsonText, presentation);
     }
 
     /**
@@ -65,6 +62,6 @@ public final class PresentationResult extends VerificationResult {
      *     text the library refused. Never null.
      */
     public Optional<Presentation> presentation() {
-        return Optional.ofNullable(presentation);
+        return Optional.ofNullable((Presentation) verified());
     }
 }

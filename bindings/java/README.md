@@ -7,7 +7,8 @@ the same way from Kotlin.
 
 **Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
 
-- One jar, `io.biglup:twdiw-verify`, with no dependency at run time. Its only test dependency is JUnit 5.
+- One jar, `io.biglup:twdiw-verify`, with no dependency at run time. Its test dependencies are JUnit 5, Gson
+  and Jackson.
 - The C sources are compiled when the jar is built. That needs a JDK, Maven and a C compiler, and nothing
   else: no CMake and no library installed beforehand.
 - The native library is reached through the Java Native Interface, so the binding runs on Java 11 and newer.
@@ -37,9 +38,10 @@ cd bindings/java
 mvn verify
 ```
 
-Maven downloads its plugins and JUnit, compiles the Java sources, compiles the C sources in [lib](../../lib)
-where they are, runs the tests and writes `target/twdiw-verify-0.1.0.jar`. `mvn install` also copies the jar
-to the local Maven repository of the machine, from where another build on that machine takes it:
+Maven downloads its plugins and the test dependencies, compiles the Java sources, compiles the C sources in
+[lib](../../lib) where they are, runs the tests and writes `target/twdiw-verify-0.1.0.jar`. `mvn install` also
+copies the jar to the local Maven repository of the machine, from where another build on that machine takes
+it:
 
 ```xml
 <dependency>
@@ -329,14 +331,55 @@ says:
 - A `Presentation` has `holder()`, `audience()`, `nonce()`, `id()`, `notBefore()`, `expiresAt()`,
   `holderPublicKey()` and `credentials()`, a list of credentials with the methods above.
 
-No method returns null, and no list can be changed. The classes do not override `equals` or `hashCode`.
+No method returns null, and no list can be changed. Two results are equal only when they are the same object:
+`equals` and `hashCode` of a result go by identity and are final. The other classes do not override them.
 
-**Logging.** A result is safe to log. Its `toString()` gives the name of its class, `valid()`, `error()` and
-`errorCode()`, such as `CredentialResult[valid=false, error=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=6]`, and
-never the document, a claim, an identifier of an issuer or of a holder, or a key. `Credential`, `Presentation`,
-`Claim` and the other classes a valid result holds do not override `toString`, so printing one gives the name
-of its class and a number, and nothing it discloses. `json()` and `jsonText()` are the whole document, and
-logging them logs what the credential discloses.
+**Logging.** A result is safe to print, to log and to serialize. What it gives through `json()`,
+`jsonText()`, `credential()` and `presentation()` is not.
+
+In Java, data leaves an object through its text, through its bean properties and public fields, which
+serializers and logging libraries read, and through its private fields, which serializers that go by fields
+and object dumpers read by reflection. A result is made so that none of the three leads to what a credential
+discloses. What is guaranteed for a result, and tested for each of the three kinds:
+
+- **Text.** `toString()` gives the name of the class, `valid()`, `error()` and `errorCode()`, such as
+  `CredentialResult[valid=false, error=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=6]`, and never the document,
+  a claim, an identifier of an issuer or of a holder, or a key. The method is final. String concatenation,
+  `String.valueOf`, `String.format` with `%s`, `Objects.toString`, `MessageFormat` and a logging call with a
+  result as its argument all write that text.
+- **Bean properties and public fields.** A result has no public field, and its accessors are not named
+  `get...` or `is...`, so a serializer or a logging library that goes by the bean properties of an object
+  finds nothing to write. Jackson with its default settings refuses a result for that reason, with an
+  `InvalidDefinitionException`, and writes `{}` when `FAIL_ON_EMPTY_BEANS` is switched off.
+- **Fields.** The instance fields of a result are the validity, the name of the result code, the result code
+  and the message, and for a status list whether the bit is set. The document and the verified data are not
+  fields of a result, and no field of a result leads to them: they are kept in one static table with weak
+  keys, a `WeakHashMap` keyed by the result, which lets go of them when the result is collected. Code that
+  walks every instance field from a result, public or not, reaches the values above and nothing else. Gson
+  with its default settings, and Jackson when it is set to write fields, write
+  `{"valid":true,"error":"TWDIW_SUCCESS","errorCode":0,"message":"Successful operation."}`, with `set` as
+  well for a status list, which is not the document of the library.
+- **No Java serialization.** The classes are not `Serializable`, and an `ObjectOutputStream` refuses a result.
+- **In every nesting.** All of this holds however a result is reached: as a value, in a public or a private
+  field of another object, whether the field is declared as a result or as an `Object`, in a bean, in a
+  generic class, in an array, a list, a map as a value or as a key, an `Optional`, or captured by a function.
+
+What is not guaranteed:
+
+- **Static state.** The table is a static field. A tool that follows the static fields of the classes it
+  meets, which printers, loggers and serializers do not do unless they are set to, reaches the table, and
+  with it what every result that is still alive discloses. A test shows that.
+- **Methods.** Code that calls the methods of the objects it is given, as a dumper that invokes everything
+  would, gets what `json()`, `jsonText()`, `credential()` and `presentation()` give.
+- `Credential`, `Presentation`, `Claim` and the other classes a valid result holds do not override
+  `toString`, so printing one gives the name of its class and a number, and nothing it discloses. They are
+  what the caller asked for all the same: printing what their methods return, or handing one to a tool that
+  reads fields, writes what the credential discloses. `json()` and `jsonText()` are the whole document, and
+  logging them logs what the credential discloses. Only results are safe to log.
+- A debugger and a heap dump show what a result discloses.
+
+Gson 2.15.0 and Jackson 2.21.10 are the serializers that were tested. No test uses a logging library such as
+SLF4J, Logback or Log4j: the binding has no dependency on them, and they write the text of an argument.
 
 **Claims.** `claims()` keeps the order of the disclosures in the credential. Each `Claim` has `name()`,
 `value()` and `rawValue()`. `rawValue()` is the JSON text of the value as the issuer wrote it, but for the
@@ -433,6 +476,10 @@ and the library keeps no other state. Nothing is locked while the C library work
 threads run in parallel. Options and results cannot be changed and can be shared between threads. A builder
 belongs to one thread.
 
+`json()`, `jsonText()`, `credential()` and `presentation()` look the result up in the table that keeps what
+it discloses, see [Results](#results). The table is shared by all results and takes a lock for the time of
+one lookup, as does the creation of a result.
+
 ## What is checked and what is not
 
 The checks are the ones of the C library, see
@@ -478,7 +525,8 @@ A service bounds it by lowering `maxInputLength` and by limiting how many calls 
 
 When a buffer cannot be allocated the call throws an `OutOfMemoryError` and leaves nothing behind. On the
 Java heap a call allocates the UTF-8 bytes of each `String` it is given, and the result: the document as a
-`byte[]` and as a `String`, and the typed result, whose size is proportional to the document.
+`byte[]` and as a `String`, and the typed result, whose size is proportional to the document. All of it is
+released when the result is collected.
 
 ## Platforms
 
@@ -521,6 +569,19 @@ started with `-Xcheck:jni`, which makes it check every use the shim makes of the
   without its pair, the value of a claim as text and as a `ClaimValue`, the input limit, null arguments,
   the copies that keep options and results from being changed, and that `toString()` of a valid result holds
   no claim, no identifier and no key.
+- Logging: a valid result of each of the three kinds, held in 16 ways and written in 15, which is 720
+  combinations. The ways of writing are `toString`, `String.valueOf`, string concatenation, `String.format`,
+  `Objects.toString`, `StringBuilder.append`, `MessageFormat.format`, `Arrays.deepToString`, a walk by
+  reflection over every instance field, public or not, Java serialization, Gson with its default settings
+  and set to write everything it can, and Jackson with its default settings, with empty beans allowed and
+  set to write every field. What is written is searched for the values and a name of the claims, the issuer,
+  the holder, the key of the holder, the identifier of the credential and the whole document, each as text,
+  as a JSON string, as hexadecimal digits, as decimal numbers and as Base64. Other tests show that the search
+  finds each of them when the verified data itself is written, and in every form bytes are written in.
+- The table behind the results: that a result is found by its identity, that what the table holds does not
+  lead back to the result, that the entries of 2000 results are gone after the results were dropped and the
+  garbage collector ran, and that 8 threads that make and read results while collections run each get their
+  own data.
 - The reader of the documents, on its own, with texts the library never writes: documents that lack a
   member or have one too many, a value nested deeper than the library allows, and valid documents cut at
   every character and with every character replaced. Each is read or reported as a
@@ -561,6 +622,14 @@ What that does and does not show:
 - One failure path of the shim is reached by a test: a buffer that cannot be allocated. The others are not:
   a Java array that the virtual machine cannot make, and a copy of a text that cannot be allocated. They were
   written to release everything and to leave one exception pending, and were read, not run.
+- The tests of logging cover the tools they name. The walk by reflection and the two serializers do not follow
+  static fields and call no method of a result, which is the limit [Results](#results) states: one test
+  shows that a walk that follows static fields finds what a result discloses. Run against the binding as it
+  was before, with the document and the verified data in private fields, 177 of the 720 combinations wrote
+  something a credential discloses. With a reference from what the table holds back to the result planted on
+  purpose, the test of collection and the test of the back reference both failed.
+- The test of collection asks for a collection up to 400 times and waits in between. A Java virtual machine
+  that was told to ignore `System.gc()` would fail it.
 - The thread test shows correct results under concurrency on one machine. It is not a proof that no race
   exists.
 - No test covers the one-time initialization. That two threads never build the tables of the inflater at the

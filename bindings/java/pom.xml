@@ -29,9 +29,16 @@
   From Java 22 on, the native-access profile starts the tests with the option that tells the Java virtual
   machine that loading a native library is intended. Older versions do not know the option.
 
+  Before Java 17, the strong-encapsulation profile starts the tests with the option that keeps code from
+  reading the private members of the classes of the Java platform, which is what Java 17 and newer always do.
+  A serializer of the tests of logging then behaves the same on every version and prints no warning.
+
   The tests run twice. The first run has every test and finds the native library among the classes, as a
   program finds it in the jar. The second run has the tests of the loader and of the shared test data, and
   finds the native library on java.library.path. Both run with -Xcheck:jni.
+
+  Gson and Jackson are test dependencies only, with fixed versions. The tests of logging hand results to them,
+  because they are what a service serializes with. The jar does not depend on them and carries nothing of them.
 
   The jar carries the license and the notices of the third-party material in META-INF, because it carries
   that material in compiled form.
@@ -81,6 +88,8 @@
     <twdiw.native.directory>${project.build.directory}/native</twdiw.native.directory>
     <twdiw.test.argLine>-Xcheck:jni</twdiw.test.argLine>
     <junit.version>5.14.5</junit.version>
+    <gson.version>2.15.0</gson.version>
+    <jackson.version>2.21.10</jackson.version>
   </properties>
 
   <dependencies>
@@ -88,6 +97,18 @@
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
       <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.google.code.gson</groupId>
+      <artifactId>gson</artifactId>
+      <version>${gson.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>${jackson.version}</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -260,6 +281,15 @@
       </activation>
       <properties>
         <twdiw.test.argLine>-Xcheck:jni --enable-native-access=ALL-UNNAMED</twdiw.test.argLine>
+      </properties>
+    </profile>
+    <profile>
+      <id>strong-encapsulation</id>
+      <activation>
+        <jdk>[11,17)</jdk>
+      </activation>
+      <properties>
+        <twdiw.test.argLine>-Xcheck:jni --illegal-access=deny</twdiw.test.argLine>
       </properties>
     </profile>
     <profile>

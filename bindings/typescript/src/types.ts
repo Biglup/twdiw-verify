@@ -127,46 +127,10 @@ export interface StatusListArguments extends VerifyOptions {
 }
 
 /**
- * The members every result starts with.
- */
-export interface Outcome {
-  /**
-   * Whether the check succeeded. It is true only when the result code is TWDIW_SUCCESS.
-   */
-  valid: boolean;
-
-  /**
-   * The name of the result code, such as TWDIW_ERROR_INVALID_SIGNATURE. It does not change
-   * between versions of the library, so it can be compared.
-   */
-  error: string;
-
-  /**
-   * The result code as a number.
-   */
-  errorCode: number;
-
-  /**
-   * A sentence that describes the result code. It is for people and may be reworded.
-   */
-  message: string;
-
-  /**
-   * The JSON document exactly as the library wrote it. Every binding of the library gives the
-   * same document for the same input, byte for byte.
-   */
-  json: string;
-}
-
-/**
- * The result of a check that failed. It holds nothing from the text the library refused.
- */
-export interface Failure extends Outcome {
-  valid: false;
-}
-
-/**
  * One claim a credential discloses.
+ *
+ * It is plain data: printing, logging or serializing it writes the name and the value of the
+ * claim.
  */
 export interface Claim {
   /**
@@ -210,6 +174,10 @@ export interface StatusEntry {
 
 /**
  * What a verified credential says.
+ *
+ * It is plain data, and it is what the caller asked for: printing, logging or serializing a
+ * credential writes everything in it, which is every claim, the identifiers of the issuer and
+ * of the holder and the key of the holder. Only a result is safe to log, see CredentialResult.
  */
 export interface Credential {
   /**
@@ -266,6 +234,11 @@ export interface Credential {
 
 /**
  * What a verified presentation says.
+ *
+ * It is plain data, and it is what the caller asked for: printing, logging or serializing a
+ * presentation writes everything in it, which is the identifier and the key of the holder, the
+ * audience, the nonce and every credential with its claims. Only a result is safe to log, see
+ * PresentationResult.
  */
 export interface Presentation {
   /**
@@ -307,42 +280,4 @@ export interface Presentation {
    * The credentials the presentation carries, in its order. Each of them was verified.
    */
   credentials: Credential[];
-}
-
-/**
- * The result of a credential that verified.
- */
-export interface VerifiedCredential extends Outcome, Credential {
-  valid: true;
-}
-
-/**
- * The result of a presentation that verified.
- */
-export interface VerifiedPresentation extends Outcome, Presentation {
-  valid: true;
-}
-
-/**
- * The result of verifyCredential. Read valid first: the members of the credential are there
- * only when it is true.
- */
-export type CredentialResult = VerifiedCredential | Failure;
-
-/**
- * The result of verifyPresentation. Read valid first: the members of the presentation are
- * there only when it is true.
- */
-export type PresentationResult = VerifiedPresentation | Failure;
-
-/**
- * The result of checkStatusList.
- */
-export interface StatusListResult extends Outcome {
-  /**
-   * Whether the bit of the status entry is 1, which means revoked in a revocation list and
-   * suspended in a suspension list. It is false only when valid is true and the bit is 0: on
-   * every failure it is true, so a caller that reads it alone fails closed.
-   */
-  set: boolean;
 }

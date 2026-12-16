@@ -55,11 +55,11 @@ describe("the shared test data", () => {
       const expected = readExpected(item.expected);
       const result = runCase(item);
 
-      assert.equal(Buffer.from(result.json, "utf8").equals(expected), true);
+      assert.equal(Buffer.from(result.json(), "utf8").equals(expected), true);
       assert.equal(result.error, item.result);
       assert.equal(result.valid, item.result === "TWDIW_SUCCESS");
-      assert.equal(runCase(item, BigInt(item.now)).json, result.json);
-      assert.equal(Buffer.from(runCase(item, item.now, asBytes).json, "utf8").equals(expected), true);
+      assert.equal(runCase(item, BigInt(item.now)).json(), result.json());
+      assert.equal(Buffer.from(runCase(item, item.now, asBytes).json(), "utf8").equals(expected), true);
     });
   }
 
@@ -75,7 +75,7 @@ describe("the shared test data", () => {
 
       for (const item of changed) {
         const expected = readExpected(item.expected);
-        const { json } = runCase(item);
+        const json = runCase(item).json();
 
         assert.equal(Buffer.from(json, "utf8").equals(expected), true);
         assert.equal(Buffer.from(json.normalize(form), "utf8").equals(expected), false);
@@ -86,9 +86,9 @@ describe("the shared test data", () => {
   it("keeps the same text in two normalization forms as the different bytes it is", () => {
     const result = runCase(getCase("credential_claim_normalization_forms"));
 
-    assert.ok(result.valid && "claims" in result);
+    assert.ok(result.type === "CredentialResult");
 
-    const [composed, decomposed, mixed] = result.claims;
+    const [composed, decomposed, mixed] = result.credential()?.claims ?? [];
 
     assert.ok(composed !== undefined && decomposed !== undefined && mixed !== undefined);
     assert.equal(typeof composed.value, "string");
@@ -110,11 +110,11 @@ describe("the shared test data", () => {
 
       assert.equal(refused.error, "TWDIW_ERROR_DECODING");
       assert.equal(refused.valid, false);
-      assert.equal("set" in refused && refused.set, true);
-      assert.equal(Buffer.from(refused.json, "utf8").equals(readExpected(cutShort.expected)), true);
+      assert.equal(refused.type === "StatusListResult" && refused.set, true);
+      assert.equal(Buffer.from(refused.json(), "utf8").equals(readExpected(cutShort.expected)), true);
       assert.equal(accepted.valid, true);
-      assert.equal("set" in accepted && accepted.set, false);
-      assert.equal(Buffer.from(accepted.json, "utf8").equals(readExpected(clear.expected)), true);
+      assert.equal(accepted.type === "StatusListResult" && accepted.set, false);
+      assert.equal(Buffer.from(accepted.json(), "utf8").equals(readExpected(clear.expected)), true);
     }
   });
 });

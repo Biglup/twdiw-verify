@@ -63,31 +63,31 @@ class Document(unittest.TestCase):
             '""',
         )
         claims = ",".join(f'{{"name":"n{index}","value":{raw}}}' for index, raw in enumerate(raw_values))
-        result = read_credential_document(credential_document(claims))
+        credential = read_credential_document(credential_document(claims)).credential()
 
-        assert result.credential is not None
-        self.assertEqual(tuple(claim.raw_value for claim in result.credential.claims), raw_values)
-        self.assertEqual(tuple(claim.name for claim in result.credential.claims), tuple(f"n{i}" for i in range(7)))
-        self.assertEqual(result.credential.claims[1].value, '"]}\\')
-        self.assertEqual(result.credential.claims[3].value, {"a": "]"})
-        self.assertEqual(result.credential.types, ("A", "B]"))
-        self.assertIsNone(result.credential.schema)
-        self.assertEqual(result.credential.expires_at, 9223372036854775807)
+        assert credential is not None
+        self.assertEqual(tuple(claim.raw_value for claim in credential.claims), raw_values)
+        self.assertEqual(tuple(claim.name for claim in credential.claims), tuple(f"n{i}" for i in range(7)))
+        self.assertEqual(credential.claims[1].value, '"]}\\')
+        self.assertEqual(credential.claims[3].value, {"a": "]"})
+        self.assertEqual(credential.types, ("A", "B]"))
+        self.assertIsNone(credential.schema)
+        self.assertEqual(credential.expires_at, 9223372036854775807)
 
     def test_reads_an_integer_the_interpreter_does_not_convert_as_a_float(self) -> None:
         """Reads an integer the interpreter does not convert as a float, and keeps its text."""
         digits = "9" * 5000
         small = "1" + "0" * 30
-        result = read_credential_document(
+        credential = read_credential_document(
             credential_document(
                 f'{{"name":"big","value":{digits}}},{{"name":"nested","value":{{"a":[-{digits}]}}}},'
                 f'{{"name":"small","value":{small}}}'
             )
-        )
+        ).credential()
 
-        assert result.credential is not None
+        assert credential is not None
 
-        big, nested, exact = result.credential.claims
+        big, nested, exact = credential.claims
 
         self.assertEqual(big.raw_value, digits)
         self.assertEqual(big.value, math.inf)
@@ -102,12 +102,12 @@ class Document(unittest.TestCase):
             "{" + OUTCOME + ',"holder":"did:key:zHolder","audience":"a","nonce":"n","id":"urn:p","not_before":2,'
             '"expires_at":3,"holder_public_key":"00","credentials":[' + credential + "," + credential + "]}"
         )
-        result = read_presentation_document(document.encode("utf-8"))
+        presentation = read_presentation_document(document.encode("utf-8")).presentation()
 
-        assert result.presentation is not None
-        self.assertEqual(len(result.presentation.credentials), 2)
-        self.assertEqual(result.presentation.credentials[1].claims[0].raw_value, "[1]")
-        self.assertEqual(result.presentation.credentials[0], result.presentation.credentials[1])
+        assert presentation is not None
+        self.assertEqual(len(presentation.credentials), 2)
+        self.assertEqual(presentation.credentials[1].claims[0].raw_value, "[1]")
+        self.assertEqual(presentation.credentials[0], presentation.credentials[1])
 
     def test_refuses_a_document_the_library_never_writes(self) -> None:
         """Refuses a document the library never writes, and never reads a bit as clear from one."""

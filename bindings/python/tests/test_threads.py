@@ -63,8 +63,8 @@ def work():
             now=int(sys.argv[8]),
         )
 
-        if result.json != read(sys.argv[9]):
-            failures.append(result.json)
+        if result.json() != read(sys.argv[9]):
+            failures.append(result.json())
 
 
 threads = [threading.Thread(target=work) for _ in range(int(sys.argv[2]))]
@@ -106,7 +106,7 @@ class Threads(unittest.TestCase):
 
                         calls[index] += 1
 
-                        if result.json != expected or result.error != item.result:
+                        if result.json() != expected or result.error != item.result:
                             wrong.append(item.name)
             except BaseException as error:
                 raised.append(error)

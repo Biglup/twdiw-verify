@@ -21,32 +21,25 @@
 import { readCredentialDocument, readPresentationDocument, readStatusListDocument } from "./document.js";
 import { getLibrary, load, readSize, readStaticText, readText, withBuffers } from "./module.js";
 import type { Buffers } from "./module.js";
-import type {
-  CredentialResult,
-  InputText,
-  PresentationOptions,
-  PresentationResult,
-  StatusListArguments,
-  StatusListResult,
-  VerifyOptions
-} from "./types.js";
+import type { CredentialResult, PresentationResult, StatusListResult } from "./results.js";
+import type { InputText, PresentationOptions, StatusListArguments, VerifyOptions } from "./types.js";
 
+export type {
+  CredentialResult,
+  PresentationResult,
+  ResultSummary,
+  StatusListResult,
+  VerificationResult
+} from "./results.js";
 export type {
   Claim,
   Credential,
-  CredentialResult,
-  Failure,
   InputText,
   JsonValue,
-  Outcome,
   Presentation,
   PresentationOptions,
-  PresentationResult,
   StatusEntry,
   StatusListArguments,
-  StatusListResult,
-  VerifiedCredential,
-  VerifiedPresentation,
   VerifyOptions
 } from "./types.js";
 
@@ -381,7 +374,8 @@ export function getVersion(): string {
  * @param text The credential in SD-JWT compact form, as a string or as its UTF-8 bytes.
  * @param options The time, the clock skew and the input limit. The clock of the platform is
  *                read when no time is given.
- * @returns What the credential says when valid is true, and why it was refused otherwise.
+ * @returns A result that is safe to log. It holds what the credential says when valid is true,
+ *          and says why the credential was refused otherwise.
  * @throws Error when init was not called.
  * @throws TypeError when an argument has the wrong type or a string is not well-formed Unicode.
  * @throws RangeError when the time, the clock skew or the input limit is out of range, the
@@ -430,7 +424,8 @@ export function verifyCredential(text: InputText, options: VerifyOptions = {}): 
  * @param text The presentation JWT, as a string or as its UTF-8 bytes.
  * @param options The audience and the nonce of the request, the time, the clock skew and the
  *                input limit.
- * @returns What the presentation says when valid is true, and why it was refused otherwise.
+ * @returns A result that is safe to log. It holds what the presentation says when valid is
+ *          true, and says why the presentation was refused otherwise.
  * @throws Error when init was not called.
  * @throws TypeError when an argument has the wrong type or a string is not well-formed Unicode.
  * @throws RangeError when the time, the clock skew or the input limit is out of range, a text

@@ -79,9 +79,9 @@ from twdiw_verify import verify_credential
 credential_text = Path("testdata/inputs/credential.txt").read_text(encoding="utf-8").strip()
 result = verify_credential(credential_text, now=1781000000)
 
-if result.credential is not None:
-    credential = result.credential
+credential = result.credential()
 
+if credential is not None:
     print(credential.issuer, credential.types, credential.expires_at)
 
     for claim in credential.claims:
@@ -89,6 +89,8 @@ if result.credential is not None:
 else:
     print(result.error, result.message)
 ```
+
+`print(result)` is safe and `print(credential)` is not, see [Logging](#logging).
 
 ### A presentation
 
@@ -109,8 +111,10 @@ result = verify_presentation(
     now=1781000000,
 )
 
-if result.presentation is not None:
-    for credential in result.presentation.credentials:
+presentation = result.presentation()
+
+if presentation is not None:
+    for credential in presentation.credentials:
         print(credential.issuer, credential.claims)
 else:
     print(result.error, result.message)
@@ -141,7 +145,7 @@ downloaded_status_lists = {
     "https://issuer.example/api/status-list/ExampleMemberCredential/r0": inputs / "status-list-revocation.json",
     "https://issuer.example/api/status-list/ExampleMemberCredential/s0": inputs / "status-list-suspension.txt",
 }
-credential = verify_credential(credential_text, now=1781000000).credential
+credential = verify_credential(credential_text, now=1781000000).credential()
 
 if credential is not None:
     for entry in credential.status:
@@ -169,27 +173,33 @@ the package.
 
 ## Results
 
-A result is a frozen dataclass. Every result has `valid`, `error`, `error_code`, `message` and `json`:
+Every result has these attributes, and assigning to one raises a `FrozenInstanceError`:
 
-| Field | Meaning |
-|-------|---------|
+| Attribute | Meaning |
+|-----------|---------|
 | `valid` | `True` only when the result code is `TWDIW_SUCCESS`. |
 | `error` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `error_code` | The result code as a number. |
 | `message` | A sentence for people. It may be reworded. |
-| `json` | The JSON document exactly as the C library wrote it, as `bytes`. Every binding gives the same document for the same input, byte for byte. `json_text` is the same document as a `str`. |
 
-Next to those, a `CredentialResult` has `credential`, a `PresentationResult` has `presentation` and a
-`StatusListResult` has `set`. `credential` and `presentation` are `None` when `valid` is `False`: nothing from
-a text the library refused is handed out. When `valid` is `True` they hold what the text says:
+A `StatusListResult` also has `set`. Everything else is read through methods:
+
+| Method | Gives |
+|--------|-------|
+| `json()` | The JSON document exactly as the C library wrote it, as `bytes`. Every binding gives the same document for the same input, byte for byte. |
+| `json_text()` | The same document as a `str`. |
+| `credential()` | Of a `CredentialResult`: what the credential says, or `None` when `valid` is `False`. |
+| `presentation()` | Of a `PresentationResult`: what the presentation says, or `None` when `valid` is `False`. |
+
+Nothing from a text the library refused is handed out. What was verified is plain data, in frozen dataclasses:
 
 - A `Credential` has `issuer`, `subject`, `id`, `not_before`, `expires_at`, `types`, `schema`, `status`,
   `holder_public_key` and `claims`.
 - A `Presentation` has `holder`, `audience`, `nonce`, `id`, `not_before`, `expires_at`, `holder_public_key`
   and `credentials`, a tuple of credentials with the fields above.
 
-The types are exported, and a type checker knows the credential is there once `result.credential is not None`
-was tested. Sequences are tuples.
+The types are exported, and a type checker knows the credential is there once what `credential()` gave was
+compared with `None`. Sequences are tuples.
 
 **Claims.** `claims` keeps the order of the disclosures in the credential. Each `Claim` has `name`, `value` and
 `raw_value`. `raw_value` is the JSON text of the value as the issuer wrote it, but for the white space outside
@@ -205,6 +215,54 @@ argument of the wrong type, a `ValueError` for a time, a clock skew or an input 
 longer than the [input limit](#input-limit) and for a `str` that is not well-formed Unicode, and a
 `MemoryError` when there is no memory for the buffers of a call. A `RuntimeError` would mean the C library
 wrote a document it never writes, which is a defect to report.
+
+### Logging
+
+A result is safe to print, to log and to serialize. What it gives through `json()`, `json_text()`,
+`credential()` and `presentation()` is not.
+
+In Python, data leaves an object through its text, through its attributes, which printers, serializers and
+object walkers read, and through the copies `copy` and `pickle` make. A result is made so that none of the
+three leads to what a credential discloses:
+
+- **Text.** `repr`, `str`, an f-string, `format`, the `%` operator, `print`, `pprint`, `logging` and a
+  traceback that shows local variables give the type, the validity, the name of the result code and the
+  result code, such as `CredentialResult(valid=False, error='TWDIW_ERROR_INVALID_SIGNATURE', error_code=6)`.
+  A result is not a dataclass, so nothing generates a `repr` with every field for it and `pprint` does not
+  take it apart.
+- **Attributes.** The attributes of a result are the ones of the table above, and they are all `vars` and
+  the instance dictionary hold. `json.dumps` with `default=vars` writes them, and with `default=str` it
+  writes the text above. `dataclasses.asdict`, `astuple`, `fields` and `replace` raise a `TypeError`. The
+  document and the verified data are behind methods, not properties, because code that reads every attribute
+  reads a property.
+- **What a result refers to.** The document and the verified data are not kept in the result, under any
+  name: they are kept in a table of the module that is keyed by the result with a weak reference and lets go
+  of them when the result is collected. A walk of every attribute and every slot, and a walk of everything
+  the garbage collector says a result refers to, reach the attributes above and nothing else. Two other
+  designs were tried and both leak to such a walk: a slot under a private name, which is still a slot, and a
+  function that closes over the data, whose variables are read through `__closure__`.
+- **Copies and pickles.** `copy.copy` and `copy.deepcopy` give the result itself, which refuses assignment
+  and so needs no copy. That is not a guarantee against a caller who means to change it: assigning through
+  `__dict__` works, as it did before, and changes the attributes of the table above and nothing of the
+  document or the verified data. Pickling a result raises a `TypeError`, alone or inside another value,
+  because a pickle would carry the document to wherever pickles are stored or sent. Pickle what `json()`
+  gives to store the document on purpose.
+- **In every nesting.** All of this holds however a result is reached: in a list, a tuple, a dict, a set, a
+  named tuple, a dataclass, an attribute or a slot of an object, the arguments of an exception or a closure.
+
+What is not guaranteed:
+
+- `Credential`, `Presentation`, `Claim` and `StatusEntry` are dataclasses, and they are what the caller asked
+  for. Printing, logging, serializing or pickling one of them, or what `json()` and `json_text()` give,
+  writes everything in it: the claims, the identifiers of the issuer and of the holder, and the key of the
+  holder. Only results are safe to log.
+- Deliberate routes are out of scope, and each of them finds what a result discloses. Code that calls the
+  methods of the objects it is given gets what the methods give. A scan of the whole heap with
+  `gc.get_objects` finds the contents of the table. Following the weak references to a result and their
+  referrers, as with `weakref.getweakrefs` and `gc.get_referrers`, reaches the table itself. So does code
+  that reads the private state of the module on purpose, a debugger and a memory dump.
+
+Two results are equal only when they are the same object, and a result can be the key of a dict.
 
 ## Time and text
 
@@ -325,13 +383,24 @@ When the buffers cannot be allocated the call raises `MemoryError` and leaves no
 `python -m unittest`, run in `bindings/python`, tests the installed package:
 
 - Every case of the [shared test data](../../testdata/README.md) runs through the binding, with its texts as
-  `str` and again as `bytes`, and the bytes of `json` are compared with the expected document. Some of the
+  `str` and again as `bytes`, and the bytes `json()` gives are compared with the expected document. Some of the
   cases hold the same text in two Unicode normalization forms, so a document that was normalized on the way
   does not pass, and one has a status list whose compressed data ends early, which takes the inflater through
   its `longjmp`.
 - The typed interface: the shape of the results, times beyond 32 bits and negative times, an audience and a
   nonce outside ASCII, strings that are not well-formed Unicode, bytes that are not UTF-8, the input limit and
   misuse.
+- Logging: a valid result of each of the three kinds is held in 26 ways and written with 25 renderings, 1950
+  combinations. The renderings are `repr`, `str`, `ascii`, an f-string, `format`, the `%` operator, `print`,
+  `pprint`, `reprlib`, `logging`, a traceback with local variables, the message of a failed assertion,
+  `json.dumps` with `str`, `repr`, `vars` and the instance dictionary as its `default`, `vars`,
+  `dataclasses.asdict` and `astuple`, `inspect.getmembers`, a walk of every attribute, a walk of what the
+  garbage collector reaches, `pickle` with every protocol, `__reduce_ex__`, and a shallow and a deep copy. In
+  none of them is a claim value, a claim name, an identifier of the issuer or of the holder, the key of the
+  holder, the identifier of the credential or the document found, as text, as the `repr` of its bytes, as
+  hexadecimal digits, as decimal numbers or as Base64. A control shows that the search finds each of them in
+  every rendering of a value that does not hide them, and in the verified data and the document a result
+  hands out.
 - Threads: 16 threads run every case 6 times at the same moment, 12096 calls of which 3552 are status list
   checks, and each document is compared. Another test starts a new interpreter 5 times, in which 16 threads
   import the package and check a status list as their first act.

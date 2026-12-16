@@ -27,13 +27,12 @@ import java.util.Optional;
  *
  * <p>A result cannot be changed and can be shared between threads.
  *
- * <p>A result is safe to log: {@link #toString()} gives the name of this class, {@link #valid()},
- * {@link #error()} and {@link #errorCode()}, and nothing of the credential.
+ * <p>A result is safe to print and to serialize: {@link #toString()} gives the name of this class,
+ * {@link #valid()}, {@link #error()} and {@link #errorCode()}, and no field of the result leads to the
+ * credential, see {@link VerificationResult}. The credential itself, which {@link #credential()} gives, is not safe
+ * to log: its fields hold what it discloses.
  */
 public final class CredentialResult extends VerificationResult {
-    /** What the credential says, or null when the result is not valid. */
-    private final Credential credential;
-
     /**
      * Creates the result of a credential.
      *
@@ -53,9 +52,7 @@ public final class CredentialResult extends VerificationResult {
         byte[] json,
         String jsonText,
         Credential credential) {
-        super(valid, error, errorCode, message, json, jsonText);
-
-        this.credential = credential;
+        super(valid, error, errorCode, message, json, jsonText, credential);
     }
 
     /**
@@ -65,6 +62,6 @@ public final class CredentialResult extends VerificationResult {
      *     the library refused. Never null.
      */
     public Optional<Credential> credential() {
-        return Optional.ofNullable(credential);
+        return Optional.ofNullable((Credential) verified());
     }
 }

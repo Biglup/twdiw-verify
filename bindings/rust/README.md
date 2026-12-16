@@ -272,6 +272,38 @@ that, so read `json()` first when it is needed.
 
 Every type is `Clone`, `Debug`, `PartialEq`, `Send` and `Sync`.
 
+**Logging.** A result is safe to print. What it gives through `json()`, `json_text()`, `credential()`,
+`presentation()`, `into_credential()` and `into_presentation()` is not.
+
+In Rust, data leaves a value through its `Debug`, which `{:?}`, `{:#?}`, `dbg!`, `assert_eq!`, `unwrap` on an
+`Err` and the logging macros use, through its `Display` and through its public fields. The crate has no
+serialization, and the language has no reflection. What is guaranteed for a result, and tested for each of
+the three kinds:
+
+- **`Debug`.** The three result types implement it by hand. It writes the type, the validity, the name of the
+  result code and the result code, and two dots for what is left out, such as
+  `CredentialResult { valid: false, error: "TWDIW_ERROR_INVALID_SIGNATURE", error_code: 6, .. }`, with every
+  flag: `{:?}`, `{:#?}`, `{:x?}` and a width or a precision.
+- **`Display`.** `{}` and `to_string()` give the same without the quotation marks and the dots:
+  `CredentialResult { valid: false, error: TWDIW_ERROR_INVALID_SIGNATURE, error_code: 6 }`.
+- **No public field.** A result has none, and the type that holds the document inside the crate has no
+  `Debug` at all, so a derived one cannot print it by accident.
+- **In every nesting.** A value that holds a result prints it through the `Debug` of the result: a reference,
+  a `Box`, an `Rc`, an `Arc`, a `Mutex`, an `Option`, a `Result`, a `Vec`, an array, a tuple, a `HashMap`, a
+  `BTreeMap`, and a struct or an enum of the caller with a derived `Debug`. A clone of a result prints as the
+  result does.
+- **A failed `assert_eq!` shows less.** Two results that differ only in what they disclose are not equal, and
+  an `assert_eq!` on them fails with the same text printed for both sides, because `Debug` is redacting.
+  Compare what `json()` gives to see the difference.
+
+What is not guaranteed:
+
+- `Credential`, `Presentation`, `Claim`, `StatusEntry` and `Value` derive `Debug`, and they are what the
+  caller asked for. Printing one of them, or the bytes and the text `json()` and `json_text()` give, writes
+  everything in it: the claims, the identifiers of the issuer and of the holder, and the key of the holder.
+  Only results are safe to log.
+- Code that reads the memory of a value with `unsafe`, a debugger and a memory dump find what a result holds.
+
 **Claims.** `claims()` keeps the order of the disclosures in the credential. Each `Claim` has `name()`,
 `value()` and `raw_value()`. `raw_value()` is the JSON text of the value as the issuer wrote it, but for the
 white space outside its strings. `value()` is that text read into a `Value`, an enum of the crate with the
@@ -470,6 +502,12 @@ allocations follow the rule of every Rust program: when one of them fails, the p
 - The defects: a call that writes no document, a length beyond the buffer, a document the library never
   writes and an initialization that fails each give `Error::Internal`. The C library does none of these, so
   the tests put a stand-in in its place inside the crate.
+- Logging: a valid result of each of the three kinds is held in 16 ways and printed with 9 renderings of
+  `Debug`, 432 combinations, and in 5 ways with 4 renderings of `Display`, 60 more. In none of them is a claim
+  value, a claim name, an identifier of the issuer or of the holder, the key of the holder, the identifier of
+  the credential or the document found, as text, as escaped text, as decimal numbers or as hexadecimal
+  digits. Base64 is not searched for, because nothing in the standard library writes it. A control shows that
+  the search finds each of them in every rendering of a credential, of a text and of its bytes.
 - Threads: 16 threads run every case 6 times at the same moment, 12096 calls of which 3552 are status list
   checks, and each document is compared. Another test, alone in its program, starts 16 threads whose first
   act is to check a status list, and compares each document.

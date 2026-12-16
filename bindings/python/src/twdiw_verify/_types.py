@@ -20,8 +20,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Dict, List, Union
+import weakref
+from dataclasses import FrozenInstanceError, dataclass
+from typing import Dict, List, NoReturn, Union, final
 
 JsonValue = Union[None, bool, int, float, str, List["JsonValue"], Dict[str, "JsonValue"]]
 """A JSON value as the JSON reader of the language keeps it."""
@@ -38,6 +39,9 @@ received from the network. Neither is normalized or repaired.
 @dataclass(frozen=True)
 class Claim:
     """One claim a credential discloses.
+
+    It is plain data: printing, logging or serializing it writes the name and the value of the
+    claim.
 
     Attributes:
         name: The name of the claim.
@@ -75,6 +79,10 @@ class StatusEntry:
 class Credential:
     """What a verified credential says.
 
+    It is plain data, and it is what the caller asked for: printing, logging or serializing a
+    Credential writes everything in it, which is every claim, the identifiers of the issuer and
+    of the holder and the key of the holder. Only a result is safe to log, see CredentialResult.
+
     Attributes:
         issuer: The identifier of the issuer. Whether the issuer is trusted is for the caller
             to decide.
@@ -108,6 +116,11 @@ class Credential:
 class Presentation:
     """What a verified presentation says.
 
+    It is plain data, and it is what the caller asked for: printing, logging or serializing a
+    Presentation writes everything in it, which is the identifier and the key of the holder, the
+    audience, the nonce and every credential with its claims. Only a result is safe to log, see
+    PresentationResult.
+
     Attributes:
         holder: The identifier of the holder that signed the presentation.
         audience: The audience the presentation was made for.
@@ -131,9 +144,26 @@ class Presentation:
     credentials: tuple[Credential, ...]
 
 
-@dataclass(frozen=True)
+_VAULT: weakref.WeakKeyDictionary[Outcome, tuple[bytes, object]] = weakref.WeakKeyDictionary()
+"""What each result keeps out of its own attributes: the document and the verified data.
+
+The table is keyed by the result and lets go of an entry when the result is collected. Nothing
+a result refers to leads here, so code that reads the attributes of a result, as printers,
+serializers and object walkers do, does not find what a credential discloses.
+"""
+
+
 class Outcome:
-    """The members every result starts with.
+    """What every result carries: the validity, the result code with its name and message, and the document.
+
+    A result is safe to print, to log and to serialize. Its attributes are valid, error,
+    error_code and message, and none of them holds anything a credential discloses. What a
+    credential discloses is handed out by methods only: json, json_text and the method of each
+    kind of result that gives the verified data. What those methods give is not safe to print.
+
+    A result cannot be changed and can be shared between threads. Two results are equal only
+    when they are the same object. copy.copy and copy.deepcopy give the result itself, and a
+    result cannot be pickled, because a pickle would carry the document.
 
     Attributes:
         valid: Whether the check succeeded. It is True only when the result code is
@@ -143,49 +173,228 @@ class Outcome:
         error_code: The result code as a number.
         message: A sentence that describes the result code. It is for people and may be
             reworded.
-        json: The JSON document exactly as the library wrote it, as its UTF-8 bytes. Every
-            binding of the library gives the same document for the same input, byte for byte.
     """
 
     valid: bool
     error: str
     error_code: int
     message: str
-    json: bytes
 
-    @property
+    def __init__(
+        self, *, valid: bool, error: str, error_code: int, message: str, json: bytes, verified: object = None
+    ) -> None:
+        """Creates a result.
+
+        Args:
+            valid: Whether the check succeeded.
+            error: The name of the result code.
+            error_code: The result code as a number.
+            message: A sentence that describes the result code.
+            json: The document exactly as the library wrote it.
+            verified: The verified data, or None when there is none.
+        """
+        object.__setattr__(self, "valid", valid)
+        object.__setattr__(self, "error", error)
+        object.__setattr__(self, "error_code", error_code)
+        object.__setattr__(self, "message", message)
+
+        _VAULT[self] = (json, verified)
+
+    def json(self) -> bytes:
+        """Gets the JSON document exactly as the library wrote it, as its UTF-8 bytes.
+
+        Returns:
+            The document. Every binding of the library gives the same document for the same
+            input, byte for byte. The document of a valid result holds everything that was
+            verified, so printing or logging it writes that out.
+        """
+        return _VAULT[self][0]
+
     def json_text(self) -> str:
-        """The JSON document as a str: the bytes of json, decoded as the UTF-8 they are."""
-        return self.json.decode("utf-8")
+        """Gets the JSON document as a str: the bytes json gives, decoded as the UTF-8 they are.
+
+        Returns:
+            The document, which is no safer to print than its bytes.
+        """
+        return self.json().decode("utf-8")
+
+    def _verified(self) -> object:
+        """Gets the verified data of the result.
+
+        Returns:
+            The verified data, or None when the result is not valid or its kind has none.
+        """
+        return _VAULT[self][1]
+
+    def __repr__(self) -> str:
+        """Gives a text that is safe to log.
+
+        Returns:
+            The type, the validity, the name of the result code and the result code, such as
+            CredentialResult(valid=False, error='TWDIW_ERROR_INVALID_SIGNATURE', error_code=6).
+            It never holds the document, a claim, an identifier of an issuer or of a holder,
+            or a key.
+        """
+        return f"{type(self).__name__}(valid={self.valid!r}, error={self.error!r}, error_code={self.error_code!r})"
+
+    def __str__(self) -> str:
+        """Gives the text repr gives.
+
+        Returns:
+            The type, the validity, the name of the result code and the result code.
+        """
+        return repr(self)
+
+    def __format__(self, format_spec: str) -> str:
+        """Formats the text repr gives, as a str is formatted.
+
+        Args:
+            format_spec: A format of str, such as a width.
+
+        Returns:
+            The formatted text.
+        """
+        return format(repr(self), format_spec)
+
+    def __setattr__(self, name: str, value: object) -> NoReturn:
+        """Refuses to change the result.
+
+        Args:
+            name: The name of the attribute.
+            value: The value that is not set.
+
+        Raises:
+            dataclasses.FrozenInstanceError: Always.
+        """
+        raise FrozenInstanceError(f"cannot assign to field {name!r}")
+
+    def __delattr__(self, name: str) -> NoReturn:
+        """Refuses to change the result.
+
+        Args:
+            name: The name of the attribute.
+
+        Raises:
+            dataclasses.FrozenInstanceError: Always.
+        """
+        raise FrozenInstanceError(f"cannot delete field {name!r}")
+
+    def __copy__(self) -> Outcome:
+        """Gives the result itself, which cannot be changed and so needs no copy.
+
+        Returns:
+            This result.
+        """
+        return self
+
+    def __deepcopy__(self, memo: dict[int, object]) -> Outcome:
+        """Gives the result itself, which cannot be changed and so needs no copy.
+
+        Args:
+            memo: The copies made so far, which are not read.
+
+        Returns:
+            This result.
+        """
+        return self
+
+    def __reduce__(self) -> NoReturn:
+        """Refuses to pickle the result.
+
+        A pickle would carry the document, which holds everything a credential discloses, to
+        wherever pickles are stored or sent.
+
+        Raises:
+            TypeError: Always.
+        """
+        raise TypeError(
+            f"A {type(self).__name__} cannot be pickled, because a pickle would carry what its document discloses. "
+            "Pickle what json() gives to store the document on purpose."
+        )
 
 
-@dataclass(frozen=True)
+@final
 class CredentialResult(Outcome):
     """The result of verify_credential.
 
-    Attributes:
-        credential: What the credential says when valid is True, and None otherwise: a result
-            holds nothing from a text the library refused.
+    The result is safe to print, to log and to serialize, see Outcome. What credential, json and
+    json_text give is not.
     """
 
-    credential: Credential | None
+    def __init__(
+        self, *, valid: bool, error: str, error_code: int, message: str, json: bytes, credential: Credential | None
+    ) -> None:
+        """Creates the result of a credential.
+
+        Args:
+            valid: Whether the check succeeded.
+            error: The name of the result code.
+            error_code: The result code as a number.
+            message: A sentence that describes the result code.
+            json: The document exactly as the library wrote it.
+            credential: What the credential says, or None when it was refused.
+        """
+        super().__init__(
+            valid=valid, error=error, error_code=error_code, message=message, json=json, verified=credential
+        )
+
+    def credential(self) -> Credential | None:
+        """Gets what the credential says.
+
+        Returns:
+            The verified credential when valid is True, and None otherwise: a result holds
+            nothing from a text the library refused. Every call gives the same object. Printing
+            or logging it writes the claims, the identifiers and the key of the holder.
+        """
+        verified = self._verified()
+
+        return verified if isinstance(verified, Credential) else None
 
 
-@dataclass(frozen=True)
+@final
 class PresentationResult(Outcome):
     """The result of verify_presentation.
 
-    Attributes:
-        presentation: What the presentation says when valid is True, and None otherwise: a
-            result holds nothing from a text the library refused.
+    The result is safe to print, to log and to serialize, see Outcome. What presentation, json
+    and json_text give is not.
     """
 
-    presentation: Presentation | None
+    def __init__(
+        self, *, valid: bool, error: str, error_code: int, message: str, json: bytes, presentation: Presentation | None
+    ) -> None:
+        """Creates the result of a presentation.
+
+        Args:
+            valid: Whether the check succeeded.
+            error: The name of the result code.
+            error_code: The result code as a number.
+            message: A sentence that describes the result code.
+            json: The document exactly as the library wrote it.
+            presentation: What the presentation says, or None when it was refused.
+        """
+        super().__init__(
+            valid=valid, error=error, error_code=error_code, message=message, json=json, verified=presentation
+        )
+
+    def presentation(self) -> Presentation | None:
+        """Gets what the presentation says.
+
+        Returns:
+            The verified presentation when valid is True, and None otherwise: a result holds
+            nothing from a text the library refused. Every call gives the same object. Printing
+            or logging it writes the identifiers, the key of the holder and every credential
+            with its claims.
+        """
+        verified = self._verified()
+
+        return verified if isinstance(verified, Presentation) else None
 
 
-@dataclass(frozen=True)
+@final
 class StatusListResult(Outcome):
     """The result of check_status_list.
+
+    The result is safe to print, to log and to serialize in the way a CredentialResult is.
 
     Attributes:
         set: Whether the bit of the status entry is 1, which means revoked in a revocation
@@ -195,3 +404,18 @@ class StatusListResult(Outcome):
     """
 
     set: bool
+
+    def __init__(self, *, valid: bool, error: str, error_code: int, message: str, json: bytes, set: bool) -> None:
+        """Creates the result of a status list check.
+
+        Args:
+            valid: Whether the check succeeded.
+            error: The name of the result code.
+            error_code: The result code as a number.
+            message: A sentence that describes the result code.
+            json: The document exactly as the library wrote it.
+            set: Whether the bit of the status entry is 1.
+        """
+        super().__init__(valid=valid, error=error, error_code=error_code, message=message, json=json)
+
+        object.__setattr__(self, "set", set)

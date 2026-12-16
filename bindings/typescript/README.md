@@ -67,17 +67,20 @@ import { init, verifyCredential } from "@biglup/twdiw-verify";
 await init();
 
 const result = verifyCredential(credentialText, { now: Math.floor(Date.now() / 1000) });
+const credential = result.credential();
 
-if (result.valid) {
-  console.log(result.issuer, result.types, result.expiresAt);
+if (credential !== null) {
+  console.log(credential.issuer, credential.types, credential.expiresAt);
 
-  for (const claim of result.claims) {
+  for (const claim of credential.claims) {
     console.log(claim.name, claim.value, claim.rawValue);
   }
 } else {
   console.log(result.error, result.message);
 }
 ```
+
+`console.log(result)` is safe and `console.log(credential)` is not, see [Logging](#logging).
 
 ### A presentation
 
@@ -95,10 +98,8 @@ const result = verifyPresentation(presentationText, {
   now: Math.floor(Date.now() / 1000)
 });
 
-if (result.valid) {
-  for (const credential of result.credentials) {
-    console.log(credential.issuer, credential.claims);
-  }
+for (const credential of result.presentation()?.credentials ?? []) {
+  console.log(credential.issuer, credential.claims);
 }
 ```
 
@@ -141,27 +142,33 @@ Set. With a set, `keyId` chooses the key, and when it is left out the key id the
 
 ## Results
 
-Every result has `valid`, `error`, `errorCode`, `message` and `json`:
+Every result has these properties:
 
-| Member | Meaning |
-|--------|---------|
+| Property | Meaning |
+|----------|---------|
+| `type` | The kind of result: `CredentialResult`, `PresentationResult` or `StatusListResult`. It tells the results apart where a value can be any of them. |
 | `valid` | `true` only when the result code is `TWDIW_SUCCESS`. |
 | `error` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `errorCode` | The result code as a number. |
 | `message` | A sentence for people. It may be reworded. |
-| `json` | The JSON document exactly as the C library wrote it. Every binding gives the same document for the same input, byte for byte. |
 
-When `valid` is `false` a credential or a presentation result has no other member: nothing from a text the
-library refused is handed out. When it is `true` the result also has what the credential or the presentation
-says:
+A status list result also has `set`. Everything else is read through methods:
 
-- A credential has `issuer`, `subject`, `id`, `notBefore`, `expiresAt`, `types`, `schema`, `status`,
+| Method | Gives |
+|--------|-------|
+| `json()` | The JSON document exactly as the C library wrote it, as a string. Every binding gives the same document for the same input, byte for byte. |
+| `credential()` | Of a credential result: what the credential says, or `null` when `valid` is `false`. |
+| `presentation()` | Of a presentation result: what the presentation says, or `null` when `valid` is `false`. |
+
+Nothing from a text the library refused is handed out. What was verified is plain data:
+
+- A `Credential` has `issuer`, `subject`, `id`, `notBefore`, `expiresAt`, `types`, `schema`, `status`,
   `holderPublicKey` and `claims`.
-- A presentation has `holder`, `audience`, `nonce`, `id`, `notBefore`, `expiresAt`, `holderPublicKey` and
+- A `Presentation` has `holder`, `audience`, `nonce`, `id`, `notBefore`, `expiresAt`, `holderPublicKey` and
   `credentials`, an array of credentials with the members above.
 
 The types are exported: `CredentialResult`, `PresentationResult`, `StatusListResult` and the ones they are
-made of. TypeScript narrows a result once `valid` is tested.
+made of. The result classes are exported as types only: a result is made by the binding, and it is frozen.
 
 **Claims.** `claims` keeps the order of the disclosures in the credential. Each claim has `name`, `value` and
 `rawValue`. `rawValue` is the JSON text of the value as the issuer wrote it, but for the white space outside
@@ -173,6 +180,51 @@ only the last value is kept. Read `rawValue` when the value is needed exactly.
 not called, a `TypeError` for an argument of the wrong type and for a string that is not well-formed Unicode,
 and a `RangeError` for a time, a clock skew or an input limit out of range, for a text longer than the
 [input limit](#input-limit) and for memory that ran out.
+
+### Logging
+
+A result is safe to print and to serialize. What it gives through `json()`, `credential()` and
+`presentation()` is not.
+
+What is guaranteed for a result, and tested for each of the three kinds on Node 20.11.1 and Node 24:
+
+- **As text.** `String(result)`, a template literal and `toString()` give the kind, the validity, the name of
+  the result code and the result code, such as
+  `CredentialResult { valid: false, error: TWDIW_ERROR_INVALID_SIGNATURE, errorCode: 6 }`.
+- **`console.log` and `util.inspect`.** They print that same text. A result has the method Node asks an object
+  for its own text with, and Deno and Bun ask with the same name. With `customInspect: false` and
+  `showHidden: true` Node prints the properties of the table above and nothing else.
+- **`JSON.stringify`.** A result is written as
+  `{"type":"CredentialResult","valid":true,"error":"TWDIW_SUCCESS","error_code":0}`, with the names the
+  document of the library and the other bindings use. It is not that document. A logger that serializes its
+  arguments with `JSON.stringify` writes this.
+- **Enumeration and copies.** The document and the verified data are private fields of the class, written
+  with `#`. They are not properties, so `Object.keys`, `Object.entries`, `for..in`, `Reflect.ownKeys`, the
+  spread operator, `Object.assign`, `structuredClone` and the structured clone format of `node:v8` find the
+  properties of the table above and nothing else. A copy made that way has those properties and no methods.
+- **In every nesting.** All of this holds however a result is reached: in a property of an object or of an
+  `Error`, as its `cause`, in an array, a `Map`, a `Set`, a class, behind a getter, a `Proxy` or a `Promise`.
+
+What is not guaranteed:
+
+- `Credential`, `Presentation`, `Claim` and `StatusEntry` are plain objects, and they are what the caller
+  asked for. Printing, logging or serializing one of them, or the string `json()` gives, writes everything in
+  it: the claims, the identifiers of the issuer and of the holder, and the key of the holder. Only results
+  are safe to log.
+- A debugger shows private fields, and so does the console of the developer tools of a browser. Code that
+  calls the methods of the objects it is given gets what the methods give.
+- The inspection of Deno, of Bun and of browsers was not tested.
+
+The methods that hand out the document and the verified data read private fields, so they work on the result
+itself only. Called through a `Proxy` of a result they throw a `TypeError`, which is how the language guards
+private fields. Read what is needed from the result before it is wrapped by a library that makes proxies,
+such as a reactive store.
+
+**Why methods.** The properties of an object are what printers, loggers and serializers read, and a getter is
+a property: `util.inspect` shows its value when asked to, and code that walks the properties of an object and
+of its prototypes reads it. So what a credential discloses is behind methods, and a result is not a
+discriminated union with the fields of the credential on it. The result code keeps the name `error`, the one
+the document of the library uses.
 
 ## Time and text
 
@@ -256,13 +308,23 @@ that needed more than the whole stack would stop with a WebAssembly trap, which 
 ## Tests
 
 `npm test` runs every case of the [shared test data](../../testdata/README.md) through the binding, with its
-texts as strings and again as bytes, and compares the UTF-8 bytes of the `json` of each result with the
+texts as strings and again as bytes, and compares the UTF-8 bytes of the `json()` of each result with the
 expected document. Some of the cases hold the same text in two Unicode normalization forms, so a document
 that was normalized on the way does not pass, and one has a status list whose compressed data ends early,
 which takes the inflater through its `longjmp`. Then come the tests of the typed interface: the shape of the
 results, times beyond 32 bits and negative times, an audience and a nonce outside ASCII, strings that are not
 well-formed Unicode, bytes that are not UTF-8, the input limit, misuse, and repeated calls with a watch on the
 allocator of the module, which is also made to fail at every allocation of a call.
+
+The tests of [logging](#logging) take a valid result of each of the three kinds, hold it in 24 ways and write
+each with 15 renderings, 1080 combinations: `String`, a template literal, `JSON.stringify` plain, indented
+and with the replacer of a logger, `util.inspect` with its defaults, showing everything and without the
+custom inspection, `util.format`, the methods of a console, the message of a failed assertion, a walk of
+every property and prototype, enumeration, the structured clone format and the inspection of a structured
+clone. In none of them is a claim value, a claim name, an identifier of the issuer or of the holder, the key
+of the holder, the identifier of the credential or the document found, as text, as JSON, as hexadecimal
+digits, as decimal numbers or as Base64. A control shows that the search finds each of them in every
+rendering of a value that does not hide them, and in the verified data and the document a result hands out.
 
 ## License
 

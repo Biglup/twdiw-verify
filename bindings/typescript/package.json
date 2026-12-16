@@ -37,7 +37,7 @@
     "build": "npm run build:wasm && npm run build:ts",
     "typecheck": "tsc --noEmit",
     "pretest": "tsc -p tsconfig.tests.json",
-    "test": "node --test build/tests/manifest.test.js build/tests/api.test.js",
+    "test": "node --test build/tests/manifest.test.js build/tests/api.test.js build/tests/redaction.test.js",
     "prepack": "npm run build"
   },
   "devDependencies": {

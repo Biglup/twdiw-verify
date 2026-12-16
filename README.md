@@ -410,6 +410,7 @@ follow.
 | Rust | Available in [bindings/rust](bindings/rust): the library compiled into the crate when it is built, with no dependency at run time, for Rust 1.85 and newer. |
 | Java and Kotlin | Available in [bindings/java](bindings/java): the library compiled into a native library the jar carries, reached through JNI, with no dependency at run time, for Java 11 and newer. |
 | Go | Available in [bindings/go](bindings/go): the library compiled into the package by cgo when it is built, with no dependency outside the standard library, for Go 1.21 and newer. |
+| C# and .NET | Available in [bindings/dotnet](bindings/dotnet): the library compiled into a native library the package carries, reached through P/Invoke, with no dependency at run time, for .NET 8 and newer. |
 | Other languages | Planned. |
 
 ### From the command line

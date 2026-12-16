@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Biglup.TwdiwVerify</AssemblyName>
+    <RootNamespace>Biglup.TwdiwVerify</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Biglup.TwdiwVerify</PackageId>
+    <Authors>Biglup Labs</Authors>
+    <Company>Biglup Labs</Company>
+    <Copyright>Copyright 2026 Biglup Labs</Copyright>
+    <Description>Offline verifier for Taiwan Digital Identity Wallet (TWDIW) credentials, presentations and status lists. Unofficial. Carries the twdiw-verify C library as a native library.</Description>
+    <PackageTags>twdiw;sd-jwt;verifiable-credentials;digital-identity;taiwan</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/Biglup/twdiw-verify</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Biglup/twdiw-verify</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Biglup.TwdiwVerify.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <NativeLibraryFile Include="$(MSBuildThisFileDirectory)../../runtimes/*/native/*" />
+    <None Include="@(NativeLibraryFile)" Pack="true" PackagePath="runtimes/" Link="runtimes/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../../LICENSE" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="CheckNativeLibrary" BeforeTargets="BeforeBuild;GenerateNuspec">
+    <Error Condition="'@(NativeLibraryFile)' == ''" Text="The native library was not found under bindings/dotnet/runtimes. Run bindings/dotnet/build-native.sh first: it compiles the C sources of twdiw-verify and needs a C compiler." />
+  </Target>
+
+</Project>

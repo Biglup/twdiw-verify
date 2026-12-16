@@ -1,0 +1,109 @@
+name: .NET Binding
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'bindings/dotnet/**'
+      - 'lib/**'
+      - 'testdata/**'
+      - 'VERSION'
+      - '.github/workflows/binding-dotnet.yml'
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+    paths:
+      - 'bindings/dotnet/**'
+      - 'lib/**'
+      - 'testdata/**'
+      - 'VERSION'
+      - '.github/workflows/binding-dotnet.yml'
+jobs:
+  build_and_test:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dotnet: '8.0'
+            runtime_major: '8'
+            roll_forward: Minor
+          - dotnet: '10.0'
+            runtime_major: '10'
+            roll_forward: LatestMajor
+          - dotnet: '11.0'
+            runtime_major: '11'
+            roll_forward: LatestMajor
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    defaults:
+      run:
+        working-directory: bindings/dotnet
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Choose Where .NET Is Installed
+        working-directory: ${{ github.workspace }}
+        run: echo "DOTNET_INSTALL_DIR=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ matrix.dotnet }}.x
+
+      - name: Show The Versions
+        run: |
+          dotnet --info
+          gcc --version
+
+      - name: Check That Only The SDK Of The Matrix Is Used
+        run: dotnet --version | grep "^${{ matrix.dotnet }}\."
+
+      - name: Build The Native Library
+        run: ./build-native.sh
+
+      - name: Check That Only The Binding Layer Is Exported
+        run: |
+          nm -D --defined-only runtimes/linux-x64/native/libtwdiw_verify.so | awk '{print $3}' | tee "$RUNNER_TEMP/exports"
+          test "$(grep -c '^twdiw_simple_' "$RUNNER_TEMP/exports")" -eq 12
+          test "$(grep -vc '^twdiw_simple_' "$RUNNER_TEMP/exports")" -eq 0
+
+      - name: Restore In Locked Mode
+        run: dotnet restore --locked-mode --configfile NuGet.Config
+
+      - name: Build With Warnings As Errors
+        run: dotnet build --no-restore --configuration Release -warnaserror
+
+      - name: Check The Formatting
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Test
+        env:
+          DOTNET_ROLL_FORWARD: ${{ matrix.roll_forward }}
+          TWDIW_EXPECTED_RUNTIME_MAJOR: ${{ matrix.runtime_major }}
+        run: dotnet test --no-build --configuration Release
+
+      - name: Pack
+        run: >
+          dotnet pack src/Biglup.TwdiwVerify/Biglup.TwdiwVerify.csproj --no-build --configuration Release
+          --output "$RUNNER_TEMP/packages"
+
+      - name: Check What The Package Carries
+        run: |
+          unzip -l "$RUNNER_TEMP"/packages/Biglup.TwdiwVerify.*.nupkg | tee "$RUNNER_TEMP/content"
+          grep -q ' lib/net8.0/Biglup.TwdiwVerify.dll$' "$RUNNER_TEMP/content"
+          grep -q ' lib/net8.0/Biglup.TwdiwVerify.xml$' "$RUNNER_TEMP/content"
+          grep -q ' runtimes/linux-x64/native/libtwdiw_verify.so$' "$RUNNER_TEMP/content"
+          grep -q ' LICENSE$' "$RUNNER_TEMP/content"
+          grep -q ' THIRD-PARTY-NOTICES.md$' "$RUNNER_TEMP/content"
+
+      - name: Use The Package From A Program Away From The Checkout
+        run: ./consumer-check.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/consumer"
+
+      - name: Check That The Build Left The Checkout As It Was
+        run: |
+          git status --porcelain | tee "$RUNNER_TEMP/changes"
+          test ! -s "$RUNNER_TEMP/changes"

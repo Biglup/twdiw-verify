@@ -30,6 +30,14 @@ bindings/go/**/*.test
 bindings/go/**/*.out
 bindings/go/**/*.prof
 
+# .NET binding: build output, with the packages in it, the native library build-native.sh writes and the
+# results of the tests.
+bindings/dotnet/**/bin/
+bindings/dotnet/**/obj/
+bindings/dotnet/**/TestResults/
+bindings/dotnet/runtimes/
+bindings/dotnet/**/*.nupkg
+
 # Examples: the compiled TypeScript example and the databases the examples write.
 examples/typescript/dist/
 *.sqlite3

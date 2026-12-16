@@ -370,6 +370,7 @@ schema，以及狀態清單與金鑰的下載，仍由呼叫端負責，詳見[�
 | Rust | 已可使用，位於 [bindings/rust](bindings/rust)：建置 crate 時把本函式庫一併編譯進去，執行時沒有其他相依套件，可用於 Rust 1.85 以上的版本。 |
 | Java 與 Kotlin | 已可使用，位於 [bindings/java](bindings/java)：建置時把本函式庫編譯成原生函式庫並放進 jar，透過 JNI 呼叫，執行時沒有其他相依套件，可用於 Java 11 以上的版本。 |
 | Go | 已可使用，位於 [bindings/go](bindings/go)：建置套件時由 cgo 把本函式庫一併編譯進去，除了標準函式庫之外沒有其他相依套件，可用於 Go 1.21 以上的版本。 |
+| C# 與 .NET | 已可使用，位於 [bindings/dotnet](bindings/dotnet)：建置時把本函式庫編譯成原生函式庫並放進套件，透過 P/Invoke 呼叫，執行時沒有其他相依套件，可用於 .NET 8 以上的版本。 |
 | 其他語言 | 規劃中。 |
 
 ### 在命令列使用

@@ -18,16 +18,8 @@
  * limitations under the License.
  */
 
-import type {
-  Claim,
-  Credential,
-  CredentialResult,
-  JsonValue,
-  Outcome,
-  PresentationResult,
-  StatusEntry,
-  StatusListResult
-} from "./types.js";
+import { CredentialResult, PresentationResult, StatusListResult } from "./results.js";
+import type { Claim, Credential, JsonValue, Presentation, StatusEntry } from "./types.js";
 
 /**
  * The members of a JSON object of a document: for each name, the JSON text of its value.
@@ -170,19 +162,27 @@ function getTime(members: Members, name: string): bigint {
 }
 
 /**
+ * The members every document starts with.
+ */
+interface Outcome {
+  valid: boolean;
+  error: string;
+  errorCode: number;
+  message: string;
+}
+
+/**
  * Reads the members every document starts with.
  *
- * @param json The document.
  * @param members The members of the document.
  * @returns The outcome.
  */
-function readOutcome(json: string, members: Members): Outcome {
+function readOutcome(members: Members): Outcome {
   return {
     valid: getValue<boolean>(members, "valid"),
     error: getValue<string>(members, "error"),
     errorCode: getValue<number>(members, "error_code"),
-    message: getValue<string>(members, "message"),
-    json
+    message: getValue<string>(members, "message")
   };
 }
 
@@ -224,39 +224,13 @@ function readCredential(members: Members): Credential {
 }
 
 /**
- * Reads the document the library writes for a credential.
+ * Reads the members of a presentation.
  *
- * @param json The document.
- * @returns The typed result.
+ * @param members The members of the document of a presentation.
+ * @returns The presentation.
  */
-export function readCredentialDocument(json: string): CredentialResult {
-  const members = readMembers(json);
-  const outcome = readOutcome(json, members);
-
-  if (!outcome.valid) {
-    return { ...outcome, valid: false };
-  }
-
-  return { ...outcome, valid: true, ...readCredential(members) };
-}
-
-/**
- * Reads the document the library writes for a presentation.
- *
- * @param json The document.
- * @returns The typed result.
- */
-export function readPresentationDocument(json: string): PresentationResult {
-  const members = readMembers(json);
-  const outcome = readOutcome(json, members);
-
-  if (!outcome.valid) {
-    return { ...outcome, valid: false };
-  }
-
+function readPresentation(members: Members): Presentation {
   return {
-    ...outcome,
-    valid: true,
     holder: getValue<string>(members, "holder"),
     audience: getValue<string>(members, "audience"),
     nonce: getValue<string>(members, "nonce"),
@@ -269,6 +243,32 @@ export function readPresentationDocument(json: string): PresentationResult {
 }
 
 /**
+ * Reads the document the library writes for a credential.
+ *
+ * @param json The document.
+ * @returns The typed result, which holds the credential only when it verified.
+ */
+export function readCredentialDocument(json: string): CredentialResult {
+  const members = readMembers(json);
+  const { valid, error, errorCode, message } = readOutcome(members);
+
+  return new CredentialResult(json, valid, error, errorCode, message, valid ? readCredential(members) : null);
+}
+
+/**
+ * Reads the document the library writes for a presentation.
+ *
+ * @param json The document.
+ * @returns The typed result, which holds the presentation only when it verified.
+ */
+export function readPresentationDocument(json: string): PresentationResult {
+  const members = readMembers(json);
+  const { valid, error, errorCode, message } = readOutcome(members);
+
+  return new PresentationResult(json, valid, error, errorCode, message, valid ? readPresentation(members) : null);
+}
+
+/**
  * Reads the document the library writes for a status list check.
  *
  * @param json The document.
@@ -276,6 +276,7 @@ export function readPresentationDocument(json: string): PresentationResult {
  */
 export function readStatusListDocument(json: string): StatusListResult {
   const members = readMembers(json);
+  const { valid, error, errorCode, message } = readOutcome(members);
 
-  return { ...readOutcome(json, members), set: getValue<boolean>(members, "set") };
+  return new StatusListResult(json, valid, error, errorCode, message, getValue<boolean>(members, "set"));
 }

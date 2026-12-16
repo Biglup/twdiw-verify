@@ -40,9 +40,9 @@ import { asBytes, getCase, readBytes, readValue, runCase } from "./testdata.js";
 const NOW = 1781000000;
 
 /**
- * The members a result has when the check failed.
+ * The properties every result has. The document and the verified data are not among them.
  */
-const FAILURE_MEMBERS = ["valid", "error", "errorCode", "message", "json"];
+const RESULT_MEMBERS = ["type", "valid", "error", "errorCode", "message"];
 
 /**
  * Number of times the calls are repeated to look for memory that is not released.
@@ -331,26 +331,29 @@ describe("init", () => {
 describe("verifyCredential", () => {
   it("gives what a valid credential says", () => {
     const result = verifyCredential(readValue("inputs/credential.txt"), { now: NOW });
+    const credential = result.credential();
 
     assert.equal(result.valid, true);
-    assert.ok(result.valid);
     assert.equal(result.error, "TWDIW_SUCCESS");
     assert.equal(result.errorCode, 0);
     assert.equal(result.message, "Successful operation.");
-    assert.equal(result.json, readValue("expected/credential_valid.json"));
-    assert.match(result.issuer, /^did:key:z/);
-    assert.match(result.subject, /^did:key:z/);
-    assert.equal(result.id, "https://issuer.example/api/credential/00000000-0000-4000-8000-000000000001");
-    assert.equal(result.notBefore, 1767225600n);
-    assert.equal(result.expiresAt, 1798761599n);
-    assert.deepEqual(result.types, ["VerifiableCredential", "ExampleMemberCredential"]);
-    assert.equal(result.schema, "https://issuer.example/api/schema/ExampleMemberCredential");
-    assert.deepEqual(result.status, [
+    assert.equal(result.json(), readValue("expected/credential_valid.json"));
+    assert.deepEqual(Object.keys(result), RESULT_MEMBERS);
+    assert.ok(credential !== null);
+    assert.equal(result.credential(), credential);
+    assert.match(credential.issuer, /^did:key:z/);
+    assert.match(credential.subject, /^did:key:z/);
+    assert.equal(credential.id, "https://issuer.example/api/credential/00000000-0000-4000-8000-000000000001");
+    assert.equal(credential.notBefore, 1767225600n);
+    assert.equal(credential.expiresAt, 1798761599n);
+    assert.deepEqual(credential.types, ["VerifiableCredential", "ExampleMemberCredential"]);
+    assert.equal(credential.schema, "https://issuer.example/api/schema/ExampleMemberCredential");
+    assert.deepEqual(credential.status, [
       { list: "https://issuer.example/api/status-list/ExampleMemberCredential/r0", index: "7", purpose: "revocation" },
       { list: "https://issuer.example/api/status-list/ExampleMemberCredential/s0", index: "7", purpose: "suspension" }
     ]);
-    assert.match(result.holderPublicKey, /^[0-9a-f]{128}$/);
-    assert.deepEqual(result.claims, [
+    assert.match(credential.holderPublicKey, /^[0-9a-f]{128}$/);
+    assert.deepEqual(credential.claims, [
       { name: "name", value: "王小明", rawValue: '"王小明"' },
       { name: "memberId", value: "A000000001", rawValue: '"A000000001"' },
       { name: "level", value: "gold", rawValue: '"gold"' }
@@ -364,8 +367,9 @@ describe("verifyCredential", () => {
     assert.equal(result.error, "TWDIW_ERROR_EXPIRED");
     assert.equal(typeof result.errorCode, "number");
     assert.notEqual(result.errorCode, 0);
-    assert.equal(JSON.parse(result.json).error_code, result.errorCode);
-    assert.deepEqual(Object.keys(result), FAILURE_MEMBERS);
+    assert.equal((JSON.parse(result.json()) as { error_code: number }).error_code, result.errorCode);
+    assert.equal(result.credential(), null);
+    assert.deepEqual(Object.keys(result), RESULT_MEMBERS);
   });
 
   it("refuses text that is not a credential with a result, not an exception", () => {
@@ -373,16 +377,19 @@ describe("verifyCredential", () => {
       const result = verifyCredential(text, { now: NOW });
 
       assert.equal(result.valid, false);
-      assert.deepEqual(Object.keys(result), FAILURE_MEMBERS);
+      assert.equal(result.credential(), null);
+      assert.deepEqual(Object.keys(result), RESULT_MEMBERS);
     }
   });
 
   it("keeps the value of a claim as text as well as parsed", () => {
     const result = verifyCredential(readValue("inputs/credential-claim-white-space.txt"), { now: NOW });
+    const credential = result.credential();
+    const json = result.json();
 
-    assert.ok(result.valid);
+    assert.ok(credential !== null);
 
-    const claims = new Map(result.claims.map((claim) => [claim.name, claim]));
+    const claims = new Map(credential.claims.map((claim) => [claim.name, claim]));
     const numbers = claims.get("numbers");
     const repeatedNames = claims.get("repeatedNames");
 
@@ -396,17 +403,20 @@ describe("verifyCredential", () => {
     assert.equal(claims.get("emptyArray")?.rawValue, "[]");
     assert.equal(claims.get("literal")?.value, true);
     assert.equal(
-      result.claims.map((claim) => `{"name":${JSON.stringify(claim.name)},"value":${claim.rawValue}}`).join(","),
-      result.json.slice(result.json.indexOf('"claims":[') + 10, -2)
+      credential.claims.map((claim) => `{"name":${JSON.stringify(claim.name)},"value":${claim.rawValue}}`).join(","),
+      json.slice(json.indexOf('"claims":[') + 10, -2)
     );
   });
 
   it("gives a time beyond 2^53 in full", () => {
     const result = runCase(getCase("credential_largest_expiry"));
 
-    assert.ok(result.valid && "expiresAt" in result);
-    assert.equal(result.expiresAt, 9223372036854775807n);
-    assert.equal(result.notBefore, 1767225600n);
+    assert.ok(result.type === "CredentialResult");
+
+    const credential = result.credential();
+
+    assert.equal(credential?.expiresAt, 9223372036854775807n);
+    assert.equal(credential?.notBefore, 1767225600n);
   });
 
   it("hands a time beyond 32 bits to the library unchanged", () => {
@@ -449,9 +459,9 @@ describe("verifyCredential", () => {
     const text = readValue("inputs/credential-far-future.txt");
     const expected = verifyCredential(text, { now: Math.floor(Date.now() / 1000) });
 
-    assert.equal(verifyCredential(text).json, expected.json);
-    assert.equal(verifyCredential(text, {}).json, expected.json);
-    assert.equal(verifyCredential(text, { now: undefined, clockSkew: undefined }).json, expected.json);
+    assert.equal(verifyCredential(text).json(), expected.json());
+    assert.equal(verifyCredential(text, {}).json(), expected.json());
+    assert.equal(verifyCredential(text, { now: undefined, clockSkew: undefined }).json(), expected.json());
   });
 
   it("throws when it is misused", () => {
@@ -483,22 +493,26 @@ describe("verifyCredential", () => {
 describe("verifyPresentation", () => {
   it("gives what a valid presentation says", () => {
     const result = verifyPresentation(readValue("inputs/presentation.txt"), presentationOptions());
+    const presentation = result.presentation();
 
-    assert.ok(result.valid);
-    assert.equal(result.json, readValue("expected/presentation_valid.json"));
-    assert.match(result.holder, /^did:key:z/);
-    assert.equal(result.audience, "https://verifier.example/api/oidvp/response");
-    assert.equal(result.nonce, "n-0S6_WzA2Mj");
-    assert.equal(typeof result.id, "string");
-    assert.equal(typeof result.notBefore, "bigint");
-    assert.equal(typeof result.expiresAt, "bigint");
-    assert.match(result.holderPublicKey, /^[0-9a-f]{128}$/);
-    assert.equal(result.credentials.length, 1);
+    assert.equal(result.valid, true);
+    assert.equal(result.json(), readValue("expected/presentation_valid.json"));
+    assert.deepEqual(Object.keys(result), RESULT_MEMBERS);
+    assert.ok(presentation !== null);
+    assert.equal(result.presentation(), presentation);
+    assert.match(presentation.holder, /^did:key:z/);
+    assert.equal(presentation.audience, "https://verifier.example/api/oidvp/response");
+    assert.equal(presentation.nonce, "n-0S6_WzA2Mj");
+    assert.equal(typeof presentation.id, "string");
+    assert.equal(typeof presentation.notBefore, "bigint");
+    assert.equal(typeof presentation.expiresAt, "bigint");
+    assert.match(presentation.holderPublicKey, /^[0-9a-f]{128}$/);
+    assert.equal(presentation.credentials.length, 1);
 
-    const credential = result.credentials[0];
+    const credential = presentation.credentials[0];
 
     assert.match(credential?.issuer ?? "", /^did:key:z/);
-    assert.equal(credential?.holderPublicKey, result.holderPublicKey);
+    assert.equal(credential?.holderPublicKey, presentation.holderPublicKey);
     assert.equal(typeof credential?.expiresAt, "bigint");
     assert.equal(Array.isArray(credential?.claims), true);
     assert.equal("valid" in (credential ?? {}), false);
@@ -508,12 +522,12 @@ describe("verifyPresentation", () => {
     const most = runCase(getCase("presentation_most_credentials"));
     const values = runCase(getCase("presentation_claim_white_space"));
 
-    assert.ok(most.valid && "credentials" in most);
-    assert.equal(most.credentials.length, 16);
-    assert.ok(values.valid && "credentials" in values);
+    assert.ok(most.type === "PresentationResult" && values.type === "PresentationResult");
+    assert.equal(most.presentation()?.credentials.length, 16);
     assert.equal(
-      values.credentials
-        .flatMap((credential) => credential.claims)
+      values
+        .presentation()
+        ?.credentials.flatMap((credential) => credential.claims)
         .find((claim) => claim.name === "numbers")?.rawValue,
       "[1e999,-0,1.0E+2,0.10000000000000000000000000001,123456789012345678901234567890,-1E-400]"
     );
@@ -528,9 +542,9 @@ describe("verifyPresentation", () => {
 
     assert.notEqual(new TextEncoder().encode(audience).length, audience.length);
     assert.notEqual(new TextEncoder().encode(nonce).length, nonce.length);
-    assert.ok(result.valid);
-    assert.equal(result.audience, audience);
-    assert.equal(result.nonce, nonce);
+    assert.equal(result.valid, true);
+    assert.equal(result.presentation()?.audience, audience);
+    assert.equal(result.presentation()?.nonce, nonce);
     assert.equal(
       verifyPresentation(text, { audience: audience.normalize("NFD"), nonce, now: item.now }).error,
       "TWDIW_ERROR_AUDIENCE_MISMATCH"
@@ -569,7 +583,7 @@ describe("verifyPresentation", () => {
     assert.equal(verifyPresentation(text, { ...options, now: BigInt(NOW) + 2n ** 32n }).error, "TWDIW_ERROR_EXPIRED");
     assert.equal(verifyPresentation(text, { ...options, now: -1 }).error, "TWDIW_ERROR_INVALID_ARGUMENT");
     assert.equal(verifyPresentation(text, { ...options, now: -1n }).error, "TWDIW_ERROR_INVALID_ARGUMENT");
-    assert.deepEqual(Object.keys(verifyPresentation(text, { ...options, now: -1 })), FAILURE_MEMBERS);
+    assert.deepEqual(Object.keys(verifyPresentation(text, { ...options, now: -1 })), RESULT_MEMBERS);
   });
 
   it("throws when it is misused", () => {
@@ -594,17 +608,14 @@ describe("checkStatusList", () => {
     const clear = checkStatusList(statusListArguments());
     const set = checkStatusList({ ...statusListArguments(), list: readValue("inputs/status-list-revocation-set.json") });
 
-    assert.deepEqual(clear, {
-      valid: true,
-      error: "TWDIW_SUCCESS",
-      errorCode: 0,
-      message: "Successful operation.",
-      json: readValue("expected/status_list_clear.json"),
-      set: false
-    });
+    assert.deepEqual(
+      { ...clear },
+      { type: "StatusListResult", valid: true, error: "TWDIW_SUCCESS", errorCode: 0, message: "Successful operation.", set: false }
+    );
+    assert.equal(clear.json(), readValue("expected/status_list_clear.json"));
     assert.equal(set.valid, true);
     assert.equal(set.set, true);
-    assert.equal(set.json, readValue("expected/status_list_set.json"));
+    assert.equal(set.json(), readValue("expected/status_list_set.json"));
   });
 
   it("takes the key id as given or from the list, and an empty one as given", () => {
@@ -634,7 +645,7 @@ describe("checkStatusList", () => {
     for (const result of refused) {
       assert.equal(result.valid, false);
       assert.equal(result.set, true);
-      assert.deepEqual(Object.keys(result), [...FAILURE_MEMBERS, "set"]);
+      assert.deepEqual(Object.keys(result), [...RESULT_MEMBERS, "set"]);
     }
 
     assert.equal(refused[6]?.error, "TWDIW_ERROR_INVALID_ARGUMENT");
@@ -868,9 +879,9 @@ describe("a text given as bytes", () => {
 
     padded.set(credential, 8);
 
-    assert.equal(verifyCredential(credential, { now: NOW }).json, expected);
-    assert.equal(verifyCredential(new Uint8Array(credential), { now: NOW }).json, expected);
-    assert.equal(verifyCredential(padded.subarray(8, 8 + credential.length), { now: NOW }).json, expected);
+    assert.equal(verifyCredential(credential, { now: NOW }).json(), expected);
+    assert.equal(verifyCredential(new Uint8Array(credential), { now: NOW }).json(), expected);
+    assert.equal(verifyCredential(padded.subarray(8, 8 + credential.length), { now: NOW }).json(), expected);
     assert.equal(verifyCredential(padded, { now: NOW }).valid, false);
     assert.equal(runCase(getCase("presentation_audience_and_nonce_outside_ascii"), NOW, asBytes).valid, true);
     assert.equal(runCase(getCase("status_list_key_named_by_the_list"), NOW, asBytes).valid, true);

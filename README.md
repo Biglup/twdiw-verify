@@ -409,6 +409,7 @@ follow.
 | Python | Available in [bindings/python](bindings/python): the library compiled into an extension module when the package is installed, for Python 3.10 and newer. |
 | Rust | Available in [bindings/rust](bindings/rust): the library compiled into the crate when it is built, with no dependency at run time, for Rust 1.85 and newer. |
 | Java and Kotlin | Available in [bindings/java](bindings/java): the library compiled into a native library the jar carries, reached through JNI, with no dependency at run time, for Java 11 and newer. |
+| Go | Available in [bindings/go](bindings/go): the library compiled into the package by cgo when it is built, with no dependency outside the standard library, for Go 1.21 and newer. |
 | Other languages | Planned. |
 
 ### From the command line

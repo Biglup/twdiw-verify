@@ -19,6 +19,11 @@ bindings/python/dist/
 bindings/rust/target/
 bindings/rust/vendor/
 
+# Java binding: build output, with the native library and the source bundle in it, and the copy of the C
+# sources and the test data an unpacked source bundle carries.
+bindings/java/target/
+bindings/java/vendor/
+
 # Examples: the compiled TypeScript example and the databases the examples write.
 examples/typescript/dist/
 *.sqlite3

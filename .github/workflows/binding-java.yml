@@ -1,0 +1,73 @@
+name: Java Binding
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'bindings/java/**'
+      - 'lib/**'
+      - 'testdata/**'
+      - 'VERSION'
+      - '.github/workflows/binding-java.yml'
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '*'
+    paths:
+      - 'bindings/java/**'
+      - 'lib/**'
+      - 'testdata/**'
+      - 'VERSION'
+      - '.github/workflows/binding-java.yml'
+jobs:
+  build_and_test:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['11', '25']
+    defaults:
+      run:
+        working-directory: bindings/java
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Show The Versions
+        run: |
+          java -version
+          mvn --version
+          gcc --version
+
+      - name: Build And Test
+        run: mvn -B verify
+
+      - name: Check That The Native Interface Checks Gave No Warning
+        run: |
+          if ls target/surefire-reports/*.dumpstream > /dev/null 2>&1; then
+            cat target/surefire-reports/*.dumpstream
+            exit 1
+          fi
+
+      - name: Make The Source Bundle
+        run: |
+          ./bundle-sources.sh
+          cp target/twdiw-verify-java-*-sources.tar.gz "$RUNNER_TEMP"
+
+      - name: Test The Source Bundle Away From The Checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir unpacked
+          tar -xzf twdiw-verify-java-*-sources.tar.gz -C unpacked --strip-components=1
+          cd unpacked
+          mvn -B verify
+          if ls target/surefire-reports/*.dumpstream > /dev/null 2>&1; then
+            cat target/surefire-reports/*.dumpstream
+            exit 1
+          fi

@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 Biglup Labs
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+  Builds the Java binding of twdiw-verify.
+
+  The version is the one of the VERSION file at the root of the repository, which a test compares it with.
+
+  The Java compiler writes the header of the native methods to target/native/include. Once the classes are
+  compiled, build-native.sh compiles the C library and the shim into one shared library for the platform the
+  build runs on, writes it to target/native and copies it into target/classes, so that the jar carries it.
+
+  The C sources and the shared test data are read from the root of the repository, two folders up. A source
+  bundle made by bundle-sources.sh carries a copy of them in its vendor folder, and the vendored-sources
+  profile switches to that copy whenever the folder is there.
+
+  From Java 22 on, the native-access profile starts the tests with the option that tells the Java virtual
+  machine that loading a native library is intended. Older versions do not know the option.
+
+  The tests run twice. The first run has every test and finds the native library among the classes, as a
+  program finds it in the jar. The second run has the tests of the loader and of the shared test data, and
+  finds the native library on java.library.path. Both run with -Xcheck:jni.
+
+  The jar carries the license and the notices of the third-party material in META-INF, because it carries
+  that material in compiled form.
+
+  The entries of the jar all carry the time project.build.outputTimestamp sets and are written in a fixed
+  order, so building the same sources twice with the same JDK and C compiler gives the same jar byte for byte.
+
+  Nothing is published: there is no distributionManagement and no signing, and the deploy plugin is switched
+  off.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.biglup</groupId>
+  <artifactId>twdiw-verify</artifactId>
+  <version>0.1.0</version>
+  <packaging>jar</packaging>
+
+  <name>twdiw-verify</name>
+  <description>Offline verifier for Taiwan Digital Identity Wallet credentials, presentations and status lists. Unofficial.</description>
+  <url>https://github.com/Biglup/twdiw-verify/tree/main/bindings/java</url>
+  <inceptionYear>2026</inceptionYear>
+
+  <organization>
+    <name>Biglup Labs</name>
+  </organization>
+
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+
+  <scm>
+    <url>https://github.com/Biglup/twdiw-verify</url>
+  </scm>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
+    <maven.compiler.release>11</maven.compiler.release>
+    <twdiw.root>${project.basedir}/../..</twdiw.root>
+    <twdiw.native.directory>${project.build.directory}/native</twdiw.native.directory>
+    <twdiw.test.argLine>-Xcheck:jni</twdiw.test.argLine>
+    <junit.version>5.14.5</junit.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <resources>
+      <resource>
+        <directory>${project.basedir}</directory>
+        <targetPath>META-INF</targetPath>
+        <includes>
+          <include>LICENSE</include>
+          <include>THIRD-PARTY-NOTICES.md</include>
+        </includes>
+      </resource>
+    </resources>
+
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-clean-plugin</artifactId>
+          <version>3.5.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>3.5.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>3.16.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>exec-maven-plugin</artifactId>
+          <version>3.8.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>3.7.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>3.5.1</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-install-plugin</artifactId>
+          <version>3.2.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>3.2.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-site-plugin</artifactId>
+          <version>3.22.0</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <showWarnings>true</showWarnings>
+          <failOnWarning>true</failOnWarning>
+          <proc>none</proc>
+          <compilerArgs>
+            <arg>-Xlint:all</arg>
+            <arg>-Xdoclint:all</arg>
+            <arg>-h</arg>
+            <arg>${twdiw.native.directory}/include</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>build-native-library</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>bash</executable>
+              <arguments>
+                <argument>${project.basedir}/build-native.sh</argument>
+                <argument>${twdiw.root}</argument>
+                <argument>${java.home}</argument>
+                <argument>${twdiw.native.directory}/include</argument>
+                <argument>${twdiw.native.directory}</argument>
+                <argument>${project.build.outputDirectory}</argument>
+                <argument>${os.name}</argument>
+                <argument>${os.arch}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>${twdiw.test.argLine}</argLine>
+          <trimStackTrace>false</trimStackTrace>
+          <systemPropertyVariables>
+            <twdiw.verify.root>${twdiw.root}</twdiw.verify.root>
+            <twdiw.verify.version>${project.version}</twdiw.verify.version>
+            <twdiw.verify.bundled>true</twdiw.verify.bundled>
+          </systemPropertyVariables>
+        </configuration>
+        <executions>
+          <execution>
+            <id>library-path</id>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <argLine>${twdiw.test.argLine} -Djava.library.path=${twdiw.native.directory}</argLine>
+              <includes>
+                <include>NativeLibraryTest</include>
+                <include>ManifestTest</include>
+              </includes>
+              <systemPropertyVariables>
+                <twdiw.verify.bundled>false</twdiw.verify.bundled>
+              </systemPropertyVariables>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Automatic-Module-Name>io.biglup.twdiw.verify</Automatic-Module-Name>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>native-access</id>
+      <activation>
+        <jdk>[22,)</jdk>
+      </activation>
+      <properties>
+        <twdiw.test.argLine>-Xcheck:jni --enable-native-access=ALL-UNNAMED</twdiw.test.argLine>
+      </properties>
+    </profile>
+    <profile>
+      <id>vendored-sources</id>
+      <activation>
+        <file>
+          <exists>${project.basedir}/vendor/lib/include/twdiw/simple/simple.h</exists>
+        </file>
+      </activation>
+      <properties>
+        <twdiw.root>${project.basedir}/vendor</twdiw.root>
+      </properties>
+    </profile>
+  </profiles>
+</project>

@@ -8,6 +8,7 @@ none away: it hands the input to the C library and gives back what the library a
 | TypeScript and JavaScript | [typescript](typescript) | Available. Runs the library as WebAssembly in Node, browsers, Deno and Bun. |
 | Python | [python](python) | Available. Compiles the library into an extension module when the package is installed. |
 | Rust | [rust](rust) | Available. Compiles the library into the crate when it is built, with no dependency at run time. |
+| Java and Kotlin | [java](java) | Available. Compiles the library into a native library the jar carries, reached through JNI, with no dependency at run time. |
 
 Bindings for other languages are planned.
 

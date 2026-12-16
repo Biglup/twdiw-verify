@@ -54,6 +54,12 @@ it:
 The version is the one of the [VERSION](../../VERSION) file of the repository, which a test compares with the
 version in `pom.xml` and with the version the C library gives.
 
+Maven in this folder reads its settings from [.mvn/settings.xml](.mvn/settings.xml), which
+[.mvn/maven.config](.mvn/maven.config) passes as both the user and the global settings file. It sends every
+request to Maven Central and leaves out personal and machine-wide settings, so a mirror or a repository set
+there is not used. To use a mirror deliberately, pass your own settings file: `mvn -s my-settings.xml verify`.
+This needs Maven 3.9 or newer, which reads the paths in `.mvn/maven.config`.
+
 ### How the native library is built
 
 After the Java sources are compiled, Maven runs [build-native.sh](build-native.sh). The script compiles the

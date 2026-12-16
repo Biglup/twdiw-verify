@@ -85,7 +85,7 @@ network, is not known until someone tries.
 - It does not check whether an issuer is trusted and does not check revocation or suspension. A stored
   result that is valid says that the signatures, the validity periods, the holder binding, the audience and
   the nonce are right, see
-  [What is checked and what is not](../../README.md#what-is-checked-and-what-is-not). It does not say that
+  [What is checked and what is not](../../docs/integration.md#responsibilities). It does not say that
   the issuer is one to believe, and the example does not compare the credential with what it asked for.
 - It opens no connection of its own.
 - It has no authentication, no rate limit and no TLS. Whoever can reach it reads every stored result.

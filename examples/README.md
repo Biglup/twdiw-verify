@@ -23,7 +23,7 @@ its answer, and what stays to be done around it.
 - They are not registered with any trust registry.
 - They do not check whether an issuer is trusted and do not check revocation or suspension. The library
   leaves both to the caller, see
-  [What is checked and what is not](../README.md#what-is-checked-and-what-is-not), and the examples add
+  [What is checked and what is not](../docs/integration.md#responsibilities), and the examples add
   neither.
 - They open no connection of their own and bind to `127.0.0.1` unless told otherwise.
 - They have no authentication, no rate limit and no TLS.

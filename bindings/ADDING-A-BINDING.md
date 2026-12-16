@@ -429,7 +429,7 @@ Documentation
 - [ ] `bindings/<name>/README.md` has the sections of the other bindings: requirements, building, usage,
       results, logging, time and text, input limit, threads, memory, platforms, tests, license.
 - [ ] The README states what was run and what was not: versions, platforms, tools.
-- [ ] The table of [README.md](README.md) and the tables of the root `README.md` and `README.zh-TW.md` list
+- [ ] The table of [README.md](README.md) and the tables of the root `README.md` (Traditional Chinese) and `README.en.md` list
       the binding.
 
 ## 8. Updating the bindings when `simple.h` or the JSON shape changes
@@ -456,7 +456,7 @@ What changes together, in one pull request:
    | A size function changes. | Nothing, if the binding sizes its buffers from the helpers. Update the memory figures in each README. |
 
 4. **The documentation**: [README.md](README.md) if a rule or a convention changes, and the root `README.md`
-   and `README.zh-TW.md` where they describe the layer.
+   and `README.en.md` where they describe the layer.
 
 A binding that cannot be updated at the same time fails its manifest test, and its workflow runs because its
 path filters include `lib/**` and `testdata/**`. Do not relax a manifest comparison to get a green run: fix

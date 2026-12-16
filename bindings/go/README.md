@@ -1,6 +1,6 @@
 # twdiw-verify for Go
 
-Go binding of [twdiw-verify](../../README.md), the C library for verifying Taiwan Digital Identity Wallet
+Go binding of [twdiw-verify](../../README.en.md), the C library for verifying Taiwan Digital Identity Wallet
 (數位憑證皮夾) credentials. It carries the C library compiled in, so a credential that is accepted from C is
 accepted here, and one that is refused is refused with the same result code.
 
@@ -389,7 +389,7 @@ and goroutines that only read it can share it.
 ## What is checked and what is not
 
 The checks are the ones of the C library, see
-[What is checked and what is not](../../README.md#what-is-checked-and-what-is-not). In short, for a credential:
+[What is checked and what is not](../../docs/integration.md#responsibilities). In short, for a credential:
 the issuer signature under the `did:key` of the issuer, the validity period, the holder binding and the
 digest of every disclosure. For a presentation: the holder signature, the audience, the nonce, the validity
 period and every credential it carries. For a status list: its signature under the key the caller gives, its

@@ -1201,15 +1201,18 @@ twdiw_json_parse(
   const size_t        tokens_size,
   twdiw_json_t*       json)
 {
+  if (json != NULL)
+  {
+    json->text   = text;
+    json->length = length;
+    json->tokens = tokens;
+    json->count  = 0U;
+  }
+
   if ((text == NULL) || (tokens == NULL) || (json == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  json->text   = text;
-  json->length = length;
-  json->tokens = tokens;
-  json->count  = 0U;
 
   parser_t parser = { text, length, 0U, tokens, tokens_size, 0U, NO_CONTAINER, STATE_VALUE, 0U, false };
 
@@ -1250,12 +1253,15 @@ twdiw_json_object_get(
   const size_t        name_length,
   size_t*             value_index)
 {
+  if (value_index != NULL)
+  {
+    *value_index = 0U;
+  }
+
   if ((json == NULL) || (name == NULL) || (value_index == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  *value_index = 0U;
 
   if (!has_content(json))
   {
@@ -1312,12 +1318,15 @@ twdiw_json_object_get(
 twdiw_error_t
 twdiw_json_array_get(const twdiw_json_t* json, const size_t array_index, const size_t element, size_t* value_index)
 {
+  if (value_index != NULL)
+  {
+    *value_index = 0U;
+  }
+
   if ((json == NULL) || (value_index == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  *value_index = 0U;
 
   if (!has_content(json))
   {
@@ -1379,19 +1388,25 @@ twdiw_json_string_copy(
   const size_t        output_size,
   size_t*             output_length)
 {
+  if (output_length != NULL)
+  {
+    *output_length = 0U;
+  }
+
+  if ((output != NULL) && (output_size > 0U))
+  {
+    output[0] = '\0';
+  }
+
   if ((json == NULL) || (output == NULL) || (output_length == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
 
-  *output_length = 0U;
-
   if (output_size == 0U)
   {
     return TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE;
   }
-
-  output[0] = '\0';
 
   if (!has_content(json))
   {

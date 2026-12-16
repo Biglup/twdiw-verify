@@ -811,6 +811,22 @@ TEST(twdiw_json_parse, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_json_parse("1", 1U, tokens, 2U, nullptr), TWDIW_ERROR_POINTER_IS_NULL);
 }
 
+TEST(twdiw_json_parse, clearsDocumentIfOtherInputIsNull)
+{
+  twdiw_json_token_t tokens[2] = {};
+  twdiw_json_t       json      = {};
+
+  json.count = 99U;
+
+  EXPECT_EQ(twdiw_json_parse(nullptr, 1U, tokens, 2U, &json), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(json.count, 0U);
+
+  json.count = 99U;
+
+  EXPECT_EQ(twdiw_json_parse("1", 1U, nullptr, 2U, &json), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(json.count, 0U);
+}
+
 TEST(twdiw_json_object_get, findsMembers)
 {
   const std::string               text = "{\"a\":1,\"bc\":[2,3],\"\":{\"a\":4},\"abc\":null}";
@@ -1015,6 +1031,24 @@ TEST(twdiw_json_object_get, returnsErrorIfGivenNull)
   EXPECT_EQ(get(without_tokens, 0U, "a", index), TWDIW_ERROR_POINTER_IS_NULL);
 }
 
+TEST(twdiw_json_object_get, clearsValueIndexIfOtherInputIsNull)
+{
+  const std::string               text = "{\"a\":1}";
+  std::vector<twdiw_json_token_t> tokens;
+  twdiw_json_t                    json  = {};
+  size_t                          index = 99U;
+
+  ASSERT_EQ(parse(text, tokens, json), TWDIW_SUCCESS);
+
+  EXPECT_EQ(twdiw_json_object_get(nullptr, 0U, "a", 1U, &index), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(index, 0U);
+
+  index = 99U;
+
+  EXPECT_EQ(twdiw_json_object_get(&json, 0U, nullptr, 1U, &index), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(index, 0U);
+}
+
 TEST(twdiw_json_array_get, findsElements)
 {
   const std::string               text = "[1,[2,[3]],{\"a\":[4]},\"b\",[]]";
@@ -1141,6 +1175,14 @@ TEST(twdiw_json_array_get, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_json_array_get(&without_text, 0U, 0U, &index), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(index, 0U);
   EXPECT_EQ(twdiw_json_array_get(&without_tokens, 0U, 0U, &index), TWDIW_ERROR_POINTER_IS_NULL);
+}
+
+TEST(twdiw_json_array_get, clearsValueIndexIfOtherInputIsNull)
+{
+  size_t index = 99U;
+
+  EXPECT_EQ(twdiw_json_array_get(nullptr, 0U, 0U, &index), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(index, 0U);
 }
 
 TEST(twdiw_json_string_equals, comparesDecodedStrings)
@@ -1380,4 +1422,29 @@ TEST(twdiw_json_string_copy, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_json_string_copy(&without_text, 0U, out, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(length, 0U);
   EXPECT_EQ(twdiw_json_string_copy(&without_tokens, 0U, out, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+}
+
+TEST(twdiw_json_string_copy, clearsOutputsIfOtherInputIsNull)
+{
+  const std::string               text = "\"a\"";
+  std::vector<twdiw_json_token_t> tokens;
+  twdiw_json_t                    json   = {};
+  char                            out[4] = { 'x', 'x', 'x', 'x' };
+  size_t                          length = 99U;
+
+  ASSERT_EQ(parse(text, tokens, json), TWDIW_SUCCESS);
+
+  EXPECT_EQ(twdiw_json_string_copy(nullptr, 0U, out, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(out[0], '\0');
+  EXPECT_EQ(length, 0U);
+
+  out[0] = 'x';
+
+  EXPECT_EQ(twdiw_json_string_copy(&json, 0U, out, sizeof(out), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(out[0], '\0');
+
+  length = 99U;
+
+  EXPECT_EQ(twdiw_json_string_copy(&json, 0U, nullptr, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
 }

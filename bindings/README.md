@@ -57,8 +57,9 @@ one binding knows the next. A new binding follows them.
    what was verified: `credential` for a credential and `presentation` for a presentation. That member is
    absent or null whenever the result is not valid. The result of a status list check has no such member,
    because one boolean is all it tells: it carries `set` next to the common fields, and `set` is true on every
-   failure. A language whose idiom is a discriminated union may put the fields of the verified data directly
-   on the valid result instead, as the TypeScript binding does.
+   failure. The verified data is reached through that one accessor in every binding. Its fields are never put
+   directly on the result, also where the idiom of the language is a discriminated union, because that
+   conflicts with the fifth convention.
 2. **Options keep the polarity and the meaning of the C layer.** They are skip audience check, skip nonce
    check, clock skew, now and maximum input length, spelled in the casing of the language, such as
    `skip_audience_check` and `skipAudienceCheck`. The two switches are off unless the caller sets them, and
@@ -70,3 +71,9 @@ one binding knows the next. A new binding follows them.
    cannot be caught because of something the C layer returned, such as an initialization that fails, a call
    that writes no document or a document the library never writes. Such a condition is reported through the
    ordinary error mechanism of the language, apart from misuse, and carries nothing from the input.
+5. **A result is safe to print and to serialize.** However a result is held, on its own or inside another
+   value, printing, logging or serializing it shows at most its kind, whether it is valid, the error name, the
+   error code and the message, and for a status list result whether the bit is set. What a credential
+   discloses, which is the document and the verified data, is read through
+   methods and is never a public field, property or attribute of a result. The verified data types do
+   disclose what they hold when they are printed, and they say so in their documentation.

@@ -60,8 +60,7 @@ extern "C" {
  *             always enough, because a text never has more values than characters.
  * \param[in] tokens_size Number of tokens \p tokens can hold.
  * \param[out] json Receives the parsed document. It refers to \p text and \p tokens. On failure
- *             it holds no tokens, unless the function returns \ref TWDIW_ERROR_POINTER_IS_NULL,
- *             in which case it is not modified.
+ *             it holds no tokens, including when \p text or \p tokens is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p text, \p tokens or \p json is NULL.
@@ -99,7 +98,7 @@ TWDIW_EXPORT twdiw_error_t twdiw_json_parse(
  * \param[in] name The member name, as UTF-8. It does not need a null terminator.
  * \param[in] name_length Number of characters in \p name.
  * \param[out] value_index Receives the index of the value token of the member. Set to zero on
- *             failure, unless the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             failure, including when \p json or \p name is NULL.
  *
  * \return \ref TWDIW_SUCCESS if exactly one member has the name.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p json, \p name or \p value_index is NULL, or the text or
@@ -129,7 +128,7 @@ TWDIW_EXPORT twdiw_error_t twdiw_json_object_get(
  * \param[in] array_index Index of the array token.
  * \param[in] element Position of the element, starting at zero.
  * \param[out] value_index Receives the index of the token of the element. Set to zero on
- *             failure, unless the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             failure, including when \p json is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p json or \p value_index is NULL, or the text or tokens
@@ -178,12 +177,11 @@ TWDIW_EXPORT bool twdiw_json_string_equals(const twdiw_json_t* json, size_t inde
  * \param[in] index Index of the string token.
  * \param[out] output Buffer that receives the decoded string. A buffer one character longer than
  *             the token is always enough, because decoding never lengthens a string. On failure
- *             it holds an empty string, unless \p output_size is zero or the function returns
- *             \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             it holds an empty string, including when \p json or \p output_length is NULL,
+ *             unless \p output_size is zero.
  * \param[in] output_size Number of characters \p output can hold, including the terminator.
  * \param[out] output_length Receives the length of the decoded string, without the terminator.
- *             Set to zero on failure, unless the function returns
- *             \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             Set to zero on failure, including when \p json or \p output is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p json, \p output or \p output_length is NULL, or the text

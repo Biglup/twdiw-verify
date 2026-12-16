@@ -1,0 +1,36 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{769080AE-58AD-4C0F-B5DB-D5DEEEE93649}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Biglup.TwdiwVerify", "src\Biglup.TwdiwVerify\Biglup.TwdiwVerify.csproj", "{37787EEB-7665-4A01-939F-E42CDC46C1E5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{93E1A729-41CD-48FC-8384-389C31EBC4B0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Biglup.TwdiwVerify.Tests", "tests\Biglup.TwdiwVerify.Tests\Biglup.TwdiwVerify.Tests.csproj", "{1845CE9E-B851-43EC-9A13-3E2A30089B36}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{37787EEB-7665-4A01-939F-E42CDC46C1E5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{37787EEB-7665-4A01-939F-E42CDC46C1E5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{37787EEB-7665-4A01-939F-E42CDC46C1E5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{37787EEB-7665-4A01-939F-E42CDC46C1E5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1845CE9E-B851-43EC-9A13-3E2A30089B36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1845CE9E-B851-43EC-9A13-3E2A30089B36}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1845CE9E-B851-43EC-9A13-3E2A30089B36}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1845CE9E-B851-43EC-9A13-3E2A30089B36}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{37787EEB-7665-4A01-939F-E42CDC46C1E5} = {769080AE-58AD-4C0F-B5DB-D5DEEEE93649}
+		{1845CE9E-B851-43EC-9A13-3E2A30089B36} = {93E1A729-41CD-48FC-8384-389C31EBC4B0}
+	EndGlobalSection
+EndGlobal

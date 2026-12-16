@@ -1,0 +1,6 @@
+{
+  global:
+    twdiw_simple_*;
+  local:
+    *;
+};

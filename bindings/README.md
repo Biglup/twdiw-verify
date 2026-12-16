@@ -13,6 +13,7 @@ none away: it hands the input to the C library and gives back what the library a
 | C# and .NET | [dotnet](dotnet) | Available. Compiles the library into a native library the package carries, reached through P/Invoke, with no dependency at run time. |
 
 Bindings for other languages are planned.
+[ADDING-A-BINDING.md](ADDING-A-BINDING.md) is the guide for writing one.
 
 ## Rules every binding follows
 

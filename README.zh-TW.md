@@ -362,6 +362,7 @@ schema，以及狀態清單與金鑰的下載，仍由呼叫端負責，詳見[�
 
 各語言的綁定放在 [bindings](bindings) 資料夾，每種語言一個子資料夾。每個綁定都只包裝上述這一層介面，
 並且逐位元組重現共用測試資料的結果。綁定共同遵守的規則請見 [bindings/README.md](bindings/README.md)。
+要為其他語言新增綁定，請參考 [bindings/ADDING-A-BINDING.md](bindings/ADDING-A-BINDING.md)（英文）。
 
 | 語言 | 狀態 |
 |------|------|

@@ -402,6 +402,7 @@ reproduce the same documents byte for byte, which is what keeps their verdicts i
 Language bindings live in [bindings](bindings), one folder for each language. Each wraps only the layer above
 and reproduces the shared test data byte for byte. [bindings/README.md](bindings/README.md) has the rules they
 follow.
+[bindings/ADDING-A-BINDING.md](bindings/ADDING-A-BINDING.md) is the guide for adding a binding for another language.
 
 | Language | State |
 |----------|-------|

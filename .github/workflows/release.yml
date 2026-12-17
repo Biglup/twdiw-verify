@@ -97,7 +97,6 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-      npm_tag: ${{ steps.version.outputs.npm_tag }}
     steps:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,11 +114,6 @@ jobs:
 
           version="$(tr -d '[:space:]' < VERSION)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-
-          case "$version" in
-            *-*) echo "npm_tag=next" >> "$GITHUB_OUTPUT" ;;
-            *) echo "npm_tag=latest" >> "$GITHUB_OUTPUT" ;;
-          esac
 
   natives:
     name: Build The Native Libraries (${{ matrix.os }})
@@ -773,10 +767,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          prerelease=()
-          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "twdiw-verify $VERSION" --generate-notes ${prerelease[@]+"${prerelease[@]}"}
+            --title "twdiw-verify $VERSION" --generate-notes
 
   publish_npm:
     name: Publish To npm
@@ -807,7 +799,6 @@ jobs:
       - name: Publish
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_TAG: ${{ needs.version.outputs.npm_tag }}
         run: |
           if [ -n "$NPM_TOKEN" ]; then
             echo "Publishing with the token in NPM_TOKEN."
@@ -815,7 +806,7 @@ jobs:
           else
             echo "Publishing with trusted publishing."
           fi
-          npm publish npm/*.tgz --provenance --access public --tag "$NPM_TAG"
+          npm publish npm/*.tgz --provenance --access public --tag latest
 
   publish_pypi:
     name: Publish To PyPI

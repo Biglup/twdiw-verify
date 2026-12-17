@@ -81,7 +81,7 @@ npm accepts trusted publishing only for a package that exists, so the first rele
 5. Delete the secret `NPM_TOKEN` and revoke the token. From then on the job publishes through trusted
    publishing, which needs npm 11.5.1 or newer: the job installs one.
 
-The job publishes with provenance, under the tag `latest`, or `next` for a version with a hyphen.
+The job publishes with provenance, under the tag `latest`.
 
 ### crates.io
 
@@ -147,8 +147,9 @@ proxy.golang.org for the version, so that it is cached there and appears on pkg.
 
 ## Cutting a release
 
-1. **Pick the version.** A version is three numbers, `MAJOR.MINOR.PATCH`. A suffix such as `-rc.1` is
-   refused, because the C header and CMake hold the version as three numbers.
+1. **Pick the version.** Only versions of three numbers, `MAJOR.MINOR.PATCH`, can be released. A suffix
+   such as `-rc.1` is refused, because the C header and CMake hold the version as three numbers, so there
+   are no pre-releases.
 2. **Set it everywhere.** On a branch named `release/v<version>`:
 
    ```bash

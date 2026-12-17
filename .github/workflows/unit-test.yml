@@ -7,6 +7,9 @@ on:
       - main
     tags-ignore:
       - '*'
+permissions:
+  contents: read
+
 jobs:
   build_and_unit_tests:
     runs-on: ubuntu-22.04

@@ -21,6 +21,9 @@ on:
       - 'testdata/**'
       - 'VERSION'
       - '.github/workflows/binding-go.yml'
+permissions:
+  contents: read
+
 jobs:
   build_and_test:
     runs-on: ${{ matrix.os }}

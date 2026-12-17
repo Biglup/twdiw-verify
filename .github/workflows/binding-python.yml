@@ -19,6 +19,9 @@ on:
       - 'testdata/**'
       - 'VERSION'
       - '.github/workflows/binding-python.yml'
+permissions:
+  contents: read
+
 jobs:
   build_and_test:
     runs-on: ${{ matrix.os }}

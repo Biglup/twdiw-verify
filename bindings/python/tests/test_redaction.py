@@ -695,10 +695,10 @@ class Redaction(unittest.TestCase):
         presentation = run_case(get_case("presentation_valid"))
         status = run_case(get_case("status_list_set"))
 
-        self.assertEqual(repr(valid), "CredentialResult(valid=True, error='TWDIW_SUCCESS', error_code=0)")
-        self.assertEqual(repr(refused), "CredentialResult(valid=False, error='TWDIW_ERROR_EXPIRED', error_code=10)")
-        self.assertEqual(repr(presentation), "PresentationResult(valid=True, error='TWDIW_SUCCESS', error_code=0)")
-        self.assertEqual(repr(status), "StatusListResult(valid=True, error='TWDIW_SUCCESS', error_code=0)")
+        self.assertEqual(repr(valid), "CredentialResult(valid=True, error_name='TWDIW_SUCCESS', error_code=0)")
+        self.assertEqual(repr(refused), "CredentialResult(valid=False, error_name='TWDIW_ERROR_EXPIRED', error_code=10)")
+        self.assertEqual(repr(presentation), "PresentationResult(valid=True, error_name='TWDIW_SUCCESS', error_code=0)")
+        self.assertEqual(repr(status), "StatusListResult(valid=True, error_name='TWDIW_SUCCESS', error_code=0)")
 
         for result in (valid, refused, presentation, status):
             self.assertEqual(str(result), repr(result))
@@ -711,7 +711,7 @@ class Redaction(unittest.TestCase):
 
     def test_has_the_validity_and_the_result_code_as_its_only_attributes(self) -> None:
         """Has the validity and the result code as its only attributes, and methods for everything else."""
-        members = {"valid", "error", "error_code", "message"}
+        members = {"valid", "error_name", "error_code", "message"}
 
         for _, result, _ in subjects():
             own = members | {"set"} if isinstance(result, StatusListResult) else members

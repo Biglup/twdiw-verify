@@ -487,7 +487,7 @@ class Verifier:
                     self.now(),
                     state,
                     int(result.valid),
-                    result.error,
+                    result.error_name,
                     result.error_code,
                     presentation.holder if presentation is not None else None,
                     len(credentials),

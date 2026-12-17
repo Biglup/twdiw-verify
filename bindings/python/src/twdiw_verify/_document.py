@@ -366,11 +366,11 @@ def read_credential_document(document: bytes) -> CredentialResult:
         The typed result.
     """
     members = _read_members(document.decode("utf-8"))
-    valid, error, error_code, message = _read_outcome(members)
+    valid, error_name, error_code, message = _read_outcome(members)
 
     return CredentialResult(
         valid=valid,
-        error=error,
+        error_name=error_name,
         error_code=error_code,
         message=message,
         json=document,
@@ -388,7 +388,7 @@ def read_presentation_document(document: bytes) -> PresentationResult:
         The typed result.
     """
     members = _read_members(document.decode("utf-8"))
-    valid, error, error_code, message = _read_outcome(members)
+    valid, error_name, error_code, message = _read_outcome(members)
     presentation = None
 
     if valid:
@@ -408,7 +408,7 @@ def read_presentation_document(document: bytes) -> PresentationResult:
 
     return PresentationResult(
         valid=valid,
-        error=error,
+        error_name=error_name,
         error_code=error_code,
         message=message,
         json=document,
@@ -426,11 +426,11 @@ def read_status_list_document(document: bytes) -> StatusListResult:
         The typed result.
     """
     members = _read_members(document.decode("utf-8"))
-    valid, error, error_code, message = _read_outcome(members)
+    valid, error_name, error_code, message = _read_outcome(members)
 
     return StatusListResult(
         valid=valid,
-        error=error,
+        error_name=error_name,
         error_code=error_code,
         message=message,
         json=document,

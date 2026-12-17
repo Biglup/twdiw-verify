@@ -87,7 +87,7 @@ if credential is not None:
     for claim in credential.claims:
         print(claim.name, claim.value, claim.raw_value)
 else:
-    print(result.error, result.message)
+    print(result.error_name, result.message)
 ```
 
 `print(result)` is safe and `print(credential)` is not, see [Logging](#logging).
@@ -117,7 +117,7 @@ if presentation is not None:
     for credential in presentation.credentials:
         print(credential.issuer, credential.claims)
 else:
-    print(result.error, result.message)
+    print(result.error_name, result.message)
 ```
 
 `skip_audience_check=True` and `skip_nonce_check=True` accept a presentation made for any audience or with
@@ -159,7 +159,7 @@ if credential is not None:
         )
 
         if result.set:
-            print(f"Not accepted: {entry.purpose} is set or could not be checked ({result.error}).")
+            print(f"Not accepted: {entry.purpose} is set or could not be checked ({result.error_name}).")
         else:
             print(f"The {entry.purpose} bit is not set.")
 ```
@@ -178,7 +178,7 @@ Every result has these attributes, and assigning to one raises a `FrozenInstance
 | Attribute | Meaning |
 |-----------|---------|
 | `valid` | `True` only when the result code is `TWDIW_SUCCESS`. |
-| `error` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
+| `error_name` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `error_code` | The result code as a number. |
 | `message` | A sentence for people. It may be reworded. |
 
@@ -227,7 +227,7 @@ three leads to what a credential discloses:
 
 - **Text.** `repr`, `str`, an f-string, `format`, the `%` operator, `print`, `pprint`, `logging` and a
   traceback that shows local variables give the type, the validity, the name of the result code and the
-  result code, such as `CredentialResult(valid=False, error='TWDIW_ERROR_INVALID_SIGNATURE', error_code=6)`.
+  result code, such as `CredentialResult(valid=False, error_name='TWDIW_ERROR_INVALID_SIGNATURE', error_code=6)`.
   A result is not a dataclass, so nothing generates a `repr` with every field for it and `pprint` does not
   take it apart.
 - **Attributes.** The attributes of a result are the ones of the table above, and they are all `vars` and
@@ -296,7 +296,7 @@ from twdiw_verify import verify_credential
 received_bytes = Path("testdata/inputs/credential.txt").read_bytes().rstrip(b"\n")
 result = verify_credential(received_bytes, now=1781000000)
 
-print(result.valid, result.error)
+print(result.valid, result.error_name)
 ```
 
 ## Input limit
@@ -315,7 +315,7 @@ from twdiw_verify import verify_credential
 credential_text = Path("testdata/inputs/credential.txt").read_text(encoding="utf-8").strip()
 result = verify_credential(credential_text, now=1781000000, max_input_length=64 * 1024)
 
-print(result.valid, result.error)
+print(result.valid, result.error_name)
 ```
 
 `max_input_length` is a whole number from 0 to `LARGEST_MAX_INPUT_LENGTH`, which is 4 MiB (4194304). A wallet

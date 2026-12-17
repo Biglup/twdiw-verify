@@ -22,8 +22,9 @@
 # and where the binding looks for it from a checkout. The identifier is the operating system, linux
 # osx or win, a hyphen and the architecture, x64 or arm64. The script stops for any other operating
 # system or architecture. On Windows it runs in the Git for Windows shell and compiles with the
-# MinGW-w64 gcc, which links the library against the C runtime every Windows has, msvcrt.dll, and
-# against nothing else.
+# MinGW-w64 gcc. The library then needs KERNEL32.dll and the C runtime of Windows, which is the
+# Universal C Runtime with the gcc of the GitHub runners, part of Windows 10 and newer, and nothing
+# else: libgcc is linked statically.
 #
 #   ./build-native.sh [output folder]
 #

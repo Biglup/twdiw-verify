@@ -13,8 +13,9 @@
 # Only the functions Java calls are visible outside the shared library. On Linux the sources are
 # compiled with the stack protector, and the library is linked so that its relocations are
 # resolved when it is loaded and are read-only from then on. On Windows the script runs in the
-# Git for Windows shell and compiles with the MinGW-w64 gcc, which links the library against the
-# C runtime every Windows has, msvcrt.dll, and against nothing else. There the functions Java
+# Git for Windows shell and compiles with the MinGW-w64 gcc. The library then needs KERNEL32.dll
+# and the C runtime of Windows, which is the Universal C Runtime with the gcc of the GitHub runners,
+# part of Windows 10 and newer, and nothing else: libgcc is linked statically. There the functions Java
 # calls are the only ones the library exports, because jni.h marks them for export.
 #
 # The library is built for the platform the script runs on and for no other: nothing here cross

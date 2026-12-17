@@ -287,23 +287,24 @@ mod tests {
 
     use super::*;
 
-    /// The clock is read in whole seconds, rounded down on both sides of the epoch.
+    /// The clock is read in whole seconds, rounded down on both sides of the epoch. The steps
+    /// below a second are 100 nanoseconds, the smallest one the time of Windows can hold.
     #[test]
     fn reads_the_clock_in_whole_seconds_rounded_down() {
-        let nanosecond = Duration::from_nanos(1);
+        let step = Duration::from_nanos(100);
 
         assert_eq!(to_seconds(UNIX_EPOCH), 0);
         assert_eq!(
-            to_seconds(UNIX_EPOCH + Duration::new(1781000000, 999999999)),
+            to_seconds(UNIX_EPOCH + Duration::from_secs(1781000001) - step),
             1781000000
         );
         assert_eq!(
             to_seconds(UNIX_EPOCH + Duration::from_secs(1 << 33)),
             1 << 33
         );
-        assert_eq!(to_seconds(UNIX_EPOCH - nanosecond), -1);
+        assert_eq!(to_seconds(UNIX_EPOCH - step), -1);
         assert_eq!(to_seconds(UNIX_EPOCH - Duration::from_secs(1)), -1);
-        assert_eq!(to_seconds(UNIX_EPOCH - Duration::new(1, 1)), -2);
+        assert_eq!(to_seconds(UNIX_EPOCH - Duration::from_secs(1) - step), -2);
     }
 
     /// A time that is set is used as it is, and the clock is read only when none is set.

@@ -3,6 +3,13 @@ ADD_EXECUTABLE (twdiw-verify-cli twdiw-verify-cli/main.c)
 TARGET_LINK_LIBRARIES (twdiw-verify-cli PRIVATE twdiw-verify)
 TARGET_COMPILE_OPTIONS (twdiw-verify-cli PRIVATE ${TWDIW_C_WARNINGS})
 
+# The tool reads files with fopen and prints times with gmtime, which the C library of MSVC marks as
+# deprecated in favor of its own fopen_s and gmtime_s. They are standard C99, so the warning is
+# turned off rather than the tool tied to MSVC.
+IF (MSVC)
+  TARGET_COMPILE_DEFINITIONS (twdiw-verify-cli PRIVATE _CRT_SECURE_NO_WARNINGS)
+ENDIF ()
+
 IF (CLANG_TIDY_ENABLED)
   SET_TARGET_PROPERTIES (twdiw-verify-cli PROPERTIES C_CLANG_TIDY "${CLANG_TIDY_EXE}")
 ENDIF ()

@@ -473,7 +473,11 @@ The workflow builds and tests the package on Linux on x86-64 and arm64 with gcc,
 with Apple clang, and on Windows on x86-64 with the MinGW-w64 gcc of the GitHub runner, which is what cgo
 uses on Windows. cgo has no compiler option for a single file, so `-std=c99` applies to the C that cgo itself
 generates for the internal package as well as to the sources of the library, and that C compiles on all five.
-Other platforms were not built or run.
+On 64 bit Windows, `internal/native/puff.c` asks the MinGW-w64 headers for a `setjmp` that records no frame,
+so that the `longjmp` puff leaves a cut-short stream with restores registers instead of unwinding the stack
+the way Windows unwinds it for an exception. That unwinding crashed the process on the threads the Go runtime
+runs C code on when several goroutines checked such a status list at once. Other platforms were not built or
+run.
 
 ## Tests
 

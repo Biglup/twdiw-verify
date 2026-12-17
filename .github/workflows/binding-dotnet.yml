@@ -21,18 +21,44 @@ on:
       - '.github/workflows/binding-dotnet.yml'
 jobs:
   build_and_test:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - dotnet: '8.0'
+          - os: ubuntu-22.04
+            rid: linux-x64
+            dotnet: '8.0'
             runtime_major: '8'
             roll_forward: Minor
-          - dotnet: '10.0'
+          - os: ubuntu-22.04
+            rid: linux-x64
+            dotnet: '10.0'
             runtime_major: '10'
             roll_forward: LatestMajor
-          - dotnet: '11.0'
+          - os: ubuntu-22.04
+            rid: linux-x64
+            dotnet: '11.0'
+            runtime_major: '11'
+            roll_forward: LatestMajor
+          - os: ubuntu-22.04-arm
+            rid: linux-arm64
+            dotnet: '11.0'
+            runtime_major: '11'
+            roll_forward: LatestMajor
+          - os: macos-15
+            rid: osx-arm64
+            dotnet: '11.0'
+            runtime_major: '11'
+            roll_forward: LatestMajor
+          - os: macos-15-intel
+            rid: osx-x64
+            dotnet: '11.0'
+            runtime_major: '11'
+            roll_forward: LatestMajor
+          - os: windows-2022
+            rid: win-x64
+            dotnet: '11.0'
             runtime_major: '11'
             roll_forward: LatestMajor
     env:
@@ -40,6 +66,7 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
     defaults:
       run:
+        shell: bash
         working-directory: bindings/dotnet
     steps:
       - name: Checkout the repository
@@ -67,7 +94,15 @@ jobs:
 
       - name: Check That Only The Binding Layer Is Exported
         run: |
-          nm -D --defined-only runtimes/linux-x64/native/libtwdiw_verify.so | awk '{print $3}' | tee "$RUNNER_TEMP/exports"
+          case "${{ runner.os }}" in
+            Linux)
+              nm -D --defined-only runtimes/${{ matrix.rid }}/native/libtwdiw_verify.so | awk '{print $3}' ;;
+            macOS)
+              nm -gU runtimes/${{ matrix.rid }}/native/libtwdiw_verify.dylib | awk '{print $3}' | sed 's/^_//' ;;
+            Windows)
+              objdump -p runtimes/${{ matrix.rid }}/native/twdiw_verify.dll \
+                | awk '/Ordinal\/Name Pointer/ { table = 1; next } table && NF == 0 { table = 0 } table { print $NF }' ;;
+          esac | tee "$RUNNER_TEMP/exports"
           test "$(grep -c '^twdiw_simple_' "$RUNNER_TEMP/exports")" -eq 12
           test "$(grep -vc '^twdiw_simple_' "$RUNNER_TEMP/exports")" -eq 0
 
@@ -96,7 +131,7 @@ jobs:
           unzip -l "$RUNNER_TEMP"/packages/Biglup.TwdiwVerify.*.nupkg | tee "$RUNNER_TEMP/content"
           grep -q ' lib/net8.0/Biglup.TwdiwVerify.dll$' "$RUNNER_TEMP/content"
           grep -q ' lib/net8.0/Biglup.TwdiwVerify.xml$' "$RUNNER_TEMP/content"
-          grep -q ' runtimes/linux-x64/native/libtwdiw_verify.so$' "$RUNNER_TEMP/content"
+          grep -q -E ' runtimes/${{ matrix.rid }}/native/(lib)?twdiw_verify\.(so|dylib|dll)$' "$RUNNER_TEMP/content"
           grep -q ' LICENSE$' "$RUNNER_TEMP/content"
           grep -q ' THIRD-PARTY-NOTICES.md$' "$RUNNER_TEMP/content"
 

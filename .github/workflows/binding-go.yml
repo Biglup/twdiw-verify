@@ -23,11 +23,20 @@ on:
       - '.github/workflows/binding-go.yml'
 jobs:
   build_and_test:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-22.04]
         go: ['1.21', '1.27']
+        include:
+          - { os: ubuntu-22.04-arm, go: '1.27' }
+          - { os: macos-15, go: '1.27' }
+          - { os: macos-15-intel, go: '1.27' }
+          - { os: windows-2022, go: '1.27' }
+    defaults:
+      run:
+        shell: bash
     env:
       GOTOOLCHAIN: local
       GOFLAGS: -mod=readonly

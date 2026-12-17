@@ -56,9 +56,14 @@ jobs:
           sudo apt update
           sudo apt install build-essential cmake clang libgtest-dev
 
+      # The GoogleTest of Homebrew is built without AddressSanitizer, so its vectors do not carry the
+      # annotations of the instrumented code that uses them, and the sanitizer takes their ordinary
+      # use for a container overflow. That check covers C++ containers only, none of the C library.
       - name: Install Dependencies On macOS
         if: runner.os == 'macOS'
-        run: brew install googletest
+        run: |
+          brew install googletest
+          echo "ASAN_OPTIONS=detect_container_overflow=0" >> "$GITHUB_ENV"
 
       - name: Install Dependencies On Windows
         if: runner.os == 'Windows'

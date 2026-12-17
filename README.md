@@ -164,7 +164,7 @@ const credential = result.credential();
 if (credential !== null) {
   console.log(credential.issuer, credential.claims);
 } else {
-  console.log(result.error, result.message);
+  console.log(result.errorName, result.message);
 }
 ```
 </details>
@@ -181,7 +181,7 @@ credential = result.credential()
 if credential is not None:
     print(credential.issuer, credential.claims)
 else:
-    print(result.error, result.message)
+    print(result.error_name, result.message)
 ```
 </details>
 
@@ -195,7 +195,7 @@ let result = verify_credential(credential_text, &CredentialOptions::new().now(17
 
 match result.credential() {
     Some(credential) => println!("{} {:?}", credential.issuer(), credential.claims()),
-    None => println!("{} {}", result.error(), result.message()),
+    None => println!("{} {}", result.error_name(), result.message()),
 }
 ```
 </details>
@@ -209,7 +209,7 @@ CredentialResult result = TwdiwVerify.verifyCredential(credentialText, options);
 
 result.credential().ifPresentOrElse(
     credential -> System.out.println(credential.issuer() + " " + credential.claims().size()),
-    () -> System.out.println(result.error() + " " + result.message()));
+    () -> System.out.println(result.errorName() + " " + result.message()));
 ```
 </details>
 

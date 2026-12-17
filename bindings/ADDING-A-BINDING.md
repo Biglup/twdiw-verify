@@ -6,7 +6,7 @@ how to tell that a part is done.
 
 Read these first. They are the contract, and this guide only explains how to meet it:
 
-- [README.md](README.md): the ten rules every binding follows and the five conventions of the typed interface.
+- [README.md](README.md): the ten rules every binding follows and the six conventions of the typed interface.
 - [lib/include/twdiw/simple/simple.h](../lib/include/twdiw/simple/simple.h): the only header a binding wraps.
 - [testdata/README.md](../testdata/README.md): the shared test data a binding must reproduce byte for byte.
 
@@ -163,9 +163,10 @@ defer C.free(work)
 
 ### 3.8 Build the typed result and keep the document exact
 
-- **Do.** Build the typed result from the document, following conventions 1 to 3 of [README.md](README.md):
-  the common fields, one member named `credential` or `presentation` that is absent when the result is not
-  valid, `set` for a status list (true on every failure), and the raw document always available. Never write
+- **Do.** Build the typed result from the document, following conventions 1 to 3 and 6 of
+  [README.md](README.md): the common fields, with the name of the result code as `errorName`, one member named
+  `credential` or `presentation` that is absent when the result is not valid, `set` for a status list (true on
+  every failure), and the raw document always available as `json` and `jsonText`. Never write
   the document again from the typed result. Read times as 64 bit integers. Give each claim value twice: as
   the exact text of the document, and parsed for convenience. The reader of the language may lose digits of
   a number or drop a repeated member name, so the raw text must not pass through it.
@@ -208,8 +209,9 @@ Python. Test the design with the tools of the language (4.5) before building on 
 Nothing aborts the process: no panic, no failed assertion, no uncatchable error because of what the C layer
 returned. The internal errors are `Error::Internal` in Rust, `ErrInternal` in Go, `TwdiwInternalException` in
 Java and .NET, `RuntimeError` in Python, where a failed initialization is an `ImportError`, and `Error` in
-TypeScript. Make sure a result type does not satisfy the error interface of the language by accident: Go
-names the accessor `ErrorName` so that a result has no `Error` method.
+TypeScript. Make sure a result type does not satisfy the error interface of the language by accident: the
+accessor is named `ErrorName` in Go, as convention 6 names it in every binding, so that a result has no `Error`
+method.
 
 - **Done when.** Each row has a test, the stand-in tests of 3.2 and 3.7 give the internal error, and a search
   of the sources finds no abort that input or library output can reach.
@@ -396,7 +398,7 @@ Rules and conventions
 - [ ] The default limit is 1 MiB, the largest 4 MiB, and the limit is checked before any allocation.
 - [ ] Buffers have the sizes the library asks for, saturated sizes are refused, both are freed on every path.
 - [ ] Initialization runs once before any other call, and its failure is kept.
-- [ ] Results follow conventions 1 to 5 of [README.md](README.md), with the option names of convention 2.
+- [ ] Results follow conventions 1 to 6 of [README.md](README.md), with the option names of convention 2.
 - [ ] A refusal is a result, misuse is an ordinary error, a defect is a catchable error, nothing aborts.
 
 Tests

@@ -298,9 +298,10 @@ nothing from a text the library refused is handed out. When `Valid` is true they
 
 No list can be changed. The classes do not override `Equals` or `GetHashCode`.
 
-The other bindings call the name of the result code `error`. Here the property is `ErrorName`, as in the Go
-binding, because a property named `Error` reads as an exception in .NET. The serialized form keeps the name
-`error` for the same value, as the document of the library does. The document, the credential and the
+Every binding calls the name of the result code `errorName`, in the case of its language, and here it is the
+property `ErrorName`: it goes with `ErrorCode`, a refused credential is a result, not an error, and a property
+named `Error` would read as an exception in .NET. The serialized form keeps the name `error` for the same
+value, as the document of the library does. The document, the credential and the
 presentation are methods and not properties, which is what keeps them out of logs, see below. The bit of a
 status list is the property `IsSet`: the `set` of the other bindings with the prefix .NET gives a boolean.
 

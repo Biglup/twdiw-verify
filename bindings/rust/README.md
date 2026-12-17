@@ -20,13 +20,25 @@ accepted here, and one that is refused is refused with the same result code.
 
 Rust 1.85 and newer, with cargo, and a C compiler that cc finds, such as gcc or clang.
 
-The versions the tests are meant for are Rust 1.85 and the current stable release, on x86-64 Linux. See
+The versions the tests are meant for are Rust 1.85 and the current stable release, on x86-64 Linux, and
+the current stable release also on arm64 Linux, arm64 and x86-64 macOS and x86-64 Windows with MSVC. See
 [Tests](#tests) for what was run.
+
+## Installing
+
+From the first release on, the crate is on crates.io:
+
+```bash
+cargo add twdiw-verify
+```
+
+The published crate carries a copy of the C sources, so it builds with nothing but a C compiler, as a
+checkout does. [RELEASING.md](../../RELEASING.md) describes how a release is made.
 
 ## Using it from a checkout
 
-The crate is not published to a registry, and publishing is switched off in its manifest: nothing is uploaded
-anywhere. It is used from a checkout of the repository, as a path dependency:
+Until the first release, and to try a change, the crate is used from a checkout of the repository, as a path
+dependency:
 
 ```toml
 [dependencies]
@@ -541,10 +553,12 @@ What that does and does not show:
   C header. The tests call every one of them.
 - Miri does not run code that calls C, so it was not used.
 - The workflow of the repository builds and tests the crate with Rust 1.85 and the current stable release on
-  x86-64 Linux with gcc, from a checkout and from a packaged crate unpacked away from it, and runs clippy and
-  rustfmt on stable. Outside the workflow these were run: Rust 1.93.0 and 1.85.1 with gcc 11 on x86-64 Linux.
-  macOS, Windows with MSVC, 32 bit platforms, cross compilation and targets without `std` were not run, and
-  nothing here proves that the crate builds or works there. The crate needs `std` and an allocator.
+  x86-64 Linux with gcc, and with the stable release on arm64 Linux with gcc, arm64 and x86-64 macOS with
+  Apple clang and x86-64 Windows with MSVC, from a checkout and from a packaged crate unpacked away from it,
+  and runs clippy and rustfmt on stable. The test of running out of memory runs on Linux only. Outside the
+  workflow these were run: Rust 1.93.0 and 1.85.1 with gcc 11 on x86-64 Linux. Windows with the GNU toolchain,
+  32 bit platforms, cross compilation and targets without `std` were not run, and nothing here proves that the
+  crate builds or works there. The crate needs `std` and an allocator.
 - The C sources of the library are compiled as C99 without extensions, as its CMake build compiles them, and
   gcc 11 gave no warning.
 

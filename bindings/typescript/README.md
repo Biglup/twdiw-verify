@@ -24,11 +24,21 @@ wasmtime or wazero, which do not implement the legacy proposal.
 
 A page with a content security policy has to allow WebAssembly, which is what `'wasm-unsafe-eval'` does.
 
+## Installing
+
+From the first release on, the package is on npm, published from CI with provenance:
+
+```bash
+npm install @biglup/twdiw-verify
+```
+
+The package carries the compiled module, so installing it compiles nothing. Until the first release, and to
+try a change, build it from a checkout. [RELEASING.md](../../RELEASING.md) describes how a release is made.
+
 ## Building from a checkout
 
-The package is not published to a registry, and the WebAssembly module is not committed: it is built from the
-C sources in [lib](../../lib). Building needs [Emscripten](https://emscripten.org) 4.0.10 on the `PATH`, or
-named by the `EMCC` variable, and Node with npm.
+The WebAssembly module is not committed: it is built from the C sources in [lib](../../lib). Building needs
+[Emscripten](https://emscripten.org) 4.0.10 on the `PATH`, or named by the `EMCC` variable, and Node with npm.
 
 ```bash
 cd bindings/typescript

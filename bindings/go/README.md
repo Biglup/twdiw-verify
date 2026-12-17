@@ -22,7 +22,8 @@ Go 1.21 or newer, with cgo enabled, and a C compiler that the go tool finds, suc
 
 Go 1.21 is the first release that enforces the `go` line of a module, which is what lets the module state a
 minimum at all, and the first with the stricter of the two checks of cgo the tests run with. The versions the
-tests are meant for are Go 1.21 and Go 1.27, on x86-64 Linux. See [Tests](#tests) for what was run.
+tests are meant for are Go 1.21 and Go 1.27, on x86-64 Linux, and Go 1.27 also on arm64 Linux, arm64 and
+x86-64 macOS and x86-64 Windows. See [Tests](#tests) for what was run.
 
 ## Getting it
 
@@ -34,8 +35,15 @@ path ends in `go`, and it is imported under its own name:
 import twdiwverify "github.com/Biglup/twdiw-verify/bindings/go"
 ```
 
-**No version of the module is tagged yet**, and nothing is published anywhere. Until a tag exists, the go tool
-names a commit of the repository by a pseudo-version, which a branch or a commit hash resolves to:
+From the first release on, each version is a tag `v<version>` of the repository, which the release workflow
+also asks the Go module proxy to fetch, so it is on proxy.golang.org and pkg.go.dev:
+
+```bash
+go get github.com/Biglup/twdiw-verify/bindings/go@latest
+```
+
+Until the first tag, the go tool names a commit of the repository by a pseudo-version, which a branch or a
+commit hash resolves to:
 
 ```bash
 go get github.com/Biglup/twdiw-verify/bindings/go@main
@@ -461,12 +469,11 @@ The package is cgo, and that decides where it builds:
   twdiw-verify, of HACL\* and of puff are ordinary C symbols of the binary, so a second package that compiles
   its own HACL\* or its own puff gives duplicate symbols at link time.
 
-What was built and tested is Linux on x86-64, with gcc 11 and with clang 14. Other Linux architectures, macOS
-and Windows were not built or run, and nothing here proves that the package builds or works there. The C
-library itself is portable C99, and the internal package uses nothing specific to a platform. One reason
-among others that macOS and Windows are untested: cgo has no compiler option for a single file, so `-std=c99`
-applies to the C that cgo itself generates for the internal package as well as to the sources of the library,
-and whether that C compiles as C99 without extensions against the headers of those systems was not tried.
+The workflow builds and tests the package on Linux on x86-64 and arm64 with gcc, on macOS on arm64 and x86-64
+with Apple clang, and on Windows on x86-64 with the MinGW-w64 gcc of the GitHub runner, which is what cgo
+uses on Windows. cgo has no compiler option for a single file, so `-std=c99` applies to the C that cgo itself
+generates for the internal package as well as to the sources of the library, and that C compiles on all five.
+Other platforms were not built or run.
 
 ## Tests
 
@@ -541,10 +548,10 @@ What that does and does not show:
   repeats the first. `go get` from the hosted repository was not run.
 - The examples of this file are not compiled by the tests. The examples of the package documentation are.
 - The workflow of the repository builds and tests the package with Go 1.21 and Go 1.27 on x86-64 Linux with
-  gcc, with the race detector and both checks of cgo, runs `go vet` and `gofmt`, and uses the binding from a
-  module away from the checkout. Outside the workflow these were run: Go 1.21.13 and Go 1.27.5 with gcc 11
-  and with clang 14 on x86-64 Linux. staticcheck was not run. See [Platforms](#platforms) for what was not
-  run.
+  gcc, and with Go 1.27 on the other platforms of [Platforms](#platforms), with the race detector and both
+  checks of cgo, runs `go vet` and `gofmt`, and uses the binding from a module away from the checkout. Outside
+  the workflow these were run: Go 1.21.13 and Go 1.27.5 with gcc 11 and with clang 14 on x86-64 Linux.
+  staticcheck was not run. See [Platforms](#platforms) for what was not run.
 - The C sources of the library are compiled as C99 without extensions, as its CMake build compiles them, and
   gcc 11 and clang 14 gave no warning with the options cgo applies, which do not include the warnings of the
   CMake build.

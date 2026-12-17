@@ -28,7 +28,7 @@ import java.util.Optional;
  * <p>A result cannot be changed and can be shared between threads.
  *
  * <p>A result is safe to print and to serialize: {@link #toString()} gives the name of this class,
- * {@link #valid()}, {@link #error()} and {@link #errorCode()}, and no field of the result leads to the
+ * {@link #valid()}, {@link #errorName()} and {@link #errorCode()}, and no field of the result leads to the
  * credential, see {@link VerificationResult}. The credential itself, which {@link #credential()} gives, is not safe
  * to log: its fields hold what it discloses.
  */
@@ -37,7 +37,7 @@ public final class CredentialResult extends VerificationResult {
      * Creates the result of a credential.
      *
      * @param valid whether the check succeeded
-     * @param error the name of the result code
+     * @param errorName the name of the result code
      * @param errorCode the result code as a number
      * @param message a sentence that describes the result code
      * @param json the document as the bytes the library wrote
@@ -46,13 +46,13 @@ public final class CredentialResult extends VerificationResult {
      */
     CredentialResult(
         boolean valid,
-        String error,
+        String errorName,
         int errorCode,
         String message,
         byte[] json,
         String jsonText,
         Credential credential) {
-        super(valid, error, errorCode, message, json, jsonText, credential);
+        super(valid, errorName, errorCode, message, json, jsonText, credential);
     }
 
     /**

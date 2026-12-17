@@ -167,7 +167,7 @@ public final class VerifyCredential {
                     System.out.println(claim.name() + " " + claim.rawValue());
                 }
             },
-            () -> System.out.println(result.error() + " " + result.message()));
+            () -> System.out.println(result.errorName() + " " + result.message()));
     }
 }
 ```
@@ -202,7 +202,7 @@ public final class VerifyPresentation {
                     System.out.println(credential.issuer() + " " + credential.claims().size());
                 }
             },
-            () -> System.out.println(result.error() + " " + result.message()));
+            () -> System.out.println(result.errorName() + " " + result.message()));
     }
 }
 ```
@@ -264,8 +264,8 @@ public final class CheckStatusLists {
 
                 if (status.set()) {
                     System.out.println(
-                        "Not accepted: " + entry.purpose() + " is set or could not be checked (" + status.error()
-                            + ").");
+                        "Not accepted: " + entry.purpose() + " is set or could not be checked ("
+                            + status.errorName() + ").");
                 } else {
                     System.out.println("The " + entry.purpose() + " bit is not set.");
                 }
@@ -305,7 +305,7 @@ fun main() {
     val credential = result.credential().orElse(null)
 
     if (credential == null) {
-        println("${result.error()} ${result.message()}")
+        println("${result.errorName()} ${result.message()}")
     } else {
         println("${credential.issuer()} ${credential.types()} ${credential.expiresAt()}")
         credential.claims().forEach { claim -> println("${claim.name()} ${claim.rawValue()}") }
@@ -316,12 +316,12 @@ fun main() {
 ## Results
 
 A result is read through its methods and cannot be changed. Every result is a `VerificationResult` and has
-`valid()`, `error()`, `errorCode()`, `message()`, `json()` and `jsonText()`:
+`valid()`, `errorName()`, `errorCode()`, `message()`, `json()` and `jsonText()`:
 
 | Method | Meaning |
 |--------|---------|
 | `valid()` | True only when the result code is `TWDIW_SUCCESS`. |
-| `error()` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
+| `errorName()` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `errorCode()` | The result code as an `int`. |
 | `message()` | A sentence for people. It may be reworded. |
 | `json()` | The JSON document exactly as the C library wrote it, as a `byte[]`. Every binding gives the same document for the same input, byte for byte. Each call gives a copy, so changing the array does not change the result. `jsonText()` is the same document as a `String`. |
@@ -348,8 +348,8 @@ serializers and logging libraries read, and through its private fields, which se
 and object dumpers read by reflection. A result is made so that none of the three leads to what a credential
 discloses. What is guaranteed for a result, and tested for each of the three kinds:
 
-- **Text.** `toString()` gives the name of the class, `valid()`, `error()` and `errorCode()`, such as
-  `CredentialResult[valid=false, error=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=6]`, and never the document,
+- **Text.** `toString()` gives the name of the class, `valid()`, `errorName()` and `errorCode()`, such as
+  `CredentialResult[valid=false, errorName=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=6]`, and never the document,
   a claim, an identifier of an issuer or of a holder, or a key. The method is final. String concatenation,
   `String.valueOf`, `String.format` with `%s`, `Objects.toString`, `MessageFormat` and a logging call with a
   result as its argument all write that text.
@@ -363,7 +363,7 @@ discloses. What is guaranteed for a result, and tested for each of the three kin
   keys, a `WeakHashMap` keyed by the result, which lets go of them when the result is collected. Code that
   walks every instance field from a result, public or not, reaches the values above and nothing else. Gson
   with its default settings, and Jackson when it is set to write fields, write
-  `{"valid":true,"error":"TWDIW_SUCCESS","errorCode":0,"message":"Successful operation."}`, with `set` as
+  `{"valid":true,"errorName":"TWDIW_SUCCESS","errorCode":0,"message":"Successful operation."}`, with `set` as
   well for a status list, which is not the document of the library.
 - **No Java serialization.** The classes are not `Serializable`, and an `ObjectOutputStream` refuses a result.
 - **In every nesting.** All of this holds however a result is reached: as a value, in a public or a private

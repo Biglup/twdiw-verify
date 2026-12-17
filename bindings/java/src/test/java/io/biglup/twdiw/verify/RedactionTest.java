@@ -521,7 +521,7 @@ class RedactionTest {
         assertEquals(
             Set.of(
                 "VerificationResult.valid",
-                "VerificationResult.error",
+                "VerificationResult.errorName",
                 "VerificationResult.errorCode",
                 "VerificationResult.message",
                 "StatusListResult.set"),
@@ -535,7 +535,7 @@ class RedactionTest {
      */
     @Test
     void writesTheFieldsOfAResultAndNothingElse() {
-        String common = "\"valid\":true,\"error\":\"TWDIW_SUCCESS\",\"errorCode\":0,"
+        String common = "\"valid\":true,\"errorName\":\"TWDIW_SUCCESS\",\"errorCode\":0,"
             + "\"message\":\"Successful operation.\"";
 
         assertEquals("{" + common + "}", GSON.toJson(credentialResult()));

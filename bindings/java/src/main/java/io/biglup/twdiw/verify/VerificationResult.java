@@ -58,7 +58,7 @@ public abstract class VerificationResult {
     private final boolean valid;
 
     /** The name of the result code. */
-    private final String error;
+    private final String errorName;
 
     /** The result code as a number. */
     private final int errorCode;
@@ -70,7 +70,7 @@ public abstract class VerificationResult {
      * Creates a result from the members every document starts with.
      *
      * @param valid whether the check succeeded
-     * @param error the name of the result code
+     * @param errorName the name of the result code
      * @param errorCode the result code as a number
      * @param message a sentence that describes the result code
      * @param json the document as the bytes the library wrote, which are kept without copying
@@ -80,14 +80,14 @@ public abstract class VerificationResult {
      */
     VerificationResult(
         boolean valid,
-        String error,
+        String errorName,
         int errorCode,
         String message,
         byte[] json,
         String jsonText,
         Object verified) {
         this.valid = valid;
-        this.error = error;
+        this.errorName = errorName;
         this.errorCode = errorCode;
         this.message = message;
 
@@ -109,8 +109,8 @@ public abstract class VerificationResult {
      *
      * @return the name, never null
      */
-    public final String error() {
-        return error;
+    public final String errorName() {
+        return errorName;
     }
 
     /**
@@ -154,16 +154,16 @@ public abstract class VerificationResult {
 
     /**
      * Describes the result for a log, such as {@code CredentialResult[valid=false,
-     * error=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=6]}. The text has the name of the class, {@link #valid()},
-     * {@link #error()} and {@link #errorCode()}. It never has the document, a claim, an identifier of an
+     * errorName=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=6]}. The text has the name of the class, {@link #valid()},
+     * {@link #errorName()} and {@link #errorCode()}. It never has the document, a claim, an identifier of an
      * issuer or of a holder, or a key.
      *
      * @return the description, never null
      */
     @Override
     public final String toString() {
-        return getClass().getSimpleName() + "[valid=" + valid + ", error=" + error + ", errorCode=" + errorCode
-            + "]";
+        return getClass().getSimpleName() + "[valid=" + valid + ", errorName=" + errorName + ", errorCode="
+            + errorCode + "]";
     }
 
     /**

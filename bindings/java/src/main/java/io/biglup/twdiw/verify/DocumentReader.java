@@ -59,7 +59,7 @@ final class DocumentReader {
         private final boolean valid;
 
         /** The name of the result code. */
-        private final String error;
+        private final String errorName;
 
         /** The result code as a number. */
         private final int errorCode;
@@ -77,15 +77,15 @@ final class DocumentReader {
          * Keeps the first four members of a document.
          *
          * @param valid whether the check succeeded
-         * @param error the name of the result code
+         * @param errorName the name of the result code
          * @param errorCode the result code as a number
          * @param message a sentence that describes the result code
          * @param bytes the document as the bytes the library wrote
          * @param text the document as a string
          */
-        private Start(boolean valid, String error, int errorCode, String message, byte[] bytes, String text) {
+        private Start(boolean valid, String errorName, int errorCode, String message, byte[] bytes, String text) {
             this.valid = valid;
-            this.error = error;
+            this.errorName = errorName;
             this.errorCode = errorCode;
             this.message = message;
             this.bytes = bytes;
@@ -117,7 +117,7 @@ final class DocumentReader {
             reader.expect('}');
 
             return new CredentialResult(
-                start.valid, start.error, start.errorCode, start.message, start.bytes, start.text, credential);
+                start.valid, start.errorName, start.errorCode, start.message, start.bytes, start.text, credential);
         });
     }
 
@@ -141,7 +141,7 @@ final class DocumentReader {
             reader.expect('}');
 
             return new PresentationResult(
-                start.valid, start.error, start.errorCode, start.message, start.bytes, start.text, presentation);
+                start.valid, start.errorName, start.errorCode, start.message, start.bytes, start.text, presentation);
         });
     }
 
@@ -170,7 +170,7 @@ final class DocumentReader {
             }
 
             return new StatusListResult(
-                start.valid, start.error, start.errorCode, start.message, start.bytes, start.text, set);
+                start.valid, start.errorName, start.errorCode, start.message, start.bytes, start.text, set);
         });
     }
 
@@ -207,7 +207,7 @@ final class DocumentReader {
             reader.expect(',');
             reader.expectName("error");
 
-            String error = reader.string();
+            String errorName = reader.string();
 
             reader.expect(',');
             reader.expectName("error_code");
@@ -223,7 +223,7 @@ final class DocumentReader {
                 throw new MalformedDocumentException();
             }
 
-            T result = body.read(reader, new Start(valid, error, (int) errorCode, message, json, text));
+            T result = body.read(reader, new Start(valid, errorName, (int) errorCode, message, json, text));
 
             reader.expectEnd();
 

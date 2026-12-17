@@ -170,7 +170,7 @@ class TwdiwVerifyTest {
             .collect(Collectors.toList());
 
         assertTrue(result.valid());
-        assertEquals("TWDIW_SUCCESS", result.error());
+        assertEquals("TWDIW_SUCCESS", result.errorName());
         assertEquals(0, result.errorCode());
         assertEquals("Successful operation.", result.message());
         assertArrayEquals(readBytes("expected/credential_valid.json"), result.json());
@@ -213,12 +213,12 @@ class TwdiwVerifyTest {
             TwdiwVerify.verifyCredential(readText("inputs/credential-tampered.txt"), at(NOW));
 
         assertFalse(result.valid());
-        assertEquals("TWDIW_ERROR_INVALID_SIGNATURE", result.error());
+        assertEquals("TWDIW_ERROR_INVALID_SIGNATURE", result.errorName());
         assertNotEquals(0, result.errorCode());
         assertFalse(result.message().isEmpty());
         assertEquals(Optional.empty(), result.credential());
         assertEquals(
-            "{\"valid\":false,\"error\":\"" + result.error() + "\",\"error_code\":" + result.errorCode()
+            "{\"valid\":false,\"error\":\"" + result.errorName() + "\",\"error_code\":" + result.errorCode()
                 + ",\"message\":\"" + result.message() + "\"}",
             result.jsonText());
     }
@@ -233,7 +233,7 @@ class TwdiwVerifyTest {
             assertEquals(Optional.empty(), result.credential(), text);
         }
 
-        assertEquals("TWDIW_ERROR_DECODING", TwdiwVerify.verifyCredential("not a credential", at(NOW)).error());
+        assertEquals("TWDIW_ERROR_DECODING", TwdiwVerify.verifyCredential("not a credential", at(NOW)).errorName());
     }
 
     /**
@@ -322,13 +322,13 @@ class TwdiwVerifyTest {
         assertTrue(TwdiwVerify.verifyCredential(text, at(NOW)).valid());
 
         for (long now : new long[] {NOW + (1L << 32), NOW + (1L << 62), Long.MAX_VALUE}) {
-            assertEquals("TWDIW_ERROR_EXPIRED", TwdiwVerify.verifyCredential(text, at(now)).error(), "" + now);
+            assertEquals("TWDIW_ERROR_EXPIRED", TwdiwVerify.verifyCredential(text, at(now)).errorName(), "" + now);
         }
 
         assertTrue(farFuture.now > 1L << 40);
         assertTrue(farFuture.run().valid());
-        assertEquals("TWDIW_ERROR_EXPIRED", farFuture.run(farFuture.now + 1, false).error());
-        assertEquals("TWDIW_ERROR_EXPIRED", farFuture.run(farFuture.now + 1, true).error());
+        assertEquals("TWDIW_ERROR_EXPIRED", farFuture.run(farFuture.now + 1, false).errorName());
+        assertEquals("TWDIW_ERROR_EXPIRED", farFuture.run(farFuture.now + 1, true).errorName());
     }
 
     /** A negative time is handed to the library, which refuses it with a result. */
@@ -340,7 +340,7 @@ class TwdiwVerifyTest {
             CredentialResult result = TwdiwVerify.verifyCredential(text, at(now));
 
             assertFalse(result.valid(), "" + now);
-            assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", result.error(), "" + now);
+            assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", result.errorName(), "" + now);
         }
     }
 
@@ -351,8 +351,8 @@ class TwdiwVerifyTest {
 
         assertTrue(verifyWithClockSkew(text, 0, 4294967295L).valid());
         assertTrue(verifyWithClockSkew(text, 0, 2147483648L).valid());
-        assertEquals("TWDIW_ERROR_NOT_YET_VALID", verifyWithClockSkew(text, 0, 1).error());
-        assertEquals("TWDIW_ERROR_NOT_YET_VALID", verifyWithClockSkew(text, 0, 1767225599L).error());
+        assertEquals("TWDIW_ERROR_NOT_YET_VALID", verifyWithClockSkew(text, 0, 1).errorName());
+        assertEquals("TWDIW_ERROR_NOT_YET_VALID", verifyWithClockSkew(text, 0, 1767225599L).errorName());
         assertTrue(verifyWithClockSkew(text, 0, 1767225600L).valid());
         assertTrue(verifyWithClockSkew(text, 1798761599L, 1).valid());
         assertEquals(
@@ -432,7 +432,7 @@ class TwdiwVerifyTest {
         Presentation presentation = result.presentation().orElseThrow();
 
         assertTrue(result.valid());
-        assertEquals("TWDIW_SUCCESS", result.error());
+        assertEquals("TWDIW_SUCCESS", result.errorName());
         assertEquals(0, result.errorCode());
         assertArrayEquals(readBytes("expected/presentation_valid.json"), result.json());
         assertEquals(readText("expected/presentation_valid.json"), result.jsonText());
@@ -462,7 +462,7 @@ class TwdiwVerifyTest {
         assertEquals(16, most.presentation().orElseThrow().credentials().size());
         assertEquals(
             NUMBERS, claim(whiteSpace.presentation().orElseThrow().credentials().get(1), "numbers").rawValue());
-        assertEquals("TWDIW_ERROR_UNSUPPORTED", refused.error());
+        assertEquals("TWDIW_ERROR_UNSUPPORTED", refused.errorName());
         assertEquals(Optional.empty(), refused.presentation());
     }
 
@@ -494,15 +494,15 @@ class TwdiwVerifyTest {
                 .valid());
         assertEquals(
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
-            verifyUnicode(entry, text, utf8(decomposedAudience), nonce).error());
+            verifyUnicode(entry, text, utf8(decomposedAudience), nonce).errorName());
         assertEquals(
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
-            verifyUnicode(entry, text, Arrays.copyOf(audience, audience.length - 1), nonce).error());
+            verifyUnicode(entry, text, Arrays.copyOf(audience, audience.length - 1), nonce).errorName());
         assertEquals(
             "TWDIW_ERROR_NONCE_MISMATCH",
-            verifyUnicode(entry, text, audience, Arrays.copyOf(nonce, nonce.length - 1)).error());
+            verifyUnicode(entry, text, audience, Arrays.copyOf(nonce, nonce.length - 1)).errorName());
         assertEquals(
-            "TWDIW_ERROR_NONCE_MISMATCH", verifyUnicode(entry, text, audience, utf8(entry.nonce + "́")).error());
+            "TWDIW_ERROR_NONCE_MISMATCH", verifyUnicode(entry, text, audience, utf8(entry.nonce + "́")).errorName());
     }
 
     /**
@@ -526,12 +526,12 @@ class TwdiwVerifyTest {
 
         assertEquals(
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
-            verify(text, presentationOptions().audience("https://other.example")).error());
-        assertEquals("TWDIW_ERROR_NONCE_MISMATCH", verify(text, presentationOptions().nonce("other")).error());
-        assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().nonce("")).error());
-        assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().audience("")).error());
+            verify(text, presentationOptions().audience("https://other.example")).errorName());
+        assertEquals("TWDIW_ERROR_NONCE_MISMATCH", verify(text, presentationOptions().nonce("other")).errorName());
+        assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().nonce("")).errorName());
+        assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().audience("")).errorName());
         assertEquals(
-            "TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().audience(new byte[0])).error());
+            "TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().audience(new byte[0])).errorName());
         assertEquals(Optional.empty(), verify(text, presentationOptions().audience("")).presentation());
         assertTrue(
             verify(text, PresentationOptions.builder().nonce(NONCE).now(NOW).skipAudienceCheck(true)).valid());
@@ -546,10 +546,10 @@ class TwdiwVerifyTest {
         assertTrue(verify(text, presentationOptions().audience("").skipAudienceCheck(true)).valid());
         assertEquals(
             "TWDIW_ERROR_NONCE_MISMATCH",
-            verify(text, presentationOptions().nonce("other").skipAudienceCheck(true)).error());
+            verify(text, presentationOptions().nonce("other").skipAudienceCheck(true)).errorName());
         assertEquals(
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
-            verify(text, presentationOptions().audience("https://other.example").skipNonceCheck(true)).error());
+            verify(text, presentationOptions().audience("https://other.example").skipNonceCheck(true)).errorName());
         assertTrue(verify(text, presentationOptions().skipAudienceCheck(true).skipAudienceCheck(false)).valid());
     }
 
@@ -588,13 +588,13 @@ class TwdiwVerifyTest {
     void handsBigAndNegativeTimesOfAPresentationToTheLibraryUnchanged() {
         String text = readText("inputs/presentation.txt");
 
-        assertEquals("TWDIW_ERROR_EXPIRED", verify(text, presentationOptions().now(NOW + (1L << 32))).error());
-        assertEquals("TWDIW_ERROR_EXPIRED", verify(text, presentationOptions().now(Long.MAX_VALUE)).error());
-        assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().now(-1)).error());
+        assertEquals("TWDIW_ERROR_EXPIRED", verify(text, presentationOptions().now(NOW + (1L << 32))).errorName());
+        assertEquals("TWDIW_ERROR_EXPIRED", verify(text, presentationOptions().now(Long.MAX_VALUE)).errorName());
+        assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().now(-1)).errorName());
         assertEquals(
-            "TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().now(NOW - (1L << 32))).error());
+            "TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().now(NOW - (1L << 32))).errorName());
         assertEquals(
-            "TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().now(Long.MIN_VALUE)).error());
+            "TWDIW_ERROR_INVALID_ARGUMENT", verify(text, presentationOptions().now(Long.MIN_VALUE)).errorName());
         assertTrue(TestData.getCase("presentation_far_future").run().valid());
     }
 
@@ -631,12 +631,12 @@ class TwdiwVerifyTest {
             }
         }
 
-        assertEquals("CredentialResult[valid=true, error=TWDIW_SUCCESS, errorCode=0]", credentialResult.toString());
+        assertEquals("CredentialResult[valid=true, errorName=TWDIW_SUCCESS, errorCode=0]", credentialResult.toString());
         assertEquals(
-            "PresentationResult[valid=true, error=TWDIW_SUCCESS, errorCode=0]", presentationResult.toString());
-        assertEquals("StatusListResult[valid=true, error=TWDIW_SUCCESS, errorCode=0]", status.toString());
+            "PresentationResult[valid=true, errorName=TWDIW_SUCCESS, errorCode=0]", presentationResult.toString());
+        assertEquals("StatusListResult[valid=true, errorName=TWDIW_SUCCESS, errorCode=0]", status.toString());
         assertEquals(
-            "CredentialResult[valid=false, error=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=" + refused.errorCode()
+            "CredentialResult[valid=false, errorName=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=" + refused.errorCode()
                 + "]",
             refused.toString());
         assertTrue(disclosed.contains("王小明"));
@@ -659,7 +659,7 @@ class TwdiwVerifyTest {
 
         assertTrue(clear.valid());
         assertFalse(clear.set());
-        assertEquals("TWDIW_SUCCESS", clear.error());
+        assertEquals("TWDIW_SUCCESS", clear.errorName());
         assertEquals(0, clear.errorCode());
         assertEquals("Successful operation.", clear.message());
         assertArrayEquals(readBytes("expected/status_list_clear.json"), clear.json());
@@ -699,14 +699,16 @@ class TwdiwVerifyTest {
         assertTrue(checkWith(-1, null, statusListOptions().keyId(utf8("key-2")).build()).valid());
         assertTrue(checkWith(-1, null, statusListOptions().build()).valid());
         assertEquals(
-            "TWDIW_ERROR_INVALID_SIGNATURE", checkWith(-1, null, statusListOptions().keyId("key-1").build()).error());
+            "TWDIW_ERROR_INVALID_SIGNATURE",
+            checkWith(-1, null, statusListOptions().keyId("key-1").build()).errorName());
         assertFalse(checkWith(-1, null, statusListOptions().keyId("").build()).valid());
         assertFalse(checkWith(-1, null, statusListOptions().keyId(new byte[0]).build()).valid());
         assertEquals(
-            "TWDIW_ERROR_ELEMENT_NOT_FOUND", checkWith(-1, null, statusListOptions().keyId("鑰匙").build()).error());
+            "TWDIW_ERROR_ELEMENT_NOT_FOUND",
+            checkWith(-1, null, statusListOptions().keyId("鑰匙").build()).errorName());
         assertEquals(
             "TWDIW_ERROR_ELEMENT_NOT_FOUND",
-            checkWith(-1, null, statusListOptions().keyId(NOT_TEXT[2]).build()).error());
+            checkWith(-1, null, statusListOptions().keyId(NOT_TEXT[2]).build()).errorName());
     }
 
     /** Every check of a status list that fails says the bit is set. */
@@ -728,14 +730,14 @@ class TwdiwVerifyTest {
             assertFalse(result.valid());
             assertTrue(result.set());
             assertEquals(
-                "{\"valid\":false,\"error\":\"" + result.error() + "\",\"error_code\":" + result.errorCode()
+                "{\"valid\":false,\"error\":\"" + result.errorName() + "\",\"error_code\":" + result.errorCode()
                     + ",\"message\":\"" + result.message() + "\",\"set\":true}",
                 result.jsonText());
         }
 
-        assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", refused.get(6).error());
-        assertEquals("TWDIW_ERROR_EXPIRED", refused.get(7).error());
-        assertEquals("TWDIW_ERROR_EXPIRED", refused.get(8).error());
+        assertEquals("TWDIW_ERROR_INVALID_ARGUMENT", refused.get(6).errorName());
+        assertEquals("TWDIW_ERROR_EXPIRED", refused.get(7).errorName());
+        assertEquals("TWDIW_ERROR_EXPIRED", refused.get(8).errorName());
     }
 
     /** Each text may have 1 MiB unless the options set another limit. */
@@ -929,10 +931,10 @@ class TwdiwVerifyTest {
 
         assertEquals(
             "TWDIW_ERROR_NONCE_MISMATCH",
-            TwdiwVerify.verifyPresentation(presentation, presentationOptions().nonce(NOT_TEXT[0]).build()).error());
+            TwdiwVerify.verifyPresentation(presentation, presentationOptions().nonce(NOT_TEXT[0]).build()).errorName());
         assertEquals(
             "TWDIW_ERROR_NONCE_MISMATCH",
-            TwdiwVerify.verifyPresentation(presentation, presentationOptions().nonce(NOT_TEXT[1]).build()).error());
+            TwdiwVerify.verifyPresentation(presentation, presentationOptions().nonce(NOT_TEXT[1]).build()).errorName());
         assertTrue(
             TwdiwVerify.verifyPresentation(presentation, presentationOptions().nonce(utf8(NONCE)).build()).valid());
     }
@@ -979,7 +981,7 @@ class TwdiwVerifyTest {
             "TWDIW_ERROR_NONCE_MISMATCH",
             TwdiwVerify.verifyPresentation(
                 readText("inputs/presentation.txt"), presentationOptions().nonce(utf8("n-?")).build())
-                .error());
+                .errorName());
         assertFalse(TwdiwVerify.verifyCredential("🙂", at(NOW)).valid());
         assertArrayEquals(
             new byte[] {(byte) 0xf0, (byte) 0x9f, (byte) 0x99, (byte) 0x82},

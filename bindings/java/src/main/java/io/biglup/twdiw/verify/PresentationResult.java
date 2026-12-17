@@ -28,7 +28,7 @@ import java.util.Optional;
  * <p>A result cannot be changed and can be shared between threads.
  *
  * <p>A result is safe to print and to serialize: {@link #toString()} gives the name of this class,
- * {@link #valid()}, {@link #error()} and {@link #errorCode()}, and no field of the result leads to the
+ * {@link #valid()}, {@link #errorName()} and {@link #errorCode()}, and no field of the result leads to the
  * presentation, see {@link VerificationResult}. The presentation itself, which {@link #presentation()}
  * gives, is not safe to log: its fields hold what it discloses.
  */
@@ -37,7 +37,7 @@ public final class PresentationResult extends VerificationResult {
      * Creates the result of a presentation.
      *
      * @param valid whether the check succeeded
-     * @param error the name of the result code
+     * @param errorName the name of the result code
      * @param errorCode the result code as a number
      * @param message a sentence that describes the result code
      * @param json the document as the bytes the library wrote
@@ -46,13 +46,13 @@ public final class PresentationResult extends VerificationResult {
      */
     PresentationResult(
         boolean valid,
-        String error,
+        String errorName,
         int errorCode,
         String message,
         byte[] json,
         String jsonText,
         Presentation presentation) {
-        super(valid, error, errorCode, message, json, jsonText, presentation);
+        super(valid, errorName, errorCode, message, json, jsonText, presentation);
     }
 
     /**

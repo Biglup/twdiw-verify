@@ -86,7 +86,7 @@ class DocumentReaderTest {
             DocumentReader.readStatusList(utf8(REFUSED.replace("}", ",\"set\":true}")), 12);
 
         assertFalse(credential.valid());
-        assertEquals("TWDIW_ERROR_EXPIRED", credential.error());
+        assertEquals("TWDIW_ERROR_EXPIRED", credential.errorName());
         assertEquals(12, credential.errorCode());
         assertEquals("Expired.", credential.message());
         assertArrayEquals(json, credential.json());

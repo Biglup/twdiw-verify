@@ -81,7 +81,7 @@ class ManifestTest {
 
                 assertArrayEquals(expected, result.json(), entry.name);
                 assertEquals(new String(expected, StandardCharsets.UTF_8), result.jsonText(), entry.name);
-                assertEquals(entry.result, result.error(), entry.name);
+                assertEquals(entry.result, result.errorName(), entry.name);
                 assertEquals(entry.result.equals("TWDIW_SUCCESS"), result.valid(), entry.name);
                 assertTrue(TestData.Case.holdsWhatWasVerified(result), entry.name);
             }

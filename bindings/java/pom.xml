@@ -75,9 +75,25 @@
     </license>
   </licenses>
 
+  <developers>
+    <developer>
+      <id>angel.castillo</id>
+      <name>Angel Castillo</name>
+      <organization>Biglup Labs</organization>
+      <organizationUrl>https://biglup.io</organizationUrl>
+    </developer>
+  </developers>
+
   <scm>
+    <connection>scm:git:https://github.com/Biglup/twdiw-verify.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/Biglup/twdiw-verify.git</developerConnection>
     <url>https://github.com/Biglup/twdiw-verify</url>
   </scm>
+
+  <issueManagement>
+    <system>GitHub</system>
+    <url>https://github.com/Biglup/twdiw-verify/issues</url>
+  </issueManagement>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

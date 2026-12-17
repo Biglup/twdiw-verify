@@ -53,6 +53,12 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
+      - name: Keep Temporary Files On The Drive Of The Checkout On Windows
+        if: runner.os == 'Windows'
+        run: |
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
       - name: Show The Versions
         run: |
           java -version

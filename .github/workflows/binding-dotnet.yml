@@ -108,7 +108,7 @@ jobs:
               nm -gU runtimes/${{ matrix.rid }}/native/libtwdiw_verify.dylib | awk '{print $3}' | sed 's/^_//' ;;
             Windows)
               objdump -p runtimes/${{ matrix.rid }}/native/twdiw_verify.dll \
-                | awk '/Ordinal\/Name Pointer/ { table = 1; next } table && NF == 0 { table = 0 } table { print $NF }' ;;
+                | awk '/Ordinal\/Name Pointer/ { table = 1; next } table && NF == 0 { table = 0 } table && /^\t*\[/ { print $NF }' ;;
           esac | tee "$RUNNER_TEMP/exports"
           test "$(grep -c '^twdiw_simple_' "$RUNNER_TEMP/exports")" -eq 12
           test "$(grep -vc '^twdiw_simple_' "$RUNNER_TEMP/exports")" -eq 0

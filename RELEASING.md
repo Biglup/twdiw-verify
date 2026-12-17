@@ -94,6 +94,11 @@ crates.io accepts trusted publishing only for a crate that exists, so the first 
 4. Delete the secret `CARGO_REGISTRY_TOKEN` and revoke the token. When the secret is not set, the job gets a
    short-lived token through trusted publishing.
 
+`cargo publish` cannot upload a `.crate` file that was built before: it packages the crate again. So the job
+first packages the crate again without the token and checks that it is byte for byte the crate that was
+checked and listed in `SHA256SUMS`, then publishes, then checks the crate that `cargo publish` packaged in the
+same way. Every dry run makes the same check.
+
 ### NuGet
 
 1. On nuget.org, open your account menu, Trusted Publishing, and add a policy: repository owner `Biglup`,

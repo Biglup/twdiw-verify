@@ -266,10 +266,10 @@ wallet drives both through 22 end-to-end scenarios in CI.
 | | |
 |---|---|
 | Version | 0.1.0. Pre-1.0: the API may still change. |
-| Tested platforms | x86-64 Linux with gcc 11 and clang 14. Other platforms are untested. |
+| Tested platforms | Linux on x86-64 and arm64, macOS on arm64 and x86-64, and Windows on x86-64: CI builds and tests the C library and every native binding on all five on every change. Compilers: gcc and clang on Linux, Apple clang on macOS, MSVC and MinGW-w64 gcc on Windows. |
 | Real-data validation | One sandbox credential, its status list, and a presentation from the iPhone wallet app, December 16, 2026. |
 | Not yet validated on real data | A revoked credential, a suspension list, a presentation from the Android app. |
-| Publishing | Packages are not published to any registry yet. Build from source. |
+| Publishing | From the first release on, CI publishes every binding to npm, PyPI, crates.io, Maven Central and NuGet, and the Go module by its tag. See [RELEASING.md](RELEASING.md). Until then, build from source. |
 
 ## Documentation
 

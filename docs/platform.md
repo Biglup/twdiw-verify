@@ -6,7 +6,7 @@ What the static library needs from the platform it is linked into, and where it 
 
 | Requirement | Detail |
 |-------------|--------|
-| Compiler | C99. Tested with gcc 11 and clang 14 on x86-64 Linux |
+| Compiler | C99. Tested with gcc and clang on x86-64 and arm64 Linux, Apple clang on arm64 and x86-64 macOS, and MSVC and MinGW-w64 gcc on x86-64 Windows |
 | C library | A hosted C library is needed to build; freestanding builds are not supported as is |
 | Heap | None at run time. `malloc`, `calloc` and `free` must still resolve at link time unless unused sections are discarded |
 | `setjmp` and `longjmp` | Needed by the status list check (inflate) |
@@ -58,5 +58,11 @@ status list:
   taken on x86-64 Linux with gcc 11 and clang 14. They are not guarantees: the need changes with the compiler,
   its options and the target, so measure on the target when the stack is tight. The headers give the figure of
   each function. The functions for language bindings need 0.2 to 0.8 kilobytes more than the ones they call.
-- **Tested platforms.** Only gcc 11 and clang 14 on x86-64 Linux are tested. MSVC, 32 bit, big endian and
-  freestanding targets are untested, although the build files have branches for MSVC.
+- **Tested platforms.** CI builds the library and runs its unit tests and the tests of the command line tool
+  on every change on five platforms: x86-64 Linux with gcc 11 and clang 14, arm64 Linux with gcc and clang,
+  arm64 and x86-64 macOS with Apple clang, and x86-64 Windows with MSVC. On Linux and macOS the tests run
+  under AddressSanitizer and UndefinedBehaviorSanitizer, on Windows without them. The Java and .NET bindings
+  compile the library with MinGW-w64 gcc on Windows. 32 bit, big endian and freestanding targets are untested.
+  The stack figures above were measured on x86-64 Linux only. MSVC has no variable length arrays, so one
+  header of HACL\* comes from its MSVC-compatible distribution, see
+  [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).

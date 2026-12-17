@@ -255,10 +255,10 @@ Console.WriteLine(credential is null
 | | |
 |---|---|
 | 版本 | 0.1.0。1.0 之前，API 仍可能變動。 |
-| 已測試平台 | x86-64 Linux，gcc 11 與 clang 14。其他平台尚未測試。 |
+| 已測試平台 | x86-64 與 arm64 的 Linux、arm64 與 x86-64 的 macOS，以及 x86-64 的 Windows：CI 在每次變更時於這五個平台建置並測試 C 函式庫與每個原生綁定。編譯器：Linux 為 gcc 與 clang，macOS 為 Apple clang，Windows 為 MSVC 與 MinGW-w64 gcc。 |
 | 實際資料驗證 | 2026 年 12 月 16 日：一張沙盒憑證、其狀態清單，以及 iPhone 皮夾 App 的一次憑證出示。 |
 | 尚未以實際資料驗證 | 已撤銷的憑證、停用清單、Android App 的憑證出示。 |
-| 發布 | 套件尚未發布至任何套件庫，請自原始碼建置。 |
+| 發布 | 自第一個版本起，由 CI 將每個綁定發布至 npm、PyPI、crates.io、Maven Central 與 NuGet，Go 模組則以標籤發布，詳見 [RELEASING.md](RELEASING.md)（英文）。在此之前請自原始碼建置。 |
 
 ## 文件
 

@@ -135,7 +135,14 @@ jobs:
 
       - name: Check What The Package Carries
         run: |
-          unzip -l "$RUNNER_TEMP"/packages/Biglup.TwdiwVerify.*.nupkg | tee "$RUNNER_TEMP/content"
+          # Git for Windows has no unzip, so there the names are listed with Python, each after a space as
+          # unzip lists them.
+          if command -v unzip > /dev/null; then
+            unzip -l "$RUNNER_TEMP"/packages/Biglup.TwdiwVerify.*.nupkg
+          else
+            python -c 'import sys, zipfile; sys.stdout.buffer.write("".join(" " + n + "\n" for n in zipfile.ZipFile(sys.argv[1]).namelist()).encode())' \
+              "$(ls "$RUNNER_TEMP"/packages/Biglup.TwdiwVerify.*.nupkg)"
+          fi | tee "$RUNNER_TEMP/content"
           grep -q ' lib/net8.0/Biglup.TwdiwVerify.dll$' "$RUNNER_TEMP/content"
           grep -q ' lib/net8.0/Biglup.TwdiwVerify.xml$' "$RUNNER_TEMP/content"
           grep -q -E ' runtimes/${{ matrix.rid }}/native/(lib)?twdiw_verify\.(so|dylib|dll)$' "$RUNNER_TEMP/content"

@@ -162,7 +162,8 @@ proxy.golang.org for the version, so that it is cached there and appears on pkg.
    `VERSION` when they are built. Update the status table of `README.md` and `README.en.md`, commit, and open
    a pull request.
 3. **Let CI pass.** Every workflow runs on the pull request, the release workflow among them as a dry run.
-4. **Merge, then tag the merge commit** on `main`:
+4. **Merge, then tag the merge commit** on `main`. The workflow refuses a tag on a commit that is not on
+   `main`:
 
    ```bash
    git switch main

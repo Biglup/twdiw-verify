@@ -102,6 +102,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ env.IS_RELEASE == 'true' && '0' || '1' }}
+
+      - name: Check That The Tag Is On main
+        if: env.IS_RELEASE == 'true'
+        run: |
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "The tag $GITHUB_REF_NAME is not on main. Tag a commit of main." >&2
+            exit 1
+          fi
 
       - name: Check That The Tag, VERSION And Every Manifest Hold One Version
         id: version

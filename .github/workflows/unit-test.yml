@@ -64,6 +64,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
           "$VCPKG_INSTALLATION_ROOT/vcpkg" install gtest:x64-windows
           echo "TWDIW_CMAKE_OPTIONS=-DCMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> "$GITHUB_ENV"
 

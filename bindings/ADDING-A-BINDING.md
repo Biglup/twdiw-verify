@@ -317,12 +317,19 @@ and Java with `-Xcheck:jni`.
 
 - **Version.** Take it from [VERSION](../VERSION). Python and .NET read the file at build time. Where the
   manifest must hold a literal, as in `Cargo.toml`, `pom.xml` and `package.json`, a test compares the three:
-  the file, the manifest and `twdiw_simple_get_version`.
+  the file, the manifest and `twdiw_simple_get_version`, and
+  [scripts/release-version.py](../scripts/release-version.py) must check and set that literal too.
 - **License and notices.** The package carries `LICENSE` and `THIRD-PARTY-NOTICES.md`, which covers HACL\*
   and puff. Five bindings keep a copy of both in their folder. The Go binding is the repository module and
   uses the files at the root.
-- **Nothing configured for publishing.** No registry credentials, no signing, no release workflow. The
-  manifests say so where they can: `"private": true`, `publish = false`, the Maven deploy plugin skipped.
+- **Published from CI only.** A binding is published by
+  [release.yml](../.github/workflows/release.yml) when a version tag is pushed, and from nowhere else. The
+  manifest carries what the registry requires, and no credential is ever in the repository: the jobs that
+  publish use trusted publishing where the registry offers it, or secrets of the environment `release`. A
+  new binding adds a job that builds its package, one that installs that package from the file and checks it
+  on every platform the package serves, and one that publishes it, and describes the setup of its registry
+  in [RELEASING.md](../RELEASING.md). Build steps that only a release needs, such as signing, stay out of the
+  normal build, as the profiles of `pom.xml` do.
 - **A self-contained source package from tracked files only.** The script that gathers the C sources asks
   `git ls-files` (`rust/vendor-sources.sh`, `java/bundle-sources.sh`, `python/setup.py`) and takes
   `lib/include`, `lib/src`, `lib/external`, `testdata` and `VERSION`. Test the package away from the
@@ -336,8 +343,11 @@ and Java with `-Xcheck:jni`.
 - **Triggers.** `pull_request` (opened, synchronize, reopened) and `push` to `main`, ignoring tags.
 - **Path filters**, the same list for both: `bindings/<name>/**`, `lib/**`, `testdata/**`, `VERSION` and the
   workflow file itself.
-- **Matrix.** The minimum version and a current one, with `fail-fast: false`: Node 20.11.1, 22 and 24,
-  Python 3.10 and 3.14, Rust 1.85 and stable, Java 11 and 25, Go 1.21 and 1.27, .NET 8, 10 and 11.
+- **Matrix.** The minimum version and a current one on x86-64 Linux, with `fail-fast: false`: Node 20.11.1,
+  22 and 24, Python 3.10 and 3.14, Rust 1.85 and stable, Java 11 and 25, Go 1.21 and 1.27, .NET 8, 10 and
+  11. A binding that compiles C also runs the current version on `ubuntu-22.04-arm`, `macos-15`,
+  `macos-15-intel` and `windows-2022`, with bash as the shell of every step and the line endings git stores
+  checked out on Windows.
 - **Steps.** Print the tool versions, build, test, run the linter and the formatter of the language, package,
   and test the package away from the checkout. Use the lock file: `npm ci`, `cargo build --locked`,
   `dotnet restore --locked-mode`, `GOFLAGS` set to `-mod=readonly`.
@@ -415,7 +425,9 @@ Packaging
 
 - [ ] The version comes from `VERSION`, and a test compares it with the library.
 - [ ] `LICENSE` and `THIRD-PARTY-NOTICES.md` are in the package.
-- [ ] Nothing is configured for publishing.
+- [ ] Nothing is published but by `release.yml`, and no credential is in the repository.
+- [ ] `release.yml` builds the package, checks the built file on every platform it serves, and publishes it,
+      and `RELEASING.md` describes the setup of its registry.
 - [ ] No copy of the C sources is committed, and build output is in `.gitignore`.
 - [ ] The source package is built from tracked files only and passes its tests away from the repository.
 

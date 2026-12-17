@@ -932,6 +932,28 @@ TEST(twdiw_sd_jwt_parse, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_sd_jwt_parse(text.data(), text.size(), holder.disclosures.data(), CAPACITY, nullptr), TWDIW_ERROR_POINTER_IS_NULL);
 }
 
+TEST(twdiw_sd_jwt_parse, clearsOutputsIfOtherInputIsNull)
+{
+  const std::string text = "a.b.c~d";
+  Credential        holder(text);
+
+  ASSERT_EQ(holder.parse(), TWDIW_SUCCESS);
+  ASSERT_EQ(holder.sd_jwt.disclosure_count, 1U);
+
+  EXPECT_EQ(twdiw_sd_jwt_parse(nullptr, text.size(), holder.disclosures.data(), CAPACITY, &holder.sd_jwt), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(holder.sd_jwt.jws.header, nullptr);
+  EXPECT_EQ(holder.sd_jwt.disclosures, nullptr);
+  EXPECT_EQ(holder.sd_jwt.disclosure_count, 0U);
+  EXPECT_EQ(holder.disclosures[0].text, nullptr);
+  EXPECT_EQ(holder.disclosures[0].text_length, 0U);
+
+  ASSERT_EQ(holder.parse(), TWDIW_SUCCESS);
+
+  EXPECT_EQ(twdiw_sd_jwt_parse(nullptr, text.size(), holder.disclosures.data(), CAPACITY, nullptr), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(holder.disclosures[0].text, nullptr);
+  EXPECT_EQ(holder.disclosures[0].text_length, 0U);
+}
+
 TEST(twdiw_sd_jwt_get_work_size, givesTheSizeTheExampleNeeds)
 {
   Credential holder(EXAMPLE_CREDENTIAL);
@@ -1129,6 +1151,28 @@ TEST(twdiw_sd_jwt_check_disclosures, rejectsADisclosureWhoseSignedDigestDiffersB
   EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + digest + "A\"]}"), { disclosure })), TWDIW_ERROR_DECODING);
   EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + digest.substr(1U) + "\"]}"), { disclosure })), TWDIW_ERROR_DECODING);
   EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + digest + "=\"]}"), { disclosure })), TWDIW_ERROR_DECODING);
+}
+
+TEST(twdiw_sd_jwt_check_disclosures, rejectsADigestOutsideTheBase64urlAlphabet)
+{
+  const std::string disclosure = encode("[\"c2FsdA\",\"name\",\"Example Holder\"]");
+  const std::string digest     = digest_of(disclosure);
+  const std::string others[]   = { "+", "/", "=", ".", " ", "~", "\\u0000" };
+
+  ASSERT_EQ(digest.size(), 43U);
+
+  for (const std::string& other: others)
+  {
+    for (const size_t position: { static_cast<size_t>(0U), static_cast<size_t>(21U), static_cast<size_t>(42U) })
+    {
+      const std::string wrong = digest.substr(0U, position) + other + digest.substr(position + 1U);
+
+      EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + wrong + "\"]}"), {})), TWDIW_ERROR_DECODING) << other << " at " << position;
+      EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + digest + "\",\"" + wrong + "\"]}"), { disclosure })), TWDIW_ERROR_DECODING) << other << " at " << position;
+    }
+  }
+
+  EXPECT_EQ(parse_and_check(serialize(payload_around("{\"_sd\":[\"" + digest + "\"]}"), { disclosure })), TWDIW_SUCCESS);
 }
 
 TEST(twdiw_sd_jwt_check_disclosures, usesTheDigestOfTheExampleInTheFormatDocument)
@@ -1644,6 +1688,28 @@ TEST(twdiw_sd_jwt_check_disclosures, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_sd_jwt_check_disclosures(&holder.sd_jwt, holder.work.data(), holder.work.size(), nullptr, holder.tokens.size()), TWDIW_ERROR_POINTER_IS_NULL);
 }
 
+TEST(twdiw_sd_jwt_check_disclosures, leavesTheViewUncheckedIfWorkOrTokensIsNull)
+{
+  Credential           holder(EXAMPLE_CREDENTIAL);
+  twdiw_sd_jwt_claim_t claim = {};
+
+  ASSERT_EQ(holder.parse_and_check(), TWDIW_SUCCESS);
+  ASSERT_TRUE(holder.sd_jwt.is_checked);
+
+  EXPECT_EQ(twdiw_sd_jwt_check_disclosures(&holder.sd_jwt, nullptr, holder.work.size(), holder.tokens.data(), holder.tokens.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_FALSE(holder.sd_jwt.is_checked);
+  EXPECT_EQ(holder.sd_jwt.payload.count, 0U);
+  EXPECT_EQ(twdiw_sd_jwt_get_claim(&holder.sd_jwt, 0U, &claim), TWDIW_ERROR_INVALID_ARGUMENT);
+
+  ASSERT_EQ(holder.check(), TWDIW_SUCCESS);
+  ASSERT_TRUE(holder.sd_jwt.is_checked);
+
+  EXPECT_EQ(twdiw_sd_jwt_check_disclosures(&holder.sd_jwt, holder.work.data(), holder.work.size(), nullptr, holder.tokens.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_FALSE(holder.sd_jwt.is_checked);
+  EXPECT_EQ(holder.sd_jwt.payload.count, 0U);
+  EXPECT_EQ(twdiw_sd_jwt_get_claim(&holder.sd_jwt, 0U, &claim), TWDIW_ERROR_INVALID_ARGUMENT);
+}
+
 TEST(twdiw_sd_jwt_get_claim, givesEveryClaimOfTheExample)
 {
   Credential holder(EXAMPLE_CREDENTIAL);
@@ -1714,4 +1780,18 @@ TEST(twdiw_sd_jwt_get_claim, returnsErrorIfGivenNull)
 
   EXPECT_EQ(twdiw_sd_jwt_get_claim(nullptr, 0U, &claim), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(twdiw_sd_jwt_get_claim(&holder.sd_jwt, 0U, nullptr), TWDIW_ERROR_POINTER_IS_NULL);
+}
+
+TEST(twdiw_sd_jwt_get_claim, clearsClaimIfViewIsNull)
+{
+  static const char    text[] = "x";
+  twdiw_sd_jwt_claim_t claim  = { text, 1U, text, 1U, text, 1U };
+
+  EXPECT_EQ(twdiw_sd_jwt_get_claim(nullptr, 0U, &claim), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(claim.name, nullptr);
+  EXPECT_EQ(claim.name_length, 0U);
+  EXPECT_EQ(claim.raw_name, nullptr);
+  EXPECT_EQ(claim.raw_name_length, 0U);
+  EXPECT_EQ(claim.value, nullptr);
+  EXPECT_EQ(claim.value_length, 0U);
 }

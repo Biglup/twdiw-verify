@@ -124,6 +124,28 @@ are_equal(const char* left, const size_t left_length, const char* right, const s
 }
 
 /**
+ * \brief Tells whether a text uses only the base64url alphabet, without padding.
+ *
+ * \param[in] text The text to check.
+ * \param[in] text_length Number of characters in \p text.
+ *
+ * \return true if every character belongs to the base64url alphabet, false otherwise.
+ */
+static bool
+is_base64url(const char* text, const size_t text_length)
+{
+  for (size_t i = 0U; i < text_length; ++i)
+  {
+    if (!is_base64url_character(text[i]))
+    {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
  * \brief Adds two sizes, stopping at the largest size instead of wrapping around.
  *
  * \param[in] left The first size.
@@ -468,7 +490,8 @@ find_digest_members(const twdiw_json_t* json, const size_t object, bool* is_pres
  * \param[in] digests Index of the token of the \c _sd member.
  *
  * \return \ref TWDIW_SUCCESS if the member is an array of strings that have the length of a
- *         SHA-256 digest and are all different, \ref TWDIW_ERROR_DECODING otherwise.
+ *         SHA-256 digest, use only the unpadded base64url alphabet and are all different,
+ *         \ref TWDIW_ERROR_DECODING otherwise.
  */
 static twdiw_error_t
 check_digests(const twdiw_json_t* payload, const size_t digests)
@@ -489,7 +512,7 @@ check_digests(const twdiw_json_t* payload, const size_t digests)
     const twdiw_error_t copy_result =
       twdiw_json_string_copy(payload, element, digest, sizeof(digest), &digest_length);
 
-    if ((copy_result != TWDIW_SUCCESS) || (digest_length != DIGEST_LENGTH))
+    if ((copy_result != TWDIW_SUCCESS) || (digest_length != DIGEST_LENGTH) || !is_base64url(digest, digest_length))
     {
       return TWDIW_ERROR_DECODING;
     }
@@ -988,13 +1011,20 @@ twdiw_sd_jwt_parse(
   const size_t               disclosures_size,
   twdiw_sd_jwt_t*            sd_jwt)
 {
+  if (sd_jwt != NULL)
+  {
+    reset(sd_jwt);
+  }
+
+  if (disclosures != NULL)
+  {
+    reset_disclosures(disclosures, disclosures_size);
+  }
+
   if ((text == NULL) || (sd_jwt == NULL) || ((disclosures == NULL) && (disclosures_size > 0U)))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  reset(sd_jwt);
-  reset_disclosures(disclosures, disclosures_size);
 
   const twdiw_error_t result = split(text, length, disclosures, disclosures_size, sd_jwt);
 
@@ -1035,12 +1065,15 @@ twdiw_sd_jwt_check_disclosures(
   twdiw_json_token_t* tokens,
   const size_t        tokens_size)
 {
+  if (sd_jwt != NULL)
+  {
+    reset_check(sd_jwt);
+  }
+
   if ((sd_jwt == NULL) || (work == NULL) || (tokens == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  reset_check(sd_jwt);
 
   if (!is_parsed(sd_jwt))
   {
@@ -1064,12 +1097,15 @@ twdiw_sd_jwt_check_disclosures(
 twdiw_error_t
 twdiw_sd_jwt_get_claim(const twdiw_sd_jwt_t* sd_jwt, const size_t index, twdiw_sd_jwt_claim_t* claim)
 {
+  if (claim != NULL)
+  {
+    reset_claim(claim);
+  }
+
   if ((sd_jwt == NULL) || (claim == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  reset_claim(claim);
 
   if (!sd_jwt->is_checked || ((sd_jwt->disclosures == NULL) && (sd_jwt->disclosure_count > 0U)))
   {

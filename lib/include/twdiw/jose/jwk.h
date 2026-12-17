@@ -56,8 +56,8 @@ extern "C" {
  * \param[in] json The parsed document that holds the key.
  * \param[in] object_index Index of the object token of the key.
  * \param[out] public_key Buffer that receives the key: X then Y, 32 bytes each, big endian. On
- *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, unless it is too
- *             small or the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, including when
+ *             \p json is NULL, unless it is too small.
  * \param[in] public_key_size Size of \p public_key in bytes. Must be at least
  *            \ref TWDIW_ES256_PUBLIC_KEY_SIZE.
  *
@@ -110,8 +110,8 @@ TWDIW_EXPORT twdiw_error_t twdiw_jwk_to_es256_public_key(
  * \param[in] key_id The key ID to look for, as UTF-8. It does not need a null terminator.
  * \param[in] key_id_length Number of characters in \p key_id.
  * \param[out] public_key Buffer that receives the key: X then Y, 32 bytes each, big endian. On
- *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, unless it is too
- *             small or the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, including when
+ *             \p json or \p key_id is NULL, unless it is too small.
  * \param[in] public_key_size Size of \p public_key in bytes. Must be at least
  *            \ref TWDIW_ES256_PUBLIC_KEY_SIZE.
  *

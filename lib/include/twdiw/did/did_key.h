@@ -79,8 +79,8 @@ extern "C" {
  * \param[in] did The identifier. It does not need a null terminator.
  * \param[in] did_length Number of characters in \p did.
  * \param[out] public_key Buffer that receives the key: X then Y, 32 bytes each, big endian. On
- *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, unless it is too
- *             small or the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             failure its first \ref TWDIW_ES256_PUBLIC_KEY_SIZE bytes are zero, including when
+ *             \p did is NULL, unless it is too small.
  * \param[in] public_key_size Size of \p public_key in bytes. Must be at least
  *            \ref TWDIW_ES256_PUBLIC_KEY_SIZE.
  *

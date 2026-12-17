@@ -85,7 +85,7 @@ TWDIW_EXPORT size_t twdiw_base64url_get_decoded_length(size_t input_length);
  * \param[in] output_size Size of \p output in bytes. Must be at least
  *            \ref twdiw_base64url_get_encoded_length plus one.
  * \param[out] output_length Receives the number of characters written, not counting the null
- *             terminator.
+ *             terminator. Set to zero on failure, including when \p data or \p output is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p data, \p output or \p output_length is NULL.
@@ -116,8 +116,8 @@ TWDIW_EXPORT twdiw_error_t twdiw_base64url_encode(
  *             failure.
  * \param[in] output_size Size of \p output in bytes. Must be at least
  *            \ref twdiw_base64url_get_decoded_length.
- * \param[out] output_length Receives the number of bytes written. Set to zero on failure, unless
- *             the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ * \param[out] output_length Receives the number of bytes written. Set to zero on failure,
+ *             including when \p input or \p output is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p input, \p output or \p output_length is NULL.

@@ -78,8 +78,7 @@ extern "C" {
  * \param[in] token The token. It does not need a null terminator.
  * \param[in] length Number of characters in \p token.
  * \param[out] jws Receives the parts, which refer to \p token. On failure every pointer is NULL
- *             and every length is zero, unless the function returns
- *             \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             and every length is zero, including when \p token is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p token or \p jws is NULL.
@@ -178,13 +177,12 @@ twdiw_jws_verify_es256(const twdiw_jws_t* jws, const byte_t* public_key, size_t 
  *
  * \param[in] jws The token, as split by \ref twdiw_jws_parse.
  * \param[out] output Buffer that receives the decoded text followed by a null terminator. On
- *             failure it holds an empty string, unless \p output_size is zero or the function
- *             returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             failure it holds an empty string, including when \p jws or \p output_length is
+ *             NULL, unless \p output_size is zero.
  * \param[in] output_size Size of \p output in bytes. Must be at least
  *            \ref twdiw_base64url_get_decoded_length of the header length, plus one.
  * \param[out] output_length Receives the number of bytes decoded, not counting the null
- *             terminator. Set to zero on failure, unless the function returns
- *             \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             terminator. Set to zero on failure, including when \p jws or \p output is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p jws, \p output or \p output_length is NULL.
@@ -208,13 +206,12 @@ twdiw_jws_decode_header(const twdiw_jws_t* jws, char* output, size_t output_size
  *
  * \param[in] jws The token, as split by \ref twdiw_jws_parse.
  * \param[out] output Buffer that receives the decoded payload followed by a null terminator. On
- *             failure it holds an empty string, unless \p output_size is zero or the function
- *             returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             failure it holds an empty string, including when \p jws or \p output_length is
+ *             NULL, unless \p output_size is zero.
  * \param[in] output_size Size of \p output in bytes. Must be at least
  *            \ref twdiw_base64url_get_decoded_length of the payload length, plus one.
  * \param[out] output_length Receives the number of bytes decoded, not counting the null
- *             terminator. Set to zero on failure, unless the function returns
- *             \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             terminator. Set to zero on failure, including when \p jws or \p output is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p jws, \p output or \p output_length is NULL.

@@ -78,11 +78,12 @@ extern "C" {
  * \param[in] text The credential. It does not need a null terminator.
  * \param[in] length Number of characters in \p text.
  * \param[out] disclosures Array that receives one view for each disclosure. May be NULL only
- *             when \p disclosures_size is zero. Unused entries are empty.
+ *             when \p disclosures_size is zero. Unused entries are empty. On failure every
+ *             entry is empty, including when \p text or \p sd_jwt is NULL.
  * \param[in] disclosures_size Number of disclosures \p disclosures can hold.
  * \param[out] sd_jwt Receives the parts, which refer to \p text and \p disclosures. On failure
- *             every pointer is NULL and every length is zero, unless the function returns
- *             \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             every pointer is NULL and every length is zero, including when \p text is NULL
+ *             or \p disclosures is NULL and \p disclosures_size is not zero.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p text or \p sd_jwt is NULL, or \p disclosures is NULL
@@ -158,8 +159,7 @@ TWDIW_EXPORT size_t twdiw_sd_jwt_get_work_size(const twdiw_sd_jwt_t* sd_jwt);
  * \param[in,out] sd_jwt The credential, as split by \ref twdiw_sd_jwt_parse. On success its
  *                payload is parsed, the claim of every disclosure is filled in and it is marked
  *                as checked. On failure its payload holds no tokens, every claim is empty and
- *                it is not marked as checked, unless the function returns
- *                \ref TWDIW_ERROR_POINTER_IS_NULL, in which case it is not modified.
+ *                it is not marked as checked, including when \p work or \p tokens is NULL.
  * \param[out] work Buffer for the decoded texts. Its contents are unspecified on failure.
  * \param[in] work_size Size of \p work in characters. Must be at least
  *            \ref twdiw_sd_jwt_get_work_size.
@@ -176,7 +176,8 @@ TWDIW_EXPORT size_t twdiw_sd_jwt_get_work_size(const twdiw_sd_jwt_t* sd_jwt);
  *         JSON; the payload does not have the layout of a wallet credential; a member checked
  *         below is repeated; a disclosure is repeated or is not an array of a salt, a name and a
  *         value; a claim name is reserved or already present; or an element of \c _sd does not
- *         have the length of a digest or appears more than once.
+ *         have the length of a digest, has a character outside the base64url alphabet or
+ *         appears more than once.
  * \retval TWDIW_ERROR_UNSUPPORTED \c _sd or \c _sd_alg is at the top level of the payload,
  *         \c _sd_alg is not \c sha-256, an object of the payload other than the subject has an
  *         \c _sd member, any object has a \c ... member, a disclosure is for an array element, or
@@ -193,8 +194,9 @@ TWDIW_EXPORT size_t twdiw_sd_jwt_get_work_size(const twdiw_sd_jwt_t* sd_jwt);
  *             \c sha-256.
  *          -# \c _sd of the subject is absent, which means no digests, or is an array of strings
  *             that each decode to the 43 characters of a SHA-256 digest in unpadded base64url.
- *             No digest appears more than once. The characters are not checked to be base64url;
- *             a digest with other characters never matches a disclosure.
+ *             Every character is a letter, a digit, a hyphen or an underscore, so padding and
+ *             the \c + and \c / of standard base64 are rejected. No digest appears more than
+ *             once.
  *          -# No object of the payload other than the subject has an \c _sd member, and no
  *             object has a \c ... member. This covers the claims the subject holds in clear and
  *             the rest of \c vc. Selective disclosure anywhere but in the \c _sd array of the
@@ -258,7 +260,7 @@ TWDIW_EXPORT twdiw_error_t twdiw_sd_jwt_check_disclosures(
  * \param[in] index Position of the disclosure, starting at zero.
  * \param[out] claim Receives the claim, which refers to the work buffer given to
  *             \ref twdiw_sd_jwt_check_disclosures. On failure every pointer is NULL and every
- *             length is zero, unless the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             length is zero, including when \p sd_jwt is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p sd_jwt or \p claim is NULL.

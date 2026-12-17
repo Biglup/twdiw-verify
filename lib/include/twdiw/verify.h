@@ -215,8 +215,8 @@ TWDIW_EXPORT twdiw_error_t twdiw_credential_verify(
  *            \ref twdiw_presentation_verify.
  * \param[in] index Position of the claim, starting at zero.
  * \param[out] claim Receives the claim, which refers to the workspace the credential was
- *             verified in. On failure every pointer is NULL and every length is zero, unless
- *             the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ *             verified in. On failure every pointer is NULL and every length is zero, including
+ *             when \p credential is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p credential or \p claim is NULL.

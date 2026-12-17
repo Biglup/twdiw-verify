@@ -1446,17 +1446,20 @@ twdiw_credential_verify(
 twdiw_error_t
 twdiw_credential_get_claim(const twdiw_credential_t* credential, const size_t index, twdiw_sd_jwt_claim_t* claim)
 {
+  if (claim != NULL)
+  {
+    claim->name            = NULL;
+    claim->name_length     = 0U;
+    claim->raw_name        = NULL;
+    claim->raw_name_length = 0U;
+    claim->value           = NULL;
+    claim->value_length    = 0U;
+  }
+
   if ((credential == NULL) || (claim == NULL))
   {
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
-
-  claim->name            = NULL;
-  claim->name_length     = 0U;
-  claim->raw_name        = NULL;
-  claim->raw_name_length = 0U;
-  claim->value           = NULL;
-  claim->value_length    = 0U;
 
   if ((credential->disclosures == NULL) || (index >= credential->claim_count))
   {

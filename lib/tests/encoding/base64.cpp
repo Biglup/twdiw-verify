@@ -271,6 +271,20 @@ TEST(twdiw_base64_decode, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_base64_decode("Zm9v", 4U, out, sizeof(out), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
 }
 
+TEST(twdiw_base64_decode, clearsOutputLengthIfOtherInputIsNull)
+{
+  uint8_t out[4] = { 0 };
+  size_t  length = 99U;
+
+  EXPECT_EQ(twdiw_base64_decode(nullptr, 4U, out, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+
+  length = 99U;
+
+  EXPECT_EQ(twdiw_base64_decode("Zm9v", 4U, nullptr, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+}
+
 TEST(twdiw_base64_decode, decodesEveryLengthUpTo64)
 {
   for (size_t size = 0U; size <= 64U; ++size)

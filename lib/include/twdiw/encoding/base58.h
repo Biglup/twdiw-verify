@@ -68,8 +68,8 @@ extern "C" {
  * \param[out] output Buffer that receives the decoded bytes. Its contents are unspecified on
  *             failure.
  * \param[in] output_size Size of \p output in bytes.
- * \param[out] output_length Receives the number of bytes written. Set to zero on failure, unless
- *             the function returns \ref TWDIW_ERROR_POINTER_IS_NULL.
+ * \param[out] output_length Receives the number of bytes written. Set to zero on failure,
+ *             including when \p input or \p output is NULL.
  *
  * \return \ref TWDIW_SUCCESS on success.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p input, \p output or \p output_length is NULL.

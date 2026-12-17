@@ -381,3 +381,19 @@ TEST(twdiw_gzip_decompress, returnsErrorIfGivenNull)
   EXPECT_EQ(twdiw_gzip_decompress(file.data(), file.size(), buffer.data(), buffer.size(), nullptr), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(buffer, std::vector<uint8_t>(fixture.content_size, FILLER));
 }
+
+TEST(twdiw_gzip_decompress, clearsOutputLengthIfOtherInputIsNull)
+{
+  const gzip_fixture_t&      fixture = find("no optional field");
+  const std::vector<uint8_t> file    = file_of(fixture);
+  std::vector<uint8_t>       buffer(fixture.content_size, FILLER);
+  size_t                     length = 99U;
+
+  EXPECT_EQ(twdiw_gzip_decompress(nullptr, file.size(), buffer.data(), buffer.size(), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+
+  length = 99U;
+
+  EXPECT_EQ(twdiw_gzip_decompress(file.data(), file.size(), nullptr, buffer.size(), &length), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(length, 0U);
+}

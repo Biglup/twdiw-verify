@@ -21,13 +21,20 @@ on:
       - '.github/workflows/binding-java.yml'
 jobs:
   build_and_test:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-22.04]
         java: ['11', '25']
+        include:
+          - { os: ubuntu-22.04-arm, java: '25' }
+          - { os: macos-15, java: '25' }
+          - { os: macos-15-intel, java: '25' }
+          - { os: windows-2022, java: '25' }
     defaults:
       run:
+        shell: bash
         working-directory: bindings/java
     steps:
       - name: Checkout the repository

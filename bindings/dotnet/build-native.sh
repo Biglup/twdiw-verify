@@ -12,21 +12,25 @@
 #
 # Only the functions of twdiw/simple/simple.h are visible outside the shared library. On Linux the
 # linker is given native-exports.map, which keeps every other symbol local, and on macOS the linker
-# is told the same with -exported_symbol.
+# is told the same with -exported_symbol. On Windows the linker is given a module definition file
+# that lists the functions the header declares, which keeps every other symbol out of the export
+# table.
 #
 # The library is built for the platform the script runs on and for no other: nothing here cross
 # compiles. It is written under the name .NET gives the platform, its runtime identifier, such as
 # runtimes/linux-x64/native/libtwdiw_verify.so. That is where a package carries a native library,
 # and where the binding looks for it from a checkout. The identifier is the operating system, linux
-# or osx, a hyphen and the architecture, x64 or arm64. The script stops for any other operating
-# system or architecture: it is not written for Windows, whose identifier would be win-x64.
+# osx or win, a hyphen and the architecture, x64 or arm64. The script stops for any other operating
+# system or architecture. On Windows it runs in the Git for Windows shell and compiles with the
+# MinGW-w64 gcc, which links the library against the C runtime every Windows has, msvcrt.dll, and
+# against nothing else.
 #
 #   ./build-native.sh [output folder]
 #
 #   output folder  Where the runtimes folder is written. It is the folder of this script when left
 #                  out, which is where the build of the binding expects it.
 #
-# CC chooses the compiler, which is cc when it is not set, and CFLAGS replaces the optimization
+# CC chooses the compiler, which is cc when it is not set, or gcc on Windows, and CFLAGS replaces the optimization
 # options, which are -O2 when it is not set. LDFLAGS is added to the link. The script stops with a
 # message when the compiler is not found.
 
@@ -58,8 +62,17 @@ case "$(uname -s)" in
     hardening_link_options=()
     export_options=("-Wl,-exported_symbol,_twdiw_simple_*")
     ;;
+  MINGW* | MSYS*)
+    platform_system="win"
+    library_name="twdiw_verify.dll"
+    shared_option="-shared"
+    hardening_options=()
+    hardening_link_options=(-static-libgcc)
+    export_options=("$output_folder/obj/twdiw_verify.def")
+    default_compiler="gcc"
+    ;;
   *)
-    echo "The operating system $(uname -s) is not one the native library is built for: Linux or macOS." >&2
+    echo "The operating system $(uname -s) is not one the native library is built for: Linux, macOS or Windows." >&2
     exit 1
     ;;
 esac
@@ -79,7 +92,7 @@ esac
 
 runtime_identifier="$platform_system-$platform_architecture"
 
-compiler="${CC:-cc}"
+compiler="${CC:-${default_compiler:-cc}}"
 read -r -a optimization <<< "${CFLAGS:--O2}"
 read -r -a link_options <<< "${LDFLAGS:-}"
 
@@ -144,6 +157,14 @@ rm -rf "$object_folder"
 mkdir -p "$object_folder" "$native_folder"
 
 cd "$root_folder"
+
+if [ "$platform_system" = "win" ]; then
+  {
+    echo "LIBRARY $library_name"
+    echo "EXPORTS"
+    grep '^TWDIW_EXPORT' lib/include/twdiw/simple/simple.h | grep -o 'twdiw_simple_[a-z_]*' | sed 's/^/  /'
+  } > "$output_folder/obj/twdiw_verify.def"
+fi
 
 for source in "${vendored_sources[@]}"; do
   object="$object_folder/$(basename "$source" .c).o"

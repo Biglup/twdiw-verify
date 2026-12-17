@@ -24,7 +24,9 @@ fi
 
 binding_folder="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_folder="$(cd "$binding_folder/../.." && pwd)"
-package_folder="$(cd "$1" && pwd)"
+# The folder is written into the NuGet.Config of the program. In the Git for Windows shell, pwd -W gives
+# it as Windows names it, such as D:/a/packages, which NuGet understands, and not as /d/a/packages.
+package_folder="$(cd "$1" && { pwd -W 2> /dev/null || pwd; })"
 version="$(tr -d '[:space:]' < "$root_folder/VERSION")"
 
 if [ ! -f "$package_folder/Biglup.TwdiwVerify.$version.nupkg" ]; then

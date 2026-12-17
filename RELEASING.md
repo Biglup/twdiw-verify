@@ -27,7 +27,9 @@ to cut a release and how to try the whole release without publishing anything.
 3. **Check what was built.** Each package is installed from the file that was built, away from the checkout,
    and verifies samples of the shared test data: the jar and the NuGet package on each of the five platforms,
    each wheel with the whole Python test suite on its platform, the source distribution and the crate with
-   their whole test suites, and the npm package from a small program.
+   their whole test suites, and the npm package from a small program. The jars and the crate are then built
+   again on another machine, and each must be byte for byte the one that was checked, so that the jobs that
+   publish, which build them again, are known to publish what was checked.
 4. **Publish.** Only for a tag, and only after a reviewer approves the environment `release`. Each registry
    has its own job, so one that fails can be run again without the others. The GitHub release gets every
    package, a `SHA256SUMS` file and an attestation of the build provenance of each package.

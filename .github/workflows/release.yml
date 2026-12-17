@@ -38,6 +38,7 @@ on:
       - 'bindings/java/pom.xml'
       - 'bindings/java/.mvn/**'
       - 'bindings/java/build-native.sh'
+      - 'bindings/java/check-bundle.sh'
       - 'bindings/java/src/main/java/io/biglup/twdiw/verify/NativeLibrary.java'
       - 'bindings/dotnet/build-native.sh'
       - 'bindings/dotnet/native-exports.map'
@@ -68,6 +69,7 @@ on:
       - 'bindings/java/pom.xml'
       - 'bindings/java/.mvn/**'
       - 'bindings/java/build-native.sh'
+      - 'bindings/java/check-bundle.sh'
       - 'bindings/java/src/main/java/io/biglup/twdiw/verify/NativeLibrary.java'
       - 'bindings/dotnet/build-native.sh'
       - 'bindings/dotnet/native-exports.map'
@@ -332,6 +334,50 @@ jobs:
           jar="$(ls java/twdiw-verify-*[0-9].jar)"
           java -version
           java -Xcheck:jni -cp "$jar" Check.java "$GITHUB_WORKSPACE/testdata"
+
+  java_reproducible:
+    name: Check That The Jars Can Be Built Again
+    needs: [version, java_jar]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: bindings/java
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Download The Native Libraries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: java-native-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/natives
+
+      - name: Download The Jars That Were Checked
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: java
+          path: ${{ runner.temp }}/checked
+
+      - name: Build The Bundle For The Central Portal Without Uploading It
+        run: |
+          mvn -B -P release -Dgpg.skip -Dexec.skip -DskipTests -DskipUpload -Dtwdiw.natives="$RUNNER_TEMP/natives" deploy
+          ls -l target/central-publishing/central-bundle.zip
+
+      - name: Check That The Bundle Holds The Jars That Were Checked
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: ./check-bundle.sh target/central-publishing/central-bundle.zip "$RUNNER_TEMP/checked" "$VERSION"
 
   dotnet_package:
     name: Build The NuGet Package
@@ -674,7 +720,8 @@ jobs:
 
   checksums:
     name: Gather The Packages And Their Checksums
-    needs: [version, java_check, dotnet_check, python_wheels, python_sdist, npm_package, crate, crate_reproducible]
+    needs: [version, java_check, java_reproducible, dotnet_check, python_wheels, python_sdist, npm_package, crate,
+            crate_reproducible]
     runs-on: ubuntu-22.04
     permissions:
       contents: read

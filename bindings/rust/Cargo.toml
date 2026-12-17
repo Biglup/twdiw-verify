@@ -13,7 +13,6 @@ keywords = ["twdiw", "identity-wallet", "sd-jwt", "es256", "taiwan"]
 categories = ["api-bindings", "authentication", "cryptography"]
 build = "build.rs"
 links = "twdiw-verify"
-publish = false
 include = [
   "/build.rs",
   "/src/**",

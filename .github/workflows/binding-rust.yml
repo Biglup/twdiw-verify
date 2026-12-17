@@ -21,13 +21,20 @@ on:
       - '.github/workflows/binding-rust.yml'
 jobs:
   build_and_test:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-22.04]
         rust: ['1.85', 'stable']
+        include:
+          - { os: ubuntu-22.04-arm, rust: stable }
+          - { os: macos-15, rust: stable }
+          - { os: macos-15-intel, rust: stable }
+          - { os: windows-2022, rust: stable }
     defaults:
       run:
+        shell: bash
         working-directory: bindings/rust
     env:
       CARGO_TERM_COLOR: always

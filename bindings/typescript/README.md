@@ -207,8 +207,10 @@ What is guaranteed for a result, and tested for each of the three kinds on Node 
   `showHidden: true` Node prints the properties of the table above and nothing else.
 - **`JSON.stringify`.** A result is written as
   `{"type":"CredentialResult","valid":true,"error":"TWDIW_SUCCESS","error_code":0}`, with the names the
-  document of the library and the other bindings use. It is not that document. A logger that serializes its
-  arguments with `JSON.stringify` writes this.
+  document of the library uses. It is not that document. A logger that serializes its arguments with
+  `JSON.stringify` writes this. The .NET binding with System.Text.Json and the Go binding with
+  `encoding/json` write the same summary. The Java binding does not: Gson writes the fields of a result,
+  named `errorName` and `errorCode`, with `message` as well.
 - **Enumeration and copies.** The document and the verified data are private fields of the class, written
   with `#`. They are not properties, so `Object.keys`, `Object.entries`, `for..in`, `Reflect.ownKeys`, the
   spread operator, `Object.assign`, `structuredClone` and the structured clone format of `node:v8` find the

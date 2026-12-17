@@ -193,9 +193,9 @@ func ExampleCredentialResult_String() {
 	fmt.Printf("%v\n%+v\n%#v\n", result, result, result)
 
 	// Output:
-	// CredentialResult{Valid: true, Error: TWDIW_SUCCESS, ErrorCode: 0}
-	// CredentialResult{Valid: true, Error: TWDIW_SUCCESS, ErrorCode: 0}
-	// twdiwverify.CredentialResult{Valid:true, Error:"TWDIW_SUCCESS", ErrorCode:0}
+	// CredentialResult{Valid: true, ErrorName: TWDIW_SUCCESS, ErrorCode: 0}
+	// CredentialResult{Valid: true, ErrorName: TWDIW_SUCCESS, ErrorCode: 0}
+	// twdiwverify.CredentialResult{Valid:true, ErrorName:"TWDIW_SUCCESS", ErrorCode:0}
 }
 
 // ExampleInputTooLongError tells the errors of misuse apart with errors.Is and errors.As.

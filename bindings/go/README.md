@@ -215,7 +215,7 @@ used.
 ## Results
 
 A result is an opaque value that is read through its methods: it has no exported field. Every result has
-`Valid()`, `ErrorName()`, `ErrorCode()`, `Message()` and `JSON()`:
+`Valid()`, `ErrorName()`, `ErrorCode()`, `Message()`, `JSON()` and `JSONText()`:
 
 | Method | Meaning |
 |--------|---------|
@@ -224,6 +224,7 @@ A result is an opaque value that is read through its methods: it has no exported
 | `ErrorCode()` | The result code as an `int32`. |
 | `Message()` | A sentence for people. It may be reworded. |
 | `JSON()` | The JSON document exactly as the C library wrote it, as a `[]byte`. Every binding gives the same document for the same input, byte for byte. Each call gives a new copy, which the caller may change. |
+| `JSONText()` | The same document as a `string`. |
 
 Next to those, a `CredentialResult` has `Credential()`, a `PresentationResult` has `Presentation()` and a
 `StatusListResult` has `Set()`. `Credential()` and `Presentation()` give a pointer that is nil when the result
@@ -239,23 +240,24 @@ the text says, as plain structs with exported fields:
 Every call of `Credential()` or `Presentation()` gives the same pointer, to the data the result holds, so do
 not change what it points to while the result is shared.
 
-The other bindings call the name of the result code `error`. Here the method is named `ErrorName`, so that a
-result has no `Error` method and is not an `error` of Go: a result that is valid cannot be returned or
-compared as an error by mistake. The error of a call is its second return value. The redacted forms keep the
-name `error` for the same value, as the document of the library does.
+Every binding calls the name of the result code `errorName`, in the case of its language: it goes with
+`ErrorCode`, and a refused credential is a result, not an error. Here the name also keeps a result from having
+an `Error` method, so it is not an `error` of Go: a result that is valid cannot be returned or compared as an
+error by mistake. The error of a call is its second return value. The redacted forms of `log/slog` and
+`encoding/json` keep the name `error` for the same value, as the document of the library does.
 
 The zero value of a result is not valid and holds nothing, and the zero value of a `StatusListResult` has
 `Set()` true.
 
-**Logging.** A result is safe to print, to log and to encode. What it gives through `JSON()`, `Credential()`
-and `Presentation()` is not.
+**Logging.** A result is safe to print, to log and to encode. What it gives through `JSON()`, `JSONText()`,
+`Credential()` and `Presentation()` is not.
 
 What is guaranteed for a result, and tested for each of the three kinds:
 
 - **`fmt`.** With a verb that prints a value, such as `%v`, `%+v` and `%s`, a result gives its type, validity,
   error name and error code, such as
-  `CredentialResult{Valid: false, Error: TWDIW_ERROR_INVALID_SIGNATURE, ErrorCode: 6}`, with `%#v` the same in
-  the syntax of Go, and with any other verb the same inside the note `fmt` writes for a wrong verb.
+  `CredentialResult{Valid: false, ErrorName: TWDIW_ERROR_INVALID_SIGNATURE, ErrorCode: 6}`, with `%#v` the
+  same in the syntax of Go, and with any other verb the same inside the note `fmt` writes for a wrong verb.
 - **`log/slog`.** A result that is the value of an attribute is logged as the group `valid`, `error` and
   `error_code`. A result inside another value is not asked by `log/slog` for its attributes: the JSON handler
   then writes what `encoding/json` writes and the text handler what `%+v` prints.
@@ -273,9 +275,9 @@ What is guaranteed for a result, and tested for each of the three kinds:
 What is not guaranteed:
 
 - `Credential`, `Presentation`, `Claim` and `StatusEntry` are plain data, and they are what the caller asked
-  for. Printing, logging or encoding one of them, or the bytes `JSON()` gives, writes everything in it: the
-  claims, the identifiers of the issuer and of the holder, and the key of the holder. Only results are safe to
-  log.
+  for. Printing, logging or encoding one of them, or what `JSON()` and `JSONText()` give, writes everything in
+  it: the claims, the identifiers of the issuer and of the holder, and the key of the holder. Only results are
+  safe to log.
 - Code that reads the memory of a value with `unsafe`, or a debugger, finds what a result holds.
 
 **Claims.** `Claims` keeps the order of the disclosures in the credential. Each `Claim` has `Name`, `Value`

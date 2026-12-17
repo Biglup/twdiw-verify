@@ -175,8 +175,8 @@ func copyOf(document []byte) []byte {
 // that reads a value by reflection finds them, and the String, GoString, Format, LogValue,
 // MarshalJSON and MarshalText methods leave them out.
 //
-// What JSON and Credential return is another matter. It is everything the credential
-// discloses, and printing, logging or encoding it writes that out.
+// What JSON, JSONText and Credential return is another matter. It is everything the
+// credential discloses, and printing, logging or encoding it writes that out.
 //
 // A result is read through its methods and has no exported field. It is not changed after it
 // is returned, so goroutines can share it. The zero value is a result that is not valid, with
@@ -221,6 +221,12 @@ func (r CredentialResult) Message() string {
 // credential discloses, so printing or logging it writes that out.
 func (r CredentialResult) JSON() []byte {
 	return copyOf(r.document.open())
+}
+
+// JSONText gives the JSON document as a string, with the same bytes JSON gives. The document
+// holds everything the credential discloses, so printing or logging it writes that out.
+func (r CredentialResult) JSONText() string {
+	return string(r.document.open())
 }
 
 // Credential gives what the credential says when the result is valid, and nil otherwise: a
@@ -280,8 +286,8 @@ func (r CredentialResult) MarshalText() ([]byte, error) {
 // that reads a value by reflection finds them, and the String, GoString, Format, LogValue,
 // MarshalJSON and MarshalText methods leave them out.
 //
-// What JSON and Presentation return is another matter. It is everything the presentation
-// discloses, and printing, logging or encoding it writes that out.
+// What JSON, JSONText and Presentation return is another matter. It is everything the
+// presentation discloses, and printing, logging or encoding it writes that out.
 //
 // A result is read through its methods and has no exported field. It is not changed after it
 // is returned, so goroutines can share it. The zero value is a result that is not valid, with
@@ -326,6 +332,12 @@ func (r PresentationResult) Message() string {
 // presentation discloses, so printing or logging it writes that out.
 func (r PresentationResult) JSON() []byte {
 	return copyOf(r.document.open())
+}
+
+// JSONText gives the JSON document as a string, with the same bytes JSON gives. The document
+// holds everything the presentation discloses, so printing or logging it writes that out.
+func (r PresentationResult) JSONText() string {
+	return string(r.document.open())
 }
 
 // Presentation gives what the presentation says when the result is valid, and nil otherwise:
@@ -424,6 +436,11 @@ func (r StatusListResult) JSON() []byte {
 	return copyOf(r.document.open())
 }
 
+// JSONText gives the JSON document as a string, with the same bytes JSON gives.
+func (r StatusListResult) JSONText() string {
+	return string(r.document.open())
+}
+
 // Set tells whether the bit of the status entry is 1, which means revoked in a revocation list
 // and suspended in a suspension list. It is false only when Valid is true and the bit is 0. On
 // every failure it is true: the status is not known, which is a reason not to accept the
@@ -479,12 +496,12 @@ type redactedResult struct {
 // formatResult gives the form a result is printed in: its type, validity, error name and
 // error code.
 func formatResult(name string, o outcome) string {
-	return fmt.Sprintf("%s{Valid: %t, Error: %s, ErrorCode: %d}", name, o.valid, o.errorName, o.errorCode)
+	return fmt.Sprintf("%s{Valid: %t, ErrorName: %s, ErrorCode: %d}", name, o.valid, o.errorName, o.errorCode)
 }
 
 // formatGoResult gives the form a result is printed in with %#v.
 func formatGoResult(name string, o outcome) string {
-	return fmt.Sprintf("twdiwverify.%s{Valid:%t, Error:%q, ErrorCode:%d}", name, o.valid, o.errorName, o.errorCode)
+	return fmt.Sprintf("twdiwverify.%s{Valid:%t, ErrorName:%q, ErrorCode:%d}", name, o.valid, o.errorName, o.errorCode)
 }
 
 // formatVerb writes a result for a verb of fmt: its form in the syntax of Go for %#v, its

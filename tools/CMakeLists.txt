@@ -10,6 +10,13 @@ IF (MSVC)
   TARGET_COMPILE_DEFINITIONS (twdiw-verify-cli PRIVATE _CRT_SECURE_NO_WARNINGS)
 ENDIF ()
 
+# Windows hands main the command line in the code page of the process, which is not UTF-8 unless
+# the program asks for it. The manifest asks for it, so that an audience or a nonce outside ASCII
+# reaches the tool as the bytes it compares.
+IF (MSVC)
+  TARGET_SOURCES (twdiw-verify-cli PRIVATE twdiw-verify-cli/twdiw-verify-cli.manifest)
+ENDIF ()
+
 IF (CLANG_TIDY_ENABLED)
   SET_TARGET_PROPERTIES (twdiw-verify-cli PROPERTIES C_CLANG_TIDY "${CLANG_TIDY_EXE}")
 ENDIF ()

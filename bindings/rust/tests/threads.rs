@@ -65,7 +65,7 @@ fn gives_the_expected_document_of_every_case_from_many_threads_at_once() {
 
                             calls += 1;
 
-                            if result.json() != expected || result.error() != case.result {
+                            if result.json() != expected || result.error_name() != case.result {
                                 wrong.push(case.name.clone());
                             }
                         }

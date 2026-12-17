@@ -122,7 +122,7 @@ pub fn version() -> &'static str {
 /// let result = verify_credential("not a credential", &CredentialOptions::new().now(1781000000))?;
 ///
 /// assert!(!result.valid());
-/// assert_eq!(result.error(), "TWDIW_ERROR_DECODING");
+/// assert_eq!(result.error_name(), "TWDIW_ERROR_DECODING");
 /// assert!(result.credential().is_none());
 /// # Ok::<(), twdiw_verify::Error>(())
 /// ```

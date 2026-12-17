@@ -70,7 +70,7 @@
 //! let trusted_key_set = read("inputs/status-keys.json");
 //! let result = verify_credential(&credential_text, &CredentialOptions::new().now(1781000000))?;
 //!
-//! assert!(result.valid(), "{}: {}", result.error(), result.message());
+//! assert!(result.valid(), "{}: {}", result.error_name(), result.message());
 //!
 //! let credential = result.credential().expect("a valid result holds the credential");
 //!

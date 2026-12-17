@@ -122,7 +122,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{} {:?} {}", claim.name(), claim.value(), claim.raw_value());
             }
         }
-        None => println!("{} {}", result.error(), result.message()),
+        None => println!("{} {}", result.error_name(), result.message()),
     }
 
     Ok(())
@@ -154,7 +154,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{} {:?}", credential.issuer(), credential.claims());
             }
         }
-        None => println!("{} {}", result.error(), result.message()),
+        None => println!("{} {}", result.error_name(), result.message()),
     }
 
     Ok(())
@@ -223,7 +223,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!(
                     "Not accepted: {} is set or could not be checked ({}).",
                     entry.purpose(),
-                    status.error()
+                    status.error_name()
                 );
             } else {
                 println!("The {} bit is not set.", entry.purpose());
@@ -245,13 +245,13 @@ crate.
 
 ## Results
 
-A result is read through its methods and cannot be changed. Every result has `valid()`, `error()`,
+A result is read through its methods and cannot be changed. Every result has `valid()`, `error_name()`,
 `error_code()`, `message()` and `json()`:
 
 | Method | Meaning |
 |--------|---------|
 | `valid()` | True only when the result code is `TWDIW_SUCCESS`. |
-| `error()` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
+| `error_name()` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `error_code()` | The result code as an `i32`. |
 | `message()` | A sentence for people. It may be reworded. |
 | `json()` | The JSON document exactly as the C library wrote it, as `&[u8]`. Every binding gives the same document for the same input, byte for byte. `json_text()` is the same document as a `&str`. |
@@ -282,10 +282,10 @@ the three kinds:
 
 - **`Debug`.** The three result types implement it by hand. It writes the type, the validity, the name of the
   result code and the result code, and two dots for what is left out, such as
-  `CredentialResult { valid: false, error: "TWDIW_ERROR_INVALID_SIGNATURE", error_code: 6, .. }`, with every
+  `CredentialResult { valid: false, error_name: "TWDIW_ERROR_INVALID_SIGNATURE", error_code: 6, .. }`, with every
   flag: `{:?}`, `{:#?}`, `{:x?}` and a width or a precision.
 - **`Display`.** `{}` and `to_string()` give the same without the quotation marks and the dots:
-  `CredentialResult { valid: false, error: TWDIW_ERROR_INVALID_SIGNATURE, error_code: 6 }`.
+  `CredentialResult { valid: false, error_name: TWDIW_ERROR_INVALID_SIGNATURE, error_code: 6 }`.
 - **No public field.** A result has none, and the type that holds the document inside the crate has no
   `Debug` at all, so a derived one cannot print it by accident.
 - **In every nesting.** A value that holds a result prints it through the `Debug` of the result: a reference,
@@ -330,7 +330,7 @@ fn main() -> Result<(), Error> {
     let refused = verify_credential("not a credential", &options)?;
 
     assert!(!refused.valid());
-    assert_eq!(refused.error(), "TWDIW_ERROR_DECODING");
+    assert_eq!(refused.error_name(), "TWDIW_ERROR_DECODING");
     assert!(refused.into_credential().is_none());
 
     let misused = verify_presentation("not a presentation", &PresentationOptions::new());
@@ -383,7 +383,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &CredentialOptions::new().now(1781000000),
     )?;
 
-    println!("{} {}", result.valid(), result.error());
+    println!("{} {}", result.valid(), result.error_name());
 
     Ok(())
 }
@@ -409,7 +409,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .max_input_length(64 * 1024);
     let result = verify_credential(credential_text.trim_end(), &options)?;
 
-    println!("{} {}", result.valid(), result.error());
+    println!("{} {}", result.valid(), result.error_name());
 
     Ok(())
 }

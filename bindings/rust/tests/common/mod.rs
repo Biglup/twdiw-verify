@@ -82,11 +82,11 @@ impl CaseResult {
     }
 
     /// The name of the result code.
-    pub fn error(&self) -> &str {
+    pub fn error_name(&self) -> &str {
         match self {
-            Self::Credential(result) => result.error(),
-            Self::Presentation(result) => result.error(),
-            Self::StatusList(result) => result.error(),
+            Self::Credential(result) => result.error_name(),
+            Self::Presentation(result) => result.error_name(),
+            Self::StatusList(result) => result.error_name(),
         }
     }
 

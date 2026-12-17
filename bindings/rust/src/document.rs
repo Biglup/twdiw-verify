@@ -389,7 +389,7 @@ fn read_document<T>(
 ) -> Read<(Outcome, T)> {
     let members = read_members(&json)?;
     let valid = members.boolean("valid")?;
-    let error = members.string("error")?;
+    let error_name = members.string("error")?;
     let error_code = members.integer("error_code")?;
     let message = members.string("message")?;
     let rest = read(&members, valid)?;
@@ -397,7 +397,7 @@ fn read_document<T>(
     Ok((
         Outcome {
             valid,
-            error,
+            error_name,
             error_code,
             message,
             json,
@@ -664,7 +664,7 @@ mod tests {
         let presentation = read_presentation_document(REFUSED.to_owned()).unwrap();
 
         assert!(!credential.valid());
-        assert_eq!(credential.error(), "TWDIW_ERROR_EXPIRED");
+        assert_eq!(credential.error_name(), "TWDIW_ERROR_EXPIRED");
         assert_eq!(credential.error_code(), 12);
         assert_eq!(credential.message(), "Expired.");
         assert_eq!(credential.json_text(), REFUSED);

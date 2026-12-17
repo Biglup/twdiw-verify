@@ -17,6 +17,9 @@
   The settings of every Maven run in this folder, in place of the user and global settings files:
   .mvn/maven.config passes this file as both. Every repository, including one a dependency
   declares, is reached through Maven Central.
+
+  The server central is the Central Portal, which the release profile of pom.xml uploads to. Its
+  credentials are read from the environment, and only the release workflow sets them.
 -->
 <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -29,4 +32,11 @@
       <url>https://repo.maven.apache.org/maven2</url>
     </mirror>
   </mirrors>
+  <servers>
+    <server>
+      <id>central</id>
+      <username>${env.MAVEN_CENTRAL_USERNAME}</username>
+      <password>${env.MAVEN_CENTRAL_PASSWORD}</password>
+    </server>
+  </servers>
 </settings>

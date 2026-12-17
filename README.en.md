@@ -269,7 +269,7 @@ wallet drives both through 22 end-to-end scenarios in CI.
 | Tested platforms | Linux on x86-64 and arm64, macOS on arm64 and x86-64, and Windows on x86-64: CI builds and tests the C library and every native binding on all five on every change. Compilers: gcc and clang on Linux, Apple clang on macOS, MSVC and MinGW-w64 gcc on Windows. |
 | Real-data validation | One sandbox credential, its status list, and a presentation from the iPhone wallet app, December 16, 2026. |
 | Not yet validated on real data | A revoked credential, a suspension list, a presentation from the Android app. |
-| Publishing | From the first release on, CI publishes every binding to npm, PyPI, crates.io, Maven Central and NuGet, and the Go module by its tag. See [RELEASING.md](RELEASING.md). Until then, build from source. |
+| Packages | CI publishes each release from its tag: `@biglup/twdiw-verify` on npm, `twdiw-verify` on PyPI and crates.io, `io.biglup:twdiw-verify` on Maven Central, `Biglup.TwdiwVerify` on NuGet, and the Go module `github.com/Biglup/twdiw-verify`. See [RELEASING.md](RELEASING.md). Each binding can also be built from source, as its README describes. |
 
 ## Documentation
 

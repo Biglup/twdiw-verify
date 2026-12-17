@@ -258,7 +258,7 @@ Console.WriteLine(credential is null
 | 已測試平台 | x86-64 與 arm64 的 Linux、arm64 與 x86-64 的 macOS，以及 x86-64 的 Windows：CI 在每次變更時於這五個平台建置並測試 C 函式庫與每個原生綁定。編譯器：Linux 為 gcc 與 clang，macOS 為 Apple clang，Windows 為 MSVC 與 MinGW-w64 gcc。 |
 | 實際資料驗證 | 2026 年 12 月 16 日：一張沙盒憑證、其狀態清單，以及 iPhone 皮夾 App 的一次憑證出示。 |
 | 尚未以實際資料驗證 | 已撤銷的憑證、停用清單、Android App 的憑證出示。 |
-| 發布 | 自第一個版本起，由 CI 將每個綁定發布至 npm、PyPI、crates.io、Maven Central 與 NuGet，Go 模組則以標籤發布，詳見 [RELEASING.md](RELEASING.md)（英文）。在此之前請自原始碼建置。 |
+| 套件 | 每個版本由 CI 自其標籤發布：npm 的 `@biglup/twdiw-verify`、PyPI 與 crates.io 的 `twdiw-verify`、Maven Central 的 `io.biglup:twdiw-verify`、NuGet 的 `Biglup.TwdiwVerify`，以及 Go 模組 `github.com/Biglup/twdiw-verify`，詳見 [RELEASING.md](RELEASING.md)（英文）。各綁定亦可依其 README 自原始碼建置。 |
 
 ## 文件
 

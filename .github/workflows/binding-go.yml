@@ -94,7 +94,7 @@ jobs:
       - name: Export The Repository As Git Tracks It
         run: |
           mkdir "$RUNNER_TEMP/export"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/export"
+          git archive HEAD | (cd "$RUNNER_TEMP/export" && tar -x)
 
       - name: Use The Binding From A Module Away From The Checkout
         working-directory: ${{ runner.temp }}

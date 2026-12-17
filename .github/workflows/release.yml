@@ -1,0 +1,894 @@
+name: Release
+
+# Builds every package of every binding, installs each one from what was built and checks that it
+# verifies the shared test data, and, for a tag v<version>, publishes them.
+#
+# A push of a tag v* is a release. Every other run is a dry run: it builds and checks every
+# package and uploads them as artifacts of the run, and publishes nothing. A pull request or a
+# push to a release branch that touches what the packages are built from, and a run started by
+# hand, are dry runs.
+#
+# The jobs that publish run only for a tag, in the environment release, whose required reviewer
+# approves them. RELEASING.md describes the setup of each registry and how to cut a release.
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - 'release/**'
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/release-version.py'
+      - 'VERSION'
+      - 'lib/CMakeLists.txt'
+      - 'lib/include/twdiw/version.h'
+      - 'lib/external/**'
+      - 'bindings/typescript/package.json'
+      - 'bindings/typescript/package-lock.json'
+      - 'bindings/typescript/build-wasm.sh'
+      - 'bindings/python/pyproject.toml'
+      - 'bindings/python/setup.py'
+      - 'bindings/python/build_extension.py'
+      - 'bindings/python/MANIFEST.in'
+      - 'bindings/rust/Cargo.toml'
+      - 'bindings/rust/Cargo.lock'
+      - 'bindings/rust/build.rs'
+      - 'bindings/rust/vendor-sources.sh'
+      - 'bindings/java/pom.xml'
+      - 'bindings/java/.mvn/**'
+      - 'bindings/java/build-native.sh'
+      - 'bindings/java/src/main/java/io/biglup/twdiw/verify/NativeLibrary.java'
+      - 'bindings/dotnet/build-native.sh'
+      - 'bindings/dotnet/native-exports.map'
+      - 'bindings/dotnet/consumer-check.sh'
+      - 'bindings/dotnet/Directory.Build.props'
+      - 'bindings/dotnet/src/Biglup.TwdiwVerify/Biglup.TwdiwVerify.csproj'
+      - 'bindings/dotnet/src/Biglup.TwdiwVerify/NativeLibraryLoader.cs'
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/release-version.py'
+      - 'VERSION'
+      - 'lib/CMakeLists.txt'
+      - 'lib/include/twdiw/version.h'
+      - 'lib/external/**'
+      - 'bindings/typescript/package.json'
+      - 'bindings/typescript/package-lock.json'
+      - 'bindings/typescript/build-wasm.sh'
+      - 'bindings/python/pyproject.toml'
+      - 'bindings/python/setup.py'
+      - 'bindings/python/build_extension.py'
+      - 'bindings/python/MANIFEST.in'
+      - 'bindings/rust/Cargo.toml'
+      - 'bindings/rust/Cargo.lock'
+      - 'bindings/rust/build.rs'
+      - 'bindings/rust/vendor-sources.sh'
+      - 'bindings/java/pom.xml'
+      - 'bindings/java/.mvn/**'
+      - 'bindings/java/build-native.sh'
+      - 'bindings/java/src/main/java/io/biglup/twdiw/verify/NativeLibrary.java'
+      - 'bindings/dotnet/build-native.sh'
+      - 'bindings/dotnet/native-exports.map'
+      - 'bindings/dotnet/consumer-check.sh'
+      - 'bindings/dotnet/Directory.Build.props'
+      - 'bindings/dotnet/src/Biglup.TwdiwVerify/Biglup.TwdiwVerify.csproj'
+      - 'bindings/dotnet/src/Biglup.TwdiwVerify/NativeLibraryLoader.cs'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  EMSCRIPTEN_VERSION: 4.0.10
+  IS_RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  version:
+    name: Check The Version
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      npm_tag: ${{ steps.version.outputs.npm_tag }}
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check That The Tag, VERSION And Every Manifest Hold One Version
+        id: version
+        run: |
+          if [ "$IS_RELEASE" = true ]; then
+            python3 scripts/release-version.py check --tag "$GITHUB_REF_NAME"
+          else
+            python3 scripts/release-version.py check
+          fi
+
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          case "$version" in
+            *-*) echo "npm_tag=next" >> "$GITHUB_OUTPUT" ;;
+            *) echo "npm_tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  natives:
+    name: Build The Native Libraries (${{ matrix.os }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, java_platform: linux-amd64, rid: linux-x64 }
+          - { os: ubuntu-22.04-arm, java_platform: linux-aarch64, rid: linux-arm64 }
+          - { os: macos-15, java_platform: macos-aarch64, rid: osx-arm64 }
+          - { os: macos-15-intel, java_platform: macos-amd64, rid: osx-x64 }
+          - { os: windows-2022, java_platform: windows-amd64, rid: win-x64 }
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep The Line Endings Git Stores On Windows
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build The Native Library Of The Java Binding
+        working-directory: bindings/java
+        run: |
+          mvn -B -DskipTests package
+          mkdir -p "$RUNNER_TEMP/java-native"
+          cp -R target/classes/io/biglup/twdiw/verify/native/${{ matrix.java_platform }} "$RUNNER_TEMP/java-native/"
+          ls -lR "$RUNNER_TEMP/java-native"
+
+      - name: Build The Native Library Of The .NET Binding
+        working-directory: bindings/dotnet
+        run: |
+          ./build-native.sh
+          ls -lR runtimes
+
+      - name: Check What The Libraries Need From Linux
+        if: runner.os == 'Linux'
+        run: |
+          for library in "$RUNNER_TEMP"/java-native/*/*.so bindings/dotnet/runtimes/*/native/*.so; do
+            needed="$(objdump -T "$library" | grep -o 'GLIBC_[0-9.]*' | sort -u -V | tail -n 1)"
+            echo "$library needs $needed"
+            printf '%s\n' "$needed" GLIBC_2.17 | sort -C -V
+          done
+
+      - name: Check What The Libraries Need From macOS
+        if: runner.os == 'macOS'
+        run: |
+          for library in "$RUNNER_TEMP"/java-native/*/*.dylib bindings/dotnet/runtimes/*/native/*.dylib; do
+            otool -l "$library" | grep -A 3 LC_BUILD_VERSION | tee "$RUNNER_TEMP/build-version"
+            grep -q "minos $MACOSX_DEPLOYMENT_TARGET$" "$RUNNER_TEMP/build-version"
+          done
+
+      - name: Check What The Libraries Need From Windows
+        if: runner.os == 'Windows'
+        run: |
+          for library in "$RUNNER_TEMP"/java-native/*/*.dll bindings/dotnet/runtimes/*/native/*.dll; do
+            objdump -p "$library" | grep 'DLL Name' | tee "$RUNNER_TEMP/imports"
+            test -z "$(grep -v -i -E 'DLL Name: (KERNEL32|msvcrt|ucrtbase|api-ms-win-crt-[a-z]+-l1-1-0)\.dll' "$RUNNER_TEMP/imports")"
+          done
+
+      - name: Upload The Native Library Of The Java Binding
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-native-${{ matrix.java_platform }}
+          path: ${{ runner.temp }}/java-native
+          if-no-files-found: error
+
+      - name: Upload The Native Library Of The .NET Binding
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dotnet-native-${{ matrix.rid }}
+          path: bindings/dotnet/runtimes
+          if-no-files-found: error
+
+  java_jar:
+    name: Build The Jar
+    needs: natives
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: bindings/java
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Download The Native Libraries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: java-native-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/natives
+
+      - name: Build The Jar, The Sources And The Documentation
+        run: |
+          mvn -B -P release -Dgpg.skip -Dexec.skip -DskipTests -Dtwdiw.natives="$RUNNER_TEMP/natives" verify
+          cp pom.xml "target/twdiw-verify-$(tr -d '[:space:]' < ../../VERSION).pom"
+
+      - name: Check That The Jar Carries The Library Of Every Platform
+        run: |
+          unzip -l target/twdiw-verify-*[0-9].jar | tee "$RUNNER_TEMP/content"
+          for library in linux-amd64/libtwdiw_verify_jni.so linux-aarch64/libtwdiw_verify_jni.so \
+                         macos-aarch64/libtwdiw_verify_jni.dylib macos-amd64/libtwdiw_verify_jni.dylib \
+                         windows-amd64/twdiw_verify_jni.dll; do
+            grep -q " io/biglup/twdiw/verify/native/$library$" "$RUNNER_TEMP/content"
+          done
+          test "$(grep -c ' io/biglup/twdiw/verify/native/[^/]*/[^/]\+$' "$RUNNER_TEMP/content")" -eq 5
+          grep -q ' META-INF/LICENSE$' "$RUNNER_TEMP/content"
+          grep -q ' META-INF/THIRD-PARTY-NOTICES.md$' "$RUNNER_TEMP/content"
+
+      - name: Upload The Jars
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java
+          path: |
+            bindings/java/target/twdiw-verify-*.jar
+            bindings/java/target/twdiw-verify-*.pom
+          if-no-files-found: error
+
+  java_check:
+    name: Check The Jar (${{ matrix.os }})
+    needs: java_jar
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, macos-15-intel, windows-2022]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep The Line Endings Git Stores On Windows
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: testdata
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: Download The Jars
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: java
+          path: ${{ runner.temp }}/java
+
+      - name: Use The Jar From A Program Away From The Checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          cat > Check.java <<'EOF'
+          import io.biglup.twdiw.verify.CredentialOptions;
+          import io.biglup.twdiw.verify.CredentialResult;
+          import io.biglup.twdiw.verify.TwdiwVerify;
+          import java.nio.file.Files;
+          import java.nio.file.Paths;
+          import java.util.Arrays;
+
+          public final class Check {
+              public static void main(String[] arguments) throws Exception {
+                  byte[] text = Files.readAllBytes(Paths.get(arguments[0], "inputs", "credential.txt"));
+                  byte[] expected = Files.readAllBytes(Paths.get(arguments[0], "expected", "credential_valid.json"));
+                  CredentialResult result = TwdiwVerify.verifyCredential(
+                      Arrays.copyOf(text, text.length - 1), CredentialOptions.builder().now(1781000000L).build());
+
+                  System.out.println("twdiw-verify " + TwdiwVerify.version() + " on " + System.getProperty("os.name")
+                      + " " + System.getProperty("os.arch") + ": " + result);
+
+                  if (!result.valid() || !Arrays.equals(result.json(), Arrays.copyOf(expected, expected.length - 1))) {
+                      System.exit(1);
+                  }
+              }
+          }
+          EOF
+          jar="$(ls java/twdiw-verify-*[0-9].jar)"
+          java -version
+          java -Xcheck:jni -cp "$jar" Check.java "$GITHUB_WORKSPACE/testdata"
+
+  dotnet_package:
+    name: Build The NuGet Package
+    needs: natives
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    defaults:
+      run:
+        working-directory: bindings/dotnet
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Download The Native Libraries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dotnet-native-*
+          merge-multiple: true
+          path: bindings/dotnet/runtimes
+
+      - name: Pack
+        run: |
+          dotnet restore --locked-mode --configfile NuGet.Config src/Biglup.TwdiwVerify/Biglup.TwdiwVerify.csproj
+          dotnet pack src/Biglup.TwdiwVerify/Biglup.TwdiwVerify.csproj --no-restore --configuration Release \
+            --output "$RUNNER_TEMP/packages"
+
+      - name: Check That The Package Carries The Library Of Every Platform
+        run: |
+          unzip -l "$RUNNER_TEMP"/packages/Biglup.TwdiwVerify.*.nupkg | tee "$RUNNER_TEMP/content"
+          for library in linux-x64/native/libtwdiw_verify.so linux-arm64/native/libtwdiw_verify.so \
+                         osx-arm64/native/libtwdiw_verify.dylib osx-x64/native/libtwdiw_verify.dylib \
+                         win-x64/native/twdiw_verify.dll; do
+            grep -q " runtimes/$library$" "$RUNNER_TEMP/content"
+          done
+          test "$(grep -c ' runtimes/' "$RUNNER_TEMP/content")" -eq 5
+          grep -q ' lib/net8.0/Biglup.TwdiwVerify.dll$' "$RUNNER_TEMP/content"
+          grep -q ' LICENSE$' "$RUNNER_TEMP/content"
+          grep -q ' THIRD-PARTY-NOTICES.md$' "$RUNNER_TEMP/content"
+
+      - name: Upload The Package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dotnet
+          path: ${{ runner.temp }}/packages/*.nupkg
+          if-no-files-found: error
+
+  dotnet_check:
+    name: Check The NuGet Package (${{ matrix.os }})
+    needs: dotnet_package
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, macos-15-intel, windows-2022]
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep The Line Endings Git Stores On Windows
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Choose Where .NET Is Installed
+        run: echo "DOTNET_INSTALL_DIR=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Download The Package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dotnet
+          path: ${{ runner.temp }}/packages
+
+      - name: Use The Package From A Program Away From The Checkout
+        run: |
+          dotnet --version
+          bindings/dotnet/consumer-check.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/consumer"
+
+  python_wheels:
+    name: Build The Python Wheels (${{ matrix.os }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, macos-15-intel, windows-2022]
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - name: Keep The Line Endings Git Stores On Windows
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build And Test The Wheels
+        uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
+        with:
+          package-dir: bindings/python
+          output-dir: wheelhouse
+
+      - name: Upload The Wheels
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-wheels-${{ matrix.os }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  python_sdist:
+    name: Build The Python Source Distribution
+    needs: version
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+
+      - name: Build The Source Distribution
+        run: |
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/pip" install build twine
+          "$RUNNER_TEMP/build/bin/python" -m build --sdist --outdir "$RUNNER_TEMP/dist" bindings/python
+          "$RUNNER_TEMP/build/bin/twine" check --strict "$RUNNER_TEMP"/dist/*
+
+      - name: Test The Source Distribution Away From The Checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv sdist
+          sdist/bin/pip install dist/twdiw_verify-*.tar.gz
+          mkdir unpacked
+          tar -xzf dist/twdiw_verify-*.tar.gz -C unpacked --strip-components=1
+          cd unpacked
+          ../sdist/bin/python -m unittest
+
+      - name: Upload The Source Distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-sdist
+          path: ${{ runner.temp }}/dist/*.tar.gz
+          if-no-files-found: error
+
+  npm_package:
+    name: Build The npm Package
+    needs: version
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: bindings/typescript
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021 # v14
+        with:
+          version: ${{ env.EMSCRIPTEN_VERSION }}
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Build And Pack
+        run: |
+          node --version
+          emcc --version
+          npm ci
+          mkdir -p "$RUNNER_TEMP/npm"
+          npm pack --pack-destination "$RUNNER_TEMP/npm"
+          tar -tzf "$RUNNER_TEMP"/npm/*.tgz | tee "$RUNNER_TEMP/content"
+          grep -q '^package/dist/index.js$' "$RUNNER_TEMP/content"
+          grep -q '^package/dist/wasm.js$' "$RUNNER_TEMP/content"
+          grep -q '^package/LICENSE$' "$RUNNER_TEMP/content"
+          grep -q '^package/THIRD-PARTY-NOTICES.md$' "$RUNNER_TEMP/content"
+
+      - name: Use The Package From A Program Away From The Checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir consumer
+          cd consumer
+          npm init -y > /dev/null
+          npm pkg set type=module
+          npm install --no-audit --no-fund "$RUNNER_TEMP"/npm/*.tgz
+          cat > check.js <<'EOF'
+          import { readFileSync } from "node:fs";
+          import { join } from "node:path";
+          import { getVersion, init, verifyCredential } from "@biglup/twdiw-verify";
+
+          const testData = process.argv[2];
+          const read = (name) => readFileSync(join(testData, name)).subarray(0, -1);
+
+          await init();
+
+          const result = verifyCredential(read("inputs/credential.txt"), { now: 1781000000 });
+
+          console.log(`twdiw-verify ${getVersion()}: ${result}`);
+
+          if (!result.valid || Buffer.compare(Buffer.from(result.json()), read("expected/credential_valid.json")) !== 0) {
+            process.exit(1);
+          }
+          EOF
+          node check.js "$GITHUB_WORKSPACE/testdata"
+
+      - name: Upload The Package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm
+          path: ${{ runner.temp }}/npm/*.tgz
+          if-no-files-found: error
+
+  crate:
+    name: Build The Crate
+    needs: version
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+    defaults:
+      run:
+        working-directory: bindings/rust
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+
+      - name: Package The Crate And Build What Was Packaged
+        run: |
+          ./vendor-sources.sh
+          cargo package --locked --allow-dirty --target-dir "$RUNNER_TEMP/package"
+          rm -rf vendor
+          ls -l "$RUNNER_TEMP"/package/package/*.crate
+          test "$(wc -c < "$(ls "$RUNNER_TEMP"/package/package/*.crate)")" -lt 10000000
+
+      - name: Test The Packaged Crate Away From The Checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir unpacked
+          tar -xzf package/package/twdiw-verify-*.crate -C unpacked --strip-components=1
+          cd unpacked
+          cargo test --locked
+
+      - name: Upload The Crate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crate
+          path: ${{ runner.temp }}/package/package/*.crate
+          if-no-files-found: error
+
+  checksums:
+    name: Gather The Packages And Their Checksums
+    needs: [version, java_check, dotnet_check, python_wheels, python_sdist, npm_package, crate]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - name: Download Every Package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{java,dotnet,python-wheels-*,python-sdist,npm,crate}'
+          merge-multiple: true
+          path: dist
+
+      - name: Write The Checksums
+        working-directory: dist
+        run: |
+          ls -l
+          sha256sum * | tee SHA256SUMS
+
+      - name: Upload The Packages And Their Checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.version.outputs.version }}
+          path: dist
+          if-no-files-found: error
+
+  github_release:
+    name: Publish The GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, checksums]
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download The Packages And Their Checksums
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.version.outputs.version }}
+          path: dist
+
+      - name: Attest The Provenance Of The Packages
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      - name: Create The Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "twdiw-verify $VERSION" --generate-notes ${prerelease[@]+"${prerelease[@]}"}
+
+  publish_npm:
+    name: Publish To npm
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, checksums]
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Install An npm That Supports Trusted Publishing
+        run: |
+          npm install --global npm@11.21.3
+          npm --version
+
+      - name: Download The Package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: npm
+
+      - name: Publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TAG: ${{ needs.version.outputs.npm_tag }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "Publishing with the token in NPM_TOKEN."
+            printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$HOME/.npmrc"
+          else
+            echo "Publishing with trusted publishing."
+          fi
+          npm publish npm/*.tgz --provenance --access public --tag "$NPM_TAG"
+
+  publish_pypi:
+    name: Publish To PyPI
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, checksums]
+    runs-on: ubuntu-22.04
+    environment:
+      name: release
+      url: https://pypi.org/project/twdiw-verify/${{ needs.version.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download The Wheels And The Source Distribution
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{python-wheels-*,python-sdist}'
+          merge-multiple: true
+          path: dist
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist
+
+  publish_crate:
+    name: Publish To crates.io
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, checksums]
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CARGO_TERM_COLOR: always
+      HAS_CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
+    defaults:
+      run:
+        working-directory: bindings/rust
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Get A Token Through Trusted Publishing
+        id: auth
+        if: env.HAS_CARGO_REGISTRY_TOKEN != 'true'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          ./vendor-sources.sh
+          cargo publish --locked --allow-dirty
+
+  publish_nuget:
+    name: Publish To NuGet
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, checksums]
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      id-token: write
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - name: Install .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Download The Package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dotnet
+          path: packages
+
+      - name: Get An API Key Through Trusted Publishing
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Publish
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push packages/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+
+  publish_maven:
+    name: Publish To Maven Central
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, checksums]
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: bindings/java
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Download The Native Libraries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: java-native-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/natives
+
+      - name: Download The Jars That Were Checked
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: java
+          path: ${{ runner.temp }}/checked
+
+      - name: Build The Jar Again And Check That It Is The One That Was Checked
+        run: |
+          mvn -B -P release -Dgpg.skip -Dexec.skip -DskipTests -Dtwdiw.natives="$RUNNER_TEMP/natives" verify
+          jar="twdiw-verify-${{ needs.version.outputs.version }}.jar"
+          sha256sum "target/$jar" "$RUNNER_TEMP/checked/$jar"
+          cmp "target/$jar" "$RUNNER_TEMP/checked/$jar"
+
+      - name: Sign And Publish
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: mvn -B -P release -Dexec.skip -DskipTests -Dtwdiw.natives="$RUNNER_TEMP/natives" deploy
+
+  publish_go:
+    name: Ask The Go Module Proxy For The Module
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, checksums]
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions: {}
+    steps:
+      - name: Request The Version From proxy.golang.org
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # The proxy writes module paths with an exclamation mark before each capital letter.
+          curl --fail --silent --show-error --retry 5 --retry-delay 10 \
+            "https://proxy.golang.org/github.com/!biglup/twdiw-verify/@v/v$VERSION.info"

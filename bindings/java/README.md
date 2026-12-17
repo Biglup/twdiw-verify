@@ -51,8 +51,9 @@ a release is made.
 ## Building from a checkout
 
 Until the first release, and to try a change, the jar is built from a checkout of the repository, or from a
-source bundle made from one. A normal build publishes nothing: the deploy plugin is switched off, and the
-profiles that sign and upload are used by the release workflow only.
+source bundle made from one. A normal build publishes nothing: the deploy plugin is switched off, no Maven
+build uploads anything, and the profile that signs the jars and bundles them for Maven Central is used by the
+release workflow only.
 
 ```bash
 cd bindings/java

@@ -132,9 +132,13 @@ The job exchanges the token of the workflow for an API key that is valid for one
    secret `MAVEN_GPG_PRIVATE_KEY` and its passphrase as `MAVEN_GPG_PASSPHRASE`, then delete the exported
    file. Keep a backup of the key and of a revocation certificate offline.
 
-The job builds the jar again with the profile `release` of [bindings/java/pom.xml](bindings/java/pom.xml),
-checks that it is byte for byte the jar that was checked on the five platforms, signs every file and uploads
-the bundle to the Central Portal, which publishes it once it is validated.
+The job builds the jars again with the profile `release` of [bindings/java/pom.xml](bindings/java/pom.xml),
+which signs every file with the key and puts them in a bundle for the Central Portal without uploading it.
+Only that step gets the signing key. The job then checks that the jar, the jar of the sources, the jar of the
+documentation and the POM in the bundle are byte for byte the ones that were checked, and only then uploads
+that bundle to the Central Portal with the user token, through the Publisher API. The portal validates the
+bundle and publishes it. The job waits until it does, and fails if the portal does not return a deployment,
+rejects the bundle, or has not published it within 30 minutes.
 
 ### Go
 

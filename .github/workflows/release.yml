@@ -371,7 +371,7 @@ jobs:
 
       - name: Build The Bundle For The Central Portal Without Uploading It
         run: |
-          mvn -B -P release -Dgpg.skip -Dexec.skip -DskipTests -DskipUpload -Dtwdiw.natives="$RUNNER_TEMP/natives" deploy
+          mvn -B -P release -Dgpg.skip -Dexec.skip -DskipTests -Dtwdiw.natives="$RUNNER_TEMP/natives" deploy
           ls -l target/central-publishing/central-bundle.zip
 
       - name: Check That The Bundle Holds The Jars That Were Checked
@@ -971,20 +971,57 @@ jobs:
           name: java
           path: ${{ runner.temp }}/checked
 
-      - name: Build The Jar Again And Check That It Is The One That Was Checked
-        run: |
-          mvn -B -P release -Dgpg.skip -Dexec.skip -DskipTests -Dtwdiw.natives="$RUNNER_TEMP/natives" verify
-          jar="twdiw-verify-${{ needs.version.outputs.version }}.jar"
-          sha256sum "target/$jar" "$RUNNER_TEMP/checked/$jar"
-          cmp "target/$jar" "$RUNNER_TEMP/checked/$jar"
-
-      - name: Sign And Publish
+      - name: Build, Sign And Bundle The Jars
         env:
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B -P release -Dexec.skip -DskipTests -Dtwdiw.natives="$RUNNER_TEMP/natives" deploy
+
+      - name: Check That The Bundle Holds The Jars That Were Checked
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: ./check-bundle.sh target/central-publishing/central-bundle.zip "$RUNNER_TEMP/checked" "$VERSION" --signed
+
+      - name: Upload The Bundle To The Central Portal
+        env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-        run: mvn -B -P release -Dexec.skip -DskipTests -Dtwdiw.natives="$RUNNER_TEMP/natives" deploy
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          token="$(printf '%s:%s' "$MAVEN_CENTRAL_USERNAME" "$MAVEN_CENTRAL_PASSWORD" | base64 -w 0)"
+          echo "::add-mask::$token"
+          trap 'rm -f "$RUNNER_TEMP/central.curlrc"' EXIT
+          printf 'header = "Authorization: Bearer %s"\n' "$token" > "$RUNNER_TEMP/central.curlrc"
+
+          deployment="$(curl --config "$RUNNER_TEMP/central.curlrc" --fail-with-body --silent --show-error \
+            --form "bundle=@target/central-publishing/central-bundle.zip" \
+            "https://central.sonatype.com/api/v1/publisher/upload?name=twdiw-verify-$VERSION&publishingType=AUTOMATIC")"
+
+          if ! printf '%s' "$deployment" | grep -q -E '^[0-9a-f-]{36}$'; then
+            echo "The Central Portal did not return the id of a deployment: $deployment" >&2
+            exit 1
+          fi
+
+          echo "Uploaded the bundle as deployment $deployment."
+
+          for _ in $(seq 1 90); do
+            sleep 20
+            status="$(curl --config "$RUNNER_TEMP/central.curlrc" --fail-with-body --silent --show-error --request POST \
+              "https://central.sonatype.com/api/v1/publisher/status?id=$deployment")"
+            state="$(printf '%s' "$status" | jq -r .deploymentState)"
+            echo "Deployment $deployment is $state."
+
+            case "$state" in
+              PUBLISHING | PUBLISHED)
+                exit 0 ;;
+              FAILED)
+                printf '%s\n' "$status" | jq .
+                exit 1 ;;
+            esac
+          done
+
+          echo "Deployment $deployment was not published within 30 minutes." >&2
+          exit 1
 
   publish_go:
     name: Ask The Go Module Proxy For The Module

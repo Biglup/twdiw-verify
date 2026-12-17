@@ -42,7 +42,7 @@ const NOW = 1781000000;
 /**
  * The properties every result has. The document and the verified data are not among them.
  */
-const RESULT_MEMBERS = ["type", "valid", "error", "errorCode", "message"];
+const RESULT_MEMBERS = ["type", "valid", "errorName", "errorCode", "message"];
 
 /**
  * Number of times the calls are repeated to look for memory that is not released.
@@ -275,8 +275,8 @@ function checkWellFormedness(): void {
   for (const text of WELL_FORMED) {
     assert.equal(verifyCredential(text, { now: NOW }).valid, false);
     assert.equal(verifyPresentation(text, options).valid, false);
-    assert.equal(verifyPresentation(presentation, { ...options, nonce: `${text}x` }).error, "TWDIW_ERROR_NONCE_MISMATCH");
-    assert.equal(verifyPresentation(presentation, { ...options, audience: `${text}x` }).error, "TWDIW_ERROR_AUDIENCE_MISMATCH");
+    assert.equal(verifyPresentation(presentation, { ...options, nonce: `${text}x` }).errorName, "TWDIW_ERROR_NONCE_MISMATCH");
+    assert.equal(verifyPresentation(presentation, { ...options, audience: `${text}x` }).errorName, "TWDIW_ERROR_AUDIENCE_MISMATCH");
 
     for (const name of STATUS_LIST_TEXTS) {
       assert.equal(typeof checkStatusList({ ...args, [name]: text }).valid, "boolean");
@@ -334,10 +334,10 @@ describe("verifyCredential", () => {
     const credential = result.credential();
 
     assert.equal(result.valid, true);
-    assert.equal(result.error, "TWDIW_SUCCESS");
+    assert.equal(result.errorName, "TWDIW_SUCCESS");
     assert.equal(result.errorCode, 0);
     assert.equal(result.message, "Successful operation.");
-    assert.equal(result.json(), readValue("expected/credential_valid.json"));
+    assert.equal(result.jsonText(), readValue("expected/credential_valid.json"));
     assert.deepEqual(Object.keys(result), RESULT_MEMBERS);
     assert.ok(credential !== null);
     assert.equal(result.credential(), credential);
@@ -360,14 +360,30 @@ describe("verifyCredential", () => {
     ]);
   });
 
+  it("gives the document as a new copy of its bytes on each call", () => {
+    const result = verifyCredential(readValue("inputs/credential.txt"), { now: NOW });
+    const first = result.json();
+    const second = result.json();
+
+    assert.ok(first instanceof Uint8Array);
+    assert.notEqual(first, second);
+    assert.deepEqual(first, new TextEncoder().encode(result.jsonText()));
+    assert.equal(Buffer.from(first).toString("utf8"), readValue("expected/credential_valid.json"));
+
+    first.fill(0);
+
+    assert.deepEqual(result.json(), second);
+    assert.equal(result.jsonText(), readValue("expected/credential_valid.json"));
+  });
+
   it("gives a result with nothing from the credential when it is refused", () => {
     const result = verifyCredential(readValue("inputs/credential.txt"), { now: 1798761599 });
 
     assert.equal(result.valid, false);
-    assert.equal(result.error, "TWDIW_ERROR_EXPIRED");
+    assert.equal(result.errorName, "TWDIW_ERROR_EXPIRED");
     assert.equal(typeof result.errorCode, "number");
     assert.notEqual(result.errorCode, 0);
-    assert.equal((JSON.parse(result.json()) as { error_code: number }).error_code, result.errorCode);
+    assert.equal((JSON.parse(result.jsonText()) as { error_code: number }).error_code, result.errorCode);
     assert.equal(result.credential(), null);
     assert.deepEqual(Object.keys(result), RESULT_MEMBERS);
   });
@@ -385,7 +401,7 @@ describe("verifyCredential", () => {
   it("keeps the value of a claim as text as well as parsed", () => {
     const result = verifyCredential(readValue("inputs/credential-claim-white-space.txt"), { now: NOW });
     const credential = result.credential();
-    const json = result.json();
+    const json = result.jsonText();
 
     assert.ok(credential !== null);
 
@@ -424,15 +440,15 @@ describe("verifyCredential", () => {
     const later = NOW + 2 ** 32;
 
     assert.equal(verifyCredential(text, { now: NOW }).valid, true);
-    assert.equal(verifyCredential(text, { now: later }).error, "TWDIW_ERROR_EXPIRED");
-    assert.equal(verifyCredential(text, { now: BigInt(later) }).error, "TWDIW_ERROR_EXPIRED");
-    assert.equal(verifyCredential(text, { now: BigInt(NOW) + 2n ** 62n }).error, "TWDIW_ERROR_EXPIRED");
+    assert.equal(verifyCredential(text, { now: later }).errorName, "TWDIW_ERROR_EXPIRED");
+    assert.equal(verifyCredential(text, { now: BigInt(later) }).errorName, "TWDIW_ERROR_EXPIRED");
+    assert.equal(verifyCredential(text, { now: BigInt(NOW) + 2n ** 62n }).errorName, "TWDIW_ERROR_EXPIRED");
 
     const farFuture = getCase("credential_far_future_expired_but_for_clock_skew");
 
     assert.equal(farFuture.now > 2 ** 40, true);
     assert.equal(runCase(farFuture).valid, true);
-    assert.equal(runCase(farFuture, BigInt(farFuture.now) + 1n).error, "TWDIW_ERROR_EXPIRED");
+    assert.equal(runCase(farFuture, BigInt(farFuture.now) + 1n).errorName, "TWDIW_ERROR_EXPIRED");
   });
 
   it("hands a negative time to the library, which refuses it", () => {
@@ -442,7 +458,7 @@ describe("verifyCredential", () => {
       const result = verifyCredential(text, { now });
 
       assert.equal(result.valid, false);
-      assert.equal(result.error, "TWDIW_ERROR_INVALID_ARGUMENT");
+      assert.equal(result.errorName, "TWDIW_ERROR_INVALID_ARGUMENT");
     }
   });
 
@@ -451,7 +467,7 @@ describe("verifyCredential", () => {
 
     assert.equal(verifyCredential(text, { now: 0, clockSkew: 4294967295 }).valid, true);
     assert.equal(verifyCredential(text, { now: 0, clockSkew: 2147483648 }).valid, true);
-    assert.equal(verifyCredential(text, { now: 0, clockSkew: 1 }).error, "TWDIW_ERROR_NOT_YET_VALID");
+    assert.equal(verifyCredential(text, { now: 0, clockSkew: 1 }).errorName, "TWDIW_ERROR_NOT_YET_VALID");
     assert.equal(verifyCredential(text, { now: 1798761599, clockSkew: 1 }).valid, true);
   });
 
@@ -459,9 +475,9 @@ describe("verifyCredential", () => {
     const text = readValue("inputs/credential-far-future.txt");
     const expected = verifyCredential(text, { now: Math.floor(Date.now() / 1000) });
 
-    assert.equal(verifyCredential(text).json(), expected.json());
-    assert.equal(verifyCredential(text, {}).json(), expected.json());
-    assert.equal(verifyCredential(text, { now: undefined, clockSkew: undefined }).json(), expected.json());
+    assert.equal(verifyCredential(text).jsonText(), expected.jsonText());
+    assert.equal(verifyCredential(text, {}).jsonText(), expected.jsonText());
+    assert.equal(verifyCredential(text, { now: undefined, clockSkew: undefined }).jsonText(), expected.jsonText());
   });
 
   it("throws when it is misused", () => {
@@ -496,7 +512,7 @@ describe("verifyPresentation", () => {
     const presentation = result.presentation();
 
     assert.equal(result.valid, true);
-    assert.equal(result.json(), readValue("expected/presentation_valid.json"));
+    assert.equal(result.jsonText(), readValue("expected/presentation_valid.json"));
     assert.deepEqual(Object.keys(result), RESULT_MEMBERS);
     assert.ok(presentation !== null);
     assert.equal(result.presentation(), presentation);
@@ -546,15 +562,15 @@ describe("verifyPresentation", () => {
     assert.equal(result.presentation()?.audience, audience);
     assert.equal(result.presentation()?.nonce, nonce);
     assert.equal(
-      verifyPresentation(text, { audience: audience.normalize("NFD"), nonce, now: item.now }).error,
+      verifyPresentation(text, { audience: audience.normalize("NFD"), nonce, now: item.now }).errorName,
       "TWDIW_ERROR_AUDIENCE_MISMATCH"
     );
     assert.equal(
-      verifyPresentation(text, { audience, nonce: nonce.normalize("NFD"), now: item.now }).error,
+      verifyPresentation(text, { audience, nonce: nonce.normalize("NFD"), now: item.now }).errorName,
       "TWDIW_ERROR_NONCE_MISMATCH"
     );
     assert.equal(
-      verifyPresentation(text, { audience: audience.slice(0, -1), nonce, now: item.now }).error,
+      verifyPresentation(text, { audience: audience.slice(0, -1), nonce, now: item.now }).errorName,
       "TWDIW_ERROR_AUDIENCE_MISMATCH"
     );
   });
@@ -563,15 +579,15 @@ describe("verifyPresentation", () => {
     const text = readValue("inputs/presentation.txt");
     const { audience, nonce, now } = presentationOptions();
 
-    assert.equal(verifyPresentation(text, { audience: "https://other.example", nonce, now }).error, "TWDIW_ERROR_AUDIENCE_MISMATCH");
-    assert.equal(verifyPresentation(text, { audience, nonce: "other", now }).error, "TWDIW_ERROR_NONCE_MISMATCH");
-    assert.equal(verifyPresentation(text, { audience, nonce: "", now }).error, "TWDIW_ERROR_INVALID_ARGUMENT");
+    assert.equal(verifyPresentation(text, { audience: "https://other.example", nonce, now }).errorName, "TWDIW_ERROR_AUDIENCE_MISMATCH");
+    assert.equal(verifyPresentation(text, { audience, nonce: "other", now }).errorName, "TWDIW_ERROR_NONCE_MISMATCH");
+    assert.equal(verifyPresentation(text, { audience, nonce: "", now }).errorName, "TWDIW_ERROR_INVALID_ARGUMENT");
     assert.equal(verifyPresentation(text, { nonce, skipAudienceCheck: true, now }).valid, true);
     assert.equal(verifyPresentation(text, { audience, skipNonceCheck: true, now }).valid, true);
     assert.equal(verifyPresentation(text, { skipAudienceCheck: true, skipNonceCheck: true, now }).valid, true);
-    assert.equal(verifyPresentation(text, { audience, skipNonceCheck: false, now }).error, "TWDIW_ERROR_INVALID_ARGUMENT");
-    assert.equal(verifyPresentation(text, { nonce, now }).error, "TWDIW_ERROR_INVALID_ARGUMENT");
-    assert.equal(verifyPresentation(text, { now }).error, "TWDIW_ERROR_INVALID_ARGUMENT");
+    assert.equal(verifyPresentation(text, { audience, skipNonceCheck: false, now }).errorName, "TWDIW_ERROR_INVALID_ARGUMENT");
+    assert.equal(verifyPresentation(text, { nonce, now }).errorName, "TWDIW_ERROR_INVALID_ARGUMENT");
+    assert.equal(verifyPresentation(text, { now }).errorName, "TWDIW_ERROR_INVALID_ARGUMENT");
     assert.equal(verifyPresentation(text).valid, false);
   });
 
@@ -579,10 +595,10 @@ describe("verifyPresentation", () => {
     const text = readValue("inputs/presentation.txt");
     const options = presentationOptions();
 
-    assert.equal(verifyPresentation(text, { ...options, now: NOW + 2 ** 32 }).error, "TWDIW_ERROR_EXPIRED");
-    assert.equal(verifyPresentation(text, { ...options, now: BigInt(NOW) + 2n ** 32n }).error, "TWDIW_ERROR_EXPIRED");
-    assert.equal(verifyPresentation(text, { ...options, now: -1 }).error, "TWDIW_ERROR_INVALID_ARGUMENT");
-    assert.equal(verifyPresentation(text, { ...options, now: -1n }).error, "TWDIW_ERROR_INVALID_ARGUMENT");
+    assert.equal(verifyPresentation(text, { ...options, now: NOW + 2 ** 32 }).errorName, "TWDIW_ERROR_EXPIRED");
+    assert.equal(verifyPresentation(text, { ...options, now: BigInt(NOW) + 2n ** 32n }).errorName, "TWDIW_ERROR_EXPIRED");
+    assert.equal(verifyPresentation(text, { ...options, now: -1 }).errorName, "TWDIW_ERROR_INVALID_ARGUMENT");
+    assert.equal(verifyPresentation(text, { ...options, now: -1n }).errorName, "TWDIW_ERROR_INVALID_ARGUMENT");
     assert.deepEqual(Object.keys(verifyPresentation(text, { ...options, now: -1 })), RESULT_MEMBERS);
   });
 
@@ -610,12 +626,12 @@ describe("checkStatusList", () => {
 
     assert.deepEqual(
       { ...clear },
-      { type: "StatusListResult", valid: true, error: "TWDIW_SUCCESS", errorCode: 0, message: "Successful operation.", set: false }
+      { type: "StatusListResult", valid: true, errorName: "TWDIW_SUCCESS", errorCode: 0, message: "Successful operation.", set: false }
     );
-    assert.equal(clear.json(), readValue("expected/status_list_clear.json"));
+    assert.equal(clear.jsonText(), readValue("expected/status_list_clear.json"));
     assert.equal(set.valid, true);
     assert.equal(set.set, true);
-    assert.equal(set.json(), readValue("expected/status_list_set.json"));
+    assert.equal(set.jsonText(), readValue("expected/status_list_set.json"));
   });
 
   it("takes the key id as given or from the list, and an empty one as given", () => {
@@ -623,9 +639,9 @@ describe("checkStatusList", () => {
 
     assert.equal(checkStatusList({ ...args, keyId: "key-2" }).valid, true);
     assert.equal(checkStatusList({ ...args, keyId: undefined }).valid, true);
-    assert.equal(checkStatusList({ ...args, keyId: "key-1" }).error, "TWDIW_ERROR_INVALID_SIGNATURE");
+    assert.equal(checkStatusList({ ...args, keyId: "key-1" }).errorName, "TWDIW_ERROR_INVALID_SIGNATURE");
     assert.equal(checkStatusList({ ...args, keyId: "" }).valid, false);
-    assert.equal(checkStatusList({ ...args, keyId: "鑰匙" }).error, "TWDIW_ERROR_ELEMENT_NOT_FOUND");
+    assert.equal(checkStatusList({ ...args, keyId: "鑰匙" }).errorName, "TWDIW_ERROR_ELEMENT_NOT_FOUND");
   });
 
   it("fails closed", () => {
@@ -648,9 +664,9 @@ describe("checkStatusList", () => {
       assert.deepEqual(Object.keys(result), [...RESULT_MEMBERS, "set"]);
     }
 
-    assert.equal(refused[6]?.error, "TWDIW_ERROR_INVALID_ARGUMENT");
-    assert.equal(refused[7]?.error, "TWDIW_ERROR_EXPIRED");
-    assert.equal(refused[8]?.error, "TWDIW_ERROR_EXPIRED");
+    assert.equal(refused[6]?.errorName, "TWDIW_ERROR_INVALID_ARGUMENT");
+    assert.equal(refused[7]?.errorName, "TWDIW_ERROR_EXPIRED");
+    assert.equal(refused[8]?.errorName, "TWDIW_ERROR_EXPIRED");
   });
 
   it("throws when it is misused", () => {
@@ -816,7 +832,7 @@ describe("the input limit", () => {
     for (const give of [(text: string): InputText => text, asBytes]) {
       assert.throws(() => verifyCredential(give(long), { now: NOW, maxInputLength }), /^RangeError: text is longer/);
       assert.throws(() => verifyPresentation(give(long), { ...options, maxInputLength }), /^RangeError: text is longer/);
-      assert.equal(verifyPresentation(presentation, { ...options, audience: give(long) }).error, "TWDIW_ERROR_AUDIENCE_MISMATCH");
+      assert.equal(verifyPresentation(presentation, { ...options, audience: give(long) }).errorName, "TWDIW_ERROR_AUDIENCE_MISMATCH");
       assert.throws(
         () => verifyPresentation(give("a"), { ...options, audience: give(long), maxInputLength }),
         /^RangeError: audience is longer/
@@ -879,9 +895,9 @@ describe("a text given as bytes", () => {
 
     padded.set(credential, 8);
 
-    assert.equal(verifyCredential(credential, { now: NOW }).json(), expected);
-    assert.equal(verifyCredential(new Uint8Array(credential), { now: NOW }).json(), expected);
-    assert.equal(verifyCredential(padded.subarray(8, 8 + credential.length), { now: NOW }).json(), expected);
+    assert.equal(verifyCredential(credential, { now: NOW }).jsonText(), expected);
+    assert.equal(verifyCredential(new Uint8Array(credential), { now: NOW }).jsonText(), expected);
+    assert.equal(verifyCredential(padded.subarray(8, 8 + credential.length), { now: NOW }).jsonText(), expected);
     assert.equal(verifyCredential(padded, { now: NOW }).valid, false);
     assert.equal(runCase(getCase("presentation_audience_and_nonce_outside_ascii"), NOW, asBytes).valid, true);
     assert.equal(runCase(getCase("status_list_key_named_by_the_list"), NOW, asBytes).valid, true);
@@ -910,10 +926,10 @@ describe("a text given as bytes", () => {
       }
     }
 
-    assert.equal(verifyPresentation(presentation, { ...options, nonce: loneSurrogate }).error, "TWDIW_ERROR_NONCE_MISMATCH");
-    assert.equal(verifyPresentation(presentation, { ...options, nonce: replacement }).error, "TWDIW_ERROR_NONCE_MISMATCH");
+    assert.equal(verifyPresentation(presentation, { ...options, nonce: loneSurrogate }).errorName, "TWDIW_ERROR_NONCE_MISMATCH");
+    assert.equal(verifyPresentation(presentation, { ...options, nonce: replacement }).errorName, "TWDIW_ERROR_NONCE_MISMATCH");
     assert.equal(verifyPresentation(presentation, { ...options, nonce: asBytes(String(options.nonce)) }).valid, true);
-    assert.equal(checkStatusList({ ...args, keyId: notUtf8 }).error, "TWDIW_ERROR_ELEMENT_NOT_FOUND");
+    assert.equal(checkStatusList({ ...args, keyId: notUtf8 }).errorName, "TWDIW_ERROR_ELEMENT_NOT_FOUND");
     assert.equal(checkStatusList({ ...args, keyId: asBytes("key-2") }).valid, true);
   });
 });

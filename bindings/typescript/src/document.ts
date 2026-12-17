@@ -166,7 +166,7 @@ function getTime(members: Members, name: string): bigint {
  */
 interface Outcome {
   valid: boolean;
-  error: string;
+  errorName: string;
   errorCode: number;
   message: string;
 }
@@ -180,7 +180,7 @@ interface Outcome {
 function readOutcome(members: Members): Outcome {
   return {
     valid: getValue<boolean>(members, "valid"),
-    error: getValue<string>(members, "error"),
+    errorName: getValue<string>(members, "error"),
     errorCode: getValue<number>(members, "error_code"),
     message: getValue<string>(members, "message")
   };
@@ -250,9 +250,9 @@ function readPresentation(members: Members): Presentation {
  */
 export function readCredentialDocument(json: string): CredentialResult {
   const members = readMembers(json);
-  const { valid, error, errorCode, message } = readOutcome(members);
+  const { valid, errorName, errorCode, message } = readOutcome(members);
 
-  return new CredentialResult(json, valid, error, errorCode, message, valid ? readCredential(members) : null);
+  return new CredentialResult(json, valid, errorName, errorCode, message, valid ? readCredential(members) : null);
 }
 
 /**
@@ -263,9 +263,9 @@ export function readCredentialDocument(json: string): CredentialResult {
  */
 export function readPresentationDocument(json: string): PresentationResult {
   const members = readMembers(json);
-  const { valid, error, errorCode, message } = readOutcome(members);
+  const { valid, errorName, errorCode, message } = readOutcome(members);
 
-  return new PresentationResult(json, valid, error, errorCode, message, valid ? readPresentation(members) : null);
+  return new PresentationResult(json, valid, errorName, errorCode, message, valid ? readPresentation(members) : null);
 }
 
 /**
@@ -276,7 +276,7 @@ export function readPresentationDocument(json: string): PresentationResult {
  */
 export function readStatusListDocument(json: string): StatusListResult {
   const members = readMembers(json);
-  const { valid, error, errorCode, message } = readOutcome(members);
+  const { valid, errorName, errorCode, message } = readOutcome(members);
 
-  return new StatusListResult(json, valid, error, errorCode, message, getValue<boolean>(members, "set"));
+  return new StatusListResult(json, valid, errorName, errorCode, message, getValue<boolean>(members, "set"));
 }

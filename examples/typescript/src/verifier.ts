@@ -568,11 +568,11 @@ class Verifier {
         this.now(),
         state,
         result.valid ? 1 : 0,
-        result.error,
+        result.errorName,
         result.errorCode,
         presentation === null ? null : presentation.holder,
         credentials.length,
-        result.json()
+        result.jsonText()
       );
 
       credentials.forEach((credential, index) => {

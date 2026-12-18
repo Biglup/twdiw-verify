@@ -149,29 +149,45 @@ Full reference: [docs/command-line.md](docs/command-line.md).
 ## Language bindings
 
 Every binding wraps the same C entry point, [`twdiw/simple/simple.h`](lib/include/twdiw/simple/simple.h), and
-reproduces the [shared test data](testdata/) byte for byte.
+reproduces the [shared test data](testdata/) byte for byte. Each one is published to the usual registry of its
+language:
 
-| Language | Package | Technology | Minimum | Guide |
-|----------|---------|------------|---------|-------|
-| TypeScript / JavaScript | `@biglup/twdiw-verify` | WebAssembly | Node 20.11 | [bindings/typescript](bindings/typescript/README.md) |
-| Python | `twdiw-verify` | cffi | Python 3.10 | [bindings/python](bindings/python/README.md) |
-| Rust | `twdiw-verify` | Native, build script | Rust 1.85 | [bindings/rust](bindings/rust/README.md) |
-| Java / Kotlin | `io.biglup:twdiw-verify` | JNI | Java 11 | [bindings/java](bindings/java/README.md) |
-| Go | `github.com/Biglup/twdiw-verify/bindings/go` | cgo | Go 1.21 | [bindings/go](bindings/go/README.md) |
-| C# / F# | `Biglup.TwdiwVerify` | P/Invoke | .NET 8 | [bindings/dotnet](bindings/dotnet/README.md) |
+| Language | Install | How it runs the C library | Minimum | Guide |
+|----------|---------|---------------------------|---------|-------|
+| TypeScript / JavaScript | `npm install @biglup/twdiw-verify` | Compiled to WebAssembly and embedded in the package | Node 20.11 | [bindings/typescript](bindings/typescript/README.md) |
+| Python | `pip install twdiw-verify` | Native extension built with cffi | Python 3.10 | [bindings/python](bindings/python/README.md) |
+| Rust | `cargo add twdiw-verify` | The crate carries the C sources and compiles them | Rust 1.85 | [bindings/rust](bindings/rust/README.md) |
+| Java / Kotlin | `io.biglup:twdiw-verify:0.1.0` | JNI, with the native libraries in the jar | Java 11 | [bindings/java](bindings/java/README.md) |
+| Go | `go get github.com/Biglup/twdiw-verify/bindings/go@latest` | cgo, compiling the C sources of the module | Go 1.21 | [bindings/go](bindings/go/README.md) |
+| C# / F# | `dotnet add package Biglup.TwdiwVerify` | P/Invoke, with the native libraries in the package | .NET 8 | [bindings/dotnet](bindings/dotnet/README.md) |
+
+Platforms:
+
+- **TypeScript** runs wherever Node 20.11 or newer runs, since WebAssembly does not depend on the platform.
+- **Python** has wheels for CPython 3.10 to 3.14 on Linux x86-64 and arm64 (glibc 2.28 or newer), macOS arm64
+  and x86-64 (macOS 11 or newer) and Windows x86-64. Elsewhere pip builds the source distribution, which
+  needs a C compiler.
+- **Java** and **.NET** bundle the native library of Linux x86-64 and arm64 (glibc 2.17 or newer), macOS arm64
+  and x86-64 (macOS 11 or newer) and Windows x86-64. Nothing is compiled on install.
+- **Rust** and **Go** compile the C sources on the machine that builds the program, so they need a C compiler.
+  They are tested on the same five platforms.
+
+Each example below verifies a presentation. The audience is the `client_id` of the request the verifier sent
+to the wallet, and the nonce is the `nonce` of that request. The binding READMEs also show credentials and
+status lists.
 
 <details>
 <summary><b>TypeScript</b></summary>
 
 ```ts
-import { init, verifyCredential } from "@biglup/twdiw-verify";
+import { init, verifyPresentation } from "@biglup/twdiw-verify";
 
 await init();
-const result = verifyCredential(credentialText, { now: Math.floor(Date.now() / 1000) });
-const credential = result.credential();
+const result = verifyPresentation(presentationText, { audience: clientId, nonce: requestNonce });
+const presentation = result.presentation();
 
-if (credential !== null) {
-  console.log(credential.issuer, credential.claims);
+if (presentation !== null) {
+  console.log(presentation.holder, presentation.credentials);
 } else {
   console.log(result.errorName, result.message);
 }
@@ -182,13 +198,13 @@ if (credential !== null) {
 <summary><b>Python</b></summary>
 
 ```python
-from twdiw_verify import verify_credential
+from twdiw_verify import verify_presentation
 
-result = verify_credential(credential_text, now=1781000000)
-credential = result.credential()
+result = verify_presentation(presentation_text, audience=client_id, nonce=request_nonce)
+presentation = result.presentation()
 
-if credential is not None:
-    print(credential.issuer, credential.claims)
+if presentation is not None:
+    print(presentation.holder, presentation.credentials)
 else:
     print(result.error_name, result.message)
 ```
@@ -198,12 +214,13 @@ else:
 <summary><b>Rust</b></summary>
 
 ```rust
-use twdiw_verify::{verify_credential, CredentialOptions};
+use twdiw_verify::{verify_presentation, PresentationOptions};
 
-let result = verify_credential(credential_text, &CredentialOptions::new().now(1781000000))?;
+let options = PresentationOptions::new().audience(&client_id).nonce(&request_nonce);
+let result = verify_presentation(presentation_text, &options)?;
 
-match result.credential() {
-    Some(credential) => println!("{} {:?}", credential.issuer(), credential.claims()),
+match result.presentation() {
+    Some(presentation) => println!("{} {:?}", presentation.holder(), presentation.credentials()),
     None => println!("{} {}", result.error_name(), result.message()),
 }
 ```
@@ -212,12 +229,20 @@ match result.credential() {
 <details>
 <summary><b>Java</b></summary>
 
-```java
-CredentialOptions options = CredentialOptions.builder().now(1781000000L).build();
-CredentialResult result = TwdiwVerify.verifyCredential(credentialText, options);
+```xml
+<dependency>
+  <groupId>io.biglup</groupId>
+  <artifactId>twdiw-verify</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
 
-result.credential().ifPresentOrElse(
-    credential -> System.out.println(credential.issuer() + " " + credential.claims().size()),
+```java
+PresentationOptions options = PresentationOptions.builder().audience(clientId).nonce(requestNonce).build();
+PresentationResult result = TwdiwVerify.verifyPresentation(presentationText, options);
+
+result.presentation().ifPresentOrElse(
+    presentation -> System.out.println(presentation.holder() + " " + presentation.credentials().size()),
     () -> System.out.println(result.errorName() + " " + result.message()));
 ```
 </details>
@@ -226,14 +251,14 @@ result.credential().ifPresentOrElse(
 <summary><b>Go</b></summary>
 
 ```go
-options := &twdiwverify.CredentialOptions{Now: twdiwverify.At(1781000000)}
-result, err := twdiwverify.VerifyCredential(credentialBytes, options)
+options := &twdiwverify.PresentationOptions{Audience: []byte(clientID), Nonce: []byte(requestNonce)}
+result, err := twdiwverify.VerifyPresentation(presentationBytes, options)
 if err != nil {
 	return err
 }
 
-if credential := result.Credential(); credential != nil {
-	fmt.Println(credential.Issuer, credential.Claims)
+if presentation := result.Presentation(); presentation != nil {
+	fmt.Println(presentation.Holder, presentation.Credentials)
 } else {
 	fmt.Println(result.ErrorName(), result.Message())
 }
@@ -244,12 +269,13 @@ if credential := result.Credential(); credential != nil {
 <summary><b>C#</b></summary>
 
 ```csharp
-CredentialResult result = TwdiwVerifier.VerifyCredential(credentialText, new CredentialOptions { Now = 1781000000 });
-Credential? credential = result.GetCredential();
+PresentationOptions options = new() { Audience = clientId, Nonce = requestNonce };
+PresentationResult result = TwdiwVerifier.VerifyPresentation(presentationText, options);
+Presentation? presentation = result.GetPresentation();
 
-Console.WriteLine(credential is null
+Console.WriteLine(presentation is null
     ? $"{result.ErrorName} {result.Message}"
-    : $"{credential.Issuer} {credential.Claims.Count}");
+    : $"{presentation.Holder} {presentation.Credentials.Count}");
 ```
 </details>
 

@@ -12,7 +12,11 @@
 # warnings. The shim is compiled with the warnings of the library, and any warning is an error.
 # Only the functions Java calls are visible outside the shared library. On Linux the sources are
 # compiled with the stack protector, and the library is linked so that its relocations are
-# resolved when it is loaded and are read-only from then on.
+# resolved when it is loaded and are read-only from then on. On Windows the script runs in the
+# Git for Windows shell and compiles with the MinGW-w64 gcc. The library then needs KERNEL32.dll
+# and the C runtime of Windows, which is the Universal C Runtime with the gcc of the GitHub runners,
+# part of Windows 10 and newer, and nothing else: libgcc is linked statically. There the functions Java
+# calls are the only ones the library exports, because jni.h marks them for export.
 #
 # The library is built for the platform the script runs on and for no other: nothing here cross
 # compiles. It is written to the build folder, for java.library.path, and copied into the
@@ -33,7 +37,7 @@
 #   os name         The os.name property of Java.
 #   os arch         The os.arch property of Java.
 #
-# CC chooses the compiler, which is cc when it is not set, and CFLAGS replaces the optimization
+# CC chooses the compiler, which is cc when it is not set, or gcc on Windows, and CFLAGS replaces the optimization
 # options, which are -O2 when it is not set. LDFLAGS is added to the link. The script stops with
 # a message when the compiler is not found.
 
@@ -84,7 +88,15 @@ esac
 
 platform="$platform_system-$platform_architecture"
 
-compiler="${CC:-cc}"
+case "$(uname -s)" in
+  MINGW* | MSYS*)
+    compiler="${CC:-gcc}"
+    ;;
+  *)
+    compiler="${CC:-cc}"
+    ;;
+esac
+
 read -r -a optimization <<< "${CFLAGS:--O2}"
 read -r -a link_options <<< "${LDFLAGS:-}"
 
@@ -143,6 +155,13 @@ case "$(uname -s)" in
     shared_option="-dynamiclib"
     hardening_options=()
     hardening_link_options=()
+    ;;
+  MINGW* | MSYS*)
+    jni_platform_folder="win32"
+    library_name="twdiw_verify_jni.dll"
+    shared_option="-shared"
+    hardening_options=()
+    hardening_link_options=(-static-libgcc)
     ;;
   *)
     jni_platform_folder="linux"

@@ -16,6 +16,8 @@ keywords = ["twdiw", "digital identity wallet", "verifiable credentials", "sd-jw
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: C",
   "Programming Language :: Python :: 3",
@@ -35,3 +37,13 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 twdiw_verify = ["py.typed", "*.pyi"]
+
+# The wheels the release workflow builds, .github/workflows/release.yml: one for each CPython
+# version from 3.10 to 3.14, on Linux (manylinux, x86_64 and aarch64), macOS (arm64 and
+# x86_64) and Windows (AMD64). Each runner builds for its own architecture. Every wheel is
+# installed and the whole test suite runs against it before it is kept.
+[tool.cibuildwheel]
+build = ["cp310-*", "cp311-*", "cp312-*", "cp313-*", "cp314-*"]
+skip = ["*-musllinux_*"]
+archs = ["native"]
+test-command = "python -m unittest discover --start-directory {package}/tests --top-level-directory {package}"

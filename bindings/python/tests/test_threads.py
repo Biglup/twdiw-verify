@@ -106,7 +106,7 @@ class Threads(unittest.TestCase):
 
                         calls[index] += 1
 
-                        if result.json() != expected or result.error != item.result:
+                        if result.json() != expected or result.error_name != item.result:
                             wrong.append(item.name)
             except BaseException as error:
                 raised.append(error)

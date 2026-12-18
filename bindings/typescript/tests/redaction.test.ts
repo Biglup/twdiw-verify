@@ -593,8 +593,8 @@ describe("a result that is printed or serialized", () => {
     assert.ok(credential.result.type === "CredentialResult" && presentation.result.type === "PresentationResult");
 
     const disclosing = [
-      { sensitive: credential.sensitive, data: credential.result.credential(), json: credential.result.json() },
-      { sensitive: presentation.sensitive, data: presentation.result.presentation(), json: presentation.result.json() }
+      { sensitive: credential.sensitive, data: credential.result.credential(), json: credential.result.jsonText() },
+      { sensitive: presentation.sensitive, data: presentation.result.presentation(), json: presentation.result.jsonText() }
     ];
 
     for (const { sensitive, data, json } of disclosing) {
@@ -614,10 +614,10 @@ describe("a result that is printed or serialized", () => {
     const presentation = runCase(getCase("presentation_valid"));
     const status = runCase(getCase("status_list_set"));
 
-    assert.equal(String(valid), "CredentialResult { valid: true, error: TWDIW_SUCCESS, errorCode: 0 }");
-    assert.equal(`${refused}`, "CredentialResult { valid: false, error: TWDIW_ERROR_EXPIRED, errorCode: 10 }");
-    assert.equal(String(presentation), "PresentationResult { valid: true, error: TWDIW_SUCCESS, errorCode: 0 }");
-    assert.equal(String(status), "StatusListResult { valid: true, error: TWDIW_SUCCESS, errorCode: 0 }");
+    assert.equal(String(valid), "CredentialResult { valid: true, errorName: TWDIW_SUCCESS, errorCode: 0 }");
+    assert.equal(`${refused}`, "CredentialResult { valid: false, errorName: TWDIW_ERROR_EXPIRED, errorCode: 10 }");
+    assert.equal(String(presentation), "PresentationResult { valid: true, errorName: TWDIW_SUCCESS, errorCode: 0 }");
+    assert.equal(String(status), "StatusListResult { valid: true, errorName: TWDIW_SUCCESS, errorCode: 0 }");
     assert.equal(inspect(refused), String(refused));
     assert.equal(inspect({ result: status }, { breakLength: Infinity }), `{ result: ${String(status)} }`);
     assert.equal(format("%s %o", presentation, presentation), `${String(presentation)} ${String(presentation)}`);
@@ -635,7 +635,7 @@ describe("a result that is printed or serialized", () => {
   });
 
   it("has the validity and the result code as its only properties", () => {
-    const members = ["type", "valid", "error", "errorCode", "message"];
+    const members = ["type", "valid", "errorName", "errorCode", "message"];
     const results = [
       { result: runCase(getCase("credential_valid")), own: members },
       { result: runCase(getCase("presentation_valid")), own: members },
@@ -668,19 +668,21 @@ describe("a result that is printed or serialized", () => {
     const others = [new Proxy(result, {}), Object.create(result) as CredentialResult, Object.setPrototypeOf({ ...result }, Object.getPrototypeOf(result)) as CredentialResult];
 
     assert.equal(result.credential()?.claims[0]?.value, "王小明");
-    assert.equal(result.json(), readValue("expected/credential_valid.json"));
+    assert.equal(result.jsonText(), readValue("expected/credential_valid.json"));
 
     for (const copy of copies) {
       assert.equal("json" in copy, false);
+      assert.equal("jsonText" in copy, false);
       assert.equal("credential" in copy, false);
     }
 
     for (const other of others) {
       assert.throws(() => other.json(), TypeError);
+      assert.throws(() => other.jsonText(), TypeError);
       assert.throws(() => other.credential(), TypeError);
       assert.equal(String(other), String(result));
       assert.equal(JSON.stringify(other), JSON.stringify(result));
-      assert.equal(findIn([result.json(), "王小明"], written(() => `${String(other)} ${JSON.stringify(other)} ${inspect(other)}`)), undefined);
+      assert.equal(findIn([result.jsonText(), "王小明"], written(() => `${String(other)} ${JSON.stringify(other)} ${inspect(other)}`)), undefined);
     }
 
     assert.throws(() => {

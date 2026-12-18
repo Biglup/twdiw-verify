@@ -55,11 +55,11 @@ describe("the shared test data", () => {
       const expected = readExpected(item.expected);
       const result = runCase(item);
 
-      assert.equal(Buffer.from(result.json(), "utf8").equals(expected), true);
-      assert.equal(result.error, item.result);
+      assert.equal(Buffer.from(result.json()).equals(expected), true);
+      assert.equal(result.errorName, item.result);
       assert.equal(result.valid, item.result === "TWDIW_SUCCESS");
-      assert.equal(runCase(item, BigInt(item.now)).json(), result.json());
-      assert.equal(Buffer.from(runCase(item, item.now, asBytes).json(), "utf8").equals(expected), true);
+      assert.equal(runCase(item, BigInt(item.now)).jsonText(), result.jsonText());
+      assert.equal(Buffer.from(runCase(item, item.now, asBytes).json()).equals(expected), true);
     });
   }
 
@@ -75,7 +75,7 @@ describe("the shared test data", () => {
 
       for (const item of changed) {
         const expected = readExpected(item.expected);
-        const json = runCase(item).json();
+        const json = runCase(item).jsonText();
 
         assert.equal(Buffer.from(json, "utf8").equals(expected), true);
         assert.equal(Buffer.from(json.normalize(form), "utf8").equals(expected), false);
@@ -108,13 +108,13 @@ describe("the shared test data", () => {
       const refused = runCase(cutShort);
       const accepted = runCase(clear);
 
-      assert.equal(refused.error, "TWDIW_ERROR_DECODING");
+      assert.equal(refused.errorName, "TWDIW_ERROR_DECODING");
       assert.equal(refused.valid, false);
       assert.equal(refused.type === "StatusListResult" && refused.set, true);
-      assert.equal(Buffer.from(refused.json(), "utf8").equals(readExpected(cutShort.expected)), true);
+      assert.equal(Buffer.from(refused.json()).equals(readExpected(cutShort.expected)), true);
       assert.equal(accepted.valid, true);
       assert.equal(accepted.type === "StatusListResult" && accepted.set, false);
-      assert.equal(Buffer.from(accepted.json(), "utf8").equals(readExpected(clear.expected)), true);
+      assert.equal(Buffer.from(accepted.json()).equals(readExpected(clear.expected)), true);
     }
   });
 });

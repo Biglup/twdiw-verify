@@ -20,18 +20,40 @@ the same way from Kotlin.
 
 ## Requirements
 
-A JDK of version 11 or newer, Maven, bash and a C compiler that is found as `cc`, such as gcc or clang. Maven
-3.9.16 is what the build was run with. A Java runtime alone is not enough to build: the header `jni.h` comes
-with the JDK. Running needs Java 11 or newer and nothing else.
+A JDK of version 11 or newer, Maven, bash and a C compiler that is found as `cc`, such as gcc or clang. On
+Windows the build runs in the Git for Windows shell and uses the MinGW-w64 `gcc`. Maven 3.9.16 is what the
+build was run with. A Java runtime alone is not enough to build: the header `jni.h` comes with the JDK.
+Running needs Java 11 or newer and nothing else.
 
-The versions the tests are meant for are Java 11 and Java 25, on x86-64 Linux. See [Tests](#tests) for what
-was run, and [Platforms](#platforms) for what a jar covers.
+The versions the tests are meant for are Java 11 and Java 25, on x86-64 Linux, and Java 25 also on arm64
+Linux, arm64 and x86-64 macOS and x86-64 Windows. See [Tests](#tests) for what was run, and
+[Platforms](#platforms) for what a jar covers.
+
+## Installing
+
+From the first release on, the jar is on Maven Central, signed, with its sources and its documentation:
+
+```xml
+<dependency>
+  <groupId>io.biglup</groupId>
+  <artifactId>twdiw-verify</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+With Gradle: `implementation("io.biglup:twdiw-verify:0.1.0")`.
+
+The published jar carries the native library of Linux on x86-64 and on arm64 (glibc 2.17 or newer), macOS on
+arm64 and on x86-64 (macOS 11 or newer) and Windows on x86-64, and picks the one of the platform it runs on.
+It was checked on each of the five before it was published. [RELEASING.md](../../RELEASING.md) describes how
+a release is made.
 
 ## Building from a checkout
 
-The jar is not published to a repository, and publishing is not set up: `pom.xml` has no
-`distributionManagement`, nothing is signed and the deploy plugin is switched off, so nothing is uploaded
-anywhere. The jar is built from a checkout of the repository, or from a source bundle made from one.
+Until the first release, and to try a change, the jar is built from a checkout of the repository, or from a
+source bundle made from one. A normal build publishes nothing: the deploy plugin is switched off, no Maven
+build uploads anything, and the profile that signs the jars and bundles them for Maven Central is used by the
+release workflow only.
 
 ```bash
 cd bindings/java
@@ -167,7 +189,7 @@ public final class VerifyCredential {
                     System.out.println(claim.name() + " " + claim.rawValue());
                 }
             },
-            () -> System.out.println(result.error() + " " + result.message()));
+            () -> System.out.println(result.errorName() + " " + result.message()));
     }
 }
 ```
@@ -202,7 +224,7 @@ public final class VerifyPresentation {
                     System.out.println(credential.issuer() + " " + credential.claims().size());
                 }
             },
-            () -> System.out.println(result.error() + " " + result.message()));
+            () -> System.out.println(result.errorName() + " " + result.message()));
     }
 }
 ```
@@ -264,8 +286,8 @@ public final class CheckStatusLists {
 
                 if (status.set()) {
                     System.out.println(
-                        "Not accepted: " + entry.purpose() + " is set or could not be checked (" + status.error()
-                            + ").");
+                        "Not accepted: " + entry.purpose() + " is set or could not be checked ("
+                            + status.errorName() + ").");
                 } else {
                     System.out.println("The " + entry.purpose() + " bit is not set.");
                 }
@@ -305,7 +327,7 @@ fun main() {
     val credential = result.credential().orElse(null)
 
     if (credential == null) {
-        println("${result.error()} ${result.message()}")
+        println("${result.errorName()} ${result.message()}")
     } else {
         println("${credential.issuer()} ${credential.types()} ${credential.expiresAt()}")
         credential.claims().forEach { claim -> println("${claim.name()} ${claim.rawValue()}") }
@@ -316,12 +338,12 @@ fun main() {
 ## Results
 
 A result is read through its methods and cannot be changed. Every result is a `VerificationResult` and has
-`valid()`, `error()`, `errorCode()`, `message()`, `json()` and `jsonText()`:
+`valid()`, `errorName()`, `errorCode()`, `message()`, `json()` and `jsonText()`:
 
 | Method | Meaning |
 |--------|---------|
 | `valid()` | True only when the result code is `TWDIW_SUCCESS`. |
-| `error()` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
+| `errorName()` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `errorCode()` | The result code as an `int`. |
 | `message()` | A sentence for people. It may be reworded. |
 | `json()` | The JSON document exactly as the C library wrote it, as a `byte[]`. Every binding gives the same document for the same input, byte for byte. Each call gives a copy, so changing the array does not change the result. `jsonText()` is the same document as a `String`. |
@@ -348,8 +370,8 @@ serializers and logging libraries read, and through its private fields, which se
 and object dumpers read by reflection. A result is made so that none of the three leads to what a credential
 discloses. What is guaranteed for a result, and tested for each of the three kinds:
 
-- **Text.** `toString()` gives the name of the class, `valid()`, `error()` and `errorCode()`, such as
-  `CredentialResult[valid=false, error=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=6]`, and never the document,
+- **Text.** `toString()` gives the name of the class, `valid()`, `errorName()` and `errorCode()`, such as
+  `CredentialResult[valid=false, errorName=TWDIW_ERROR_INVALID_SIGNATURE, errorCode=6]`, and never the document,
   a claim, an identifier of an issuer or of a holder, or a key. The method is final. String concatenation,
   `String.valueOf`, `String.format` with `%s`, `Objects.toString`, `MessageFormat` and a logging call with a
   result as its argument all write that text.
@@ -363,7 +385,7 @@ discloses. What is guaranteed for a result, and tested for each of the three kin
   keys, a `WeakHashMap` keyed by the result, which lets go of them when the result is collected. Code that
   walks every instance field from a result, public or not, reaches the values above and nothing else. Gson
   with its default settings, and Jackson when it is set to write fields, write
-  `{"valid":true,"error":"TWDIW_SUCCESS","errorCode":0,"message":"Successful operation."}`, with `set` as
+  `{"valid":true,"errorName":"TWDIW_SUCCESS","errorCode":0,"message":"Successful operation."}`, with `set` as
   well for a status list, which is not the document of the library.
 - **No Java serialization.** The classes are not `Serializable`, and an `ObjectOutputStream` refuses a result.
 - **In every nesting.** All of this holds however a result is reached: as a value, in a public or a private
@@ -536,26 +558,27 @@ released when the result is collected.
 
 ## Platforms
 
-A jar holds the native library of the one platform it was built on, and the build does not cross compile.
-The folder inside the jar is named for the operating system and the architecture, which the build script and
-the binding both work out from the `os.name` and `os.arch` properties of Java. The operating system is
-`linux`, `macos` or `windows`, without its version, so a jar is not tied to one version of an operating
-system. The architecture is `amd64`, which `x86_64` also names, or `aarch64`, which `arm64` also names. A jar
-built on x86-64 Linux has the folder `linux-amd64` and serves x86-64 Linux and no other platform. To serve
-several platforms, build on each and give each its own jar, or install the native library of each and use
-`java.library.path`.
+A jar built from a checkout holds the native library of the one platform it was built on, and the build does
+not cross compile. The jar of a release holds the libraries of five platforms, which the release workflow
+builds on each and puts into one jar with the profile `natives` of `pom.xml`. The folder inside the jar is
+named for the operating system and the architecture, which the build script and the binding both work out from
+the `os.name` and `os.arch` properties of Java. The operating system is `linux`, `macos` or `windows`, without
+its version, so a jar is not tied to one version of an operating system. The architecture is `amd64`, which
+`x86_64` also names, or `aarch64`, which `arm64` also names. A jar built on x86-64 Linux has the folder
+`linux-amd64` and serves x86-64 Linux and no other platform. To serve several platforms, build on each and
+give each its own jar, or install the native library of each and use `java.library.path`.
 
 For any other operating system or architecture the build script stops with a message, and the binding does
 not look inside the jar: when the library is not on `java.library.path` either, the `UnsatisfiedLinkError` of
-the call has a cause that names both properties and says what the folders can be named for. Having a name is
-not being supported: of the six names only `linux-amd64` was ever built or tested.
+the call has a cause that names both properties and says what the folders can be named for. Of the six names,
+`windows-aarch64` was never built or tested.
 
-- **Linux on x86-64** is what was built and tested, with gcc 11.
-- **Other Linux architectures and macOS.** `build-native.sh` has the names and the option of macOS, and
-  nothing in the sources is specific to x86-64. Neither was built or run, and nothing here proves that the
-  binding builds or works there.
-- **Windows.** The build script is a bash script that calls `cc`, and it was not written for Windows. Not
-  built and not run.
+- **Linux on x86-64 and arm64, and macOS on arm64 and x86-64** are built and tested by the workflow, with gcc
+  on Linux and Apple clang on macOS. The libraries of a release need glibc 2.17 or newer and macOS 11 or
+  newer, which the release workflow checks.
+- **Windows on x86-64** is built and tested by the workflow, in the Git for Windows shell with the MinGW-w64
+  gcc. The library links only `KERNEL32.dll` and the Universal C Runtime, part of Windows 10 and newer, and
+  exports only the functions of the shim, which `jni.h` marks for export.
 - **Android.** The Java sources use nothing beyond Java 11 and the shim is plain JNI, which is why JNI was
   chosen over the newer foreign function interface. Nothing was built or run on Android, and the build makes
   no Android library. An application would compile the shim and the C sources with the NDK into
@@ -653,7 +676,9 @@ What that does and does not show:
   built with another JDK or another C compiler differs. The workflow does not compare builds.
 - The examples of this file are not compiled by the build.
 - The workflow of the repository builds and tests the jar with Java 11 and Java 25 on x86-64 Linux with gcc,
-  from a checkout and from a source bundle unpacked away from it. Outside the workflow these were run:
+  and with Java 25 on arm64 Linux, arm64 and x86-64 macOS and x86-64 Windows, from a checkout and from a
+  source bundle unpacked away from it. The release workflow runs a small program against the jar of five
+  platforms with Java 11 on each of them. Outside the workflow these were run:
   Temurin 11.0.33 and Temurin 25.0.5 with Maven 3.9.16 and gcc 11 on x86-64 Linux. See
   [Platforms](#platforms) for what was not run.
 - The C sources of the library are compiled as C99 without extensions, as its CMake build compiles them, and

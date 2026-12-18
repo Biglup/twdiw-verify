@@ -132,5 +132,6 @@ real status list, and verified a presentation of it made by the official iPhone 
 - Proofs are bounded: they hold for inputs up to the stated sizes, not for unbounded input.
 - The proofs cover parsers and decoders, not the verification logic as a whole, which is covered by tests and
   fuzzing.
-- Only x86-64 Linux with gcc 11 and clang 14 is tested.
+- The unit tests run on x86-64 and arm64 Linux, arm64 and x86-64 macOS and x86-64 Windows. MISRA, the proofs,
+  fuzzing and valgrind run on x86-64 Linux only.
 - The library has not had an external security audit.

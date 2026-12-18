@@ -20,13 +20,25 @@ accepted here, and one that is refused is refused with the same result code.
 
 Rust 1.85 and newer, with cargo, and a C compiler that cc finds, such as gcc or clang.
 
-The versions the tests are meant for are Rust 1.85 and the current stable release, on x86-64 Linux. See
+The versions the tests are meant for are Rust 1.85 and the current stable release, on x86-64 Linux, and
+the current stable release also on arm64 Linux, arm64 and x86-64 macOS and x86-64 Windows with MSVC. See
 [Tests](#tests) for what was run.
+
+## Installing
+
+From the first release on, the crate is on crates.io:
+
+```bash
+cargo add twdiw-verify
+```
+
+The published crate carries a copy of the C sources, so it builds with nothing but a C compiler, as a
+checkout does. [RELEASING.md](../../RELEASING.md) describes how a release is made.
 
 ## Using it from a checkout
 
-The crate is not published to a registry, and publishing is switched off in its manifest: nothing is uploaded
-anywhere. It is used from a checkout of the repository, as a path dependency:
+Until the first release, and to try a change, the crate is used from a checkout of the repository, as a path
+dependency:
 
 ```toml
 [dependencies]
@@ -122,7 +134,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{} {:?} {}", claim.name(), claim.value(), claim.raw_value());
             }
         }
-        None => println!("{} {}", result.error(), result.message()),
+        None => println!("{} {}", result.error_name(), result.message()),
     }
 
     Ok(())
@@ -154,7 +166,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{} {:?}", credential.issuer(), credential.claims());
             }
         }
-        None => println!("{} {}", result.error(), result.message()),
+        None => println!("{} {}", result.error_name(), result.message()),
     }
 
     Ok(())
@@ -223,7 +235,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!(
                     "Not accepted: {} is set or could not be checked ({}).",
                     entry.purpose(),
-                    status.error()
+                    status.error_name()
                 );
             } else {
                 println!("The {} bit is not set.", entry.purpose());
@@ -245,13 +257,13 @@ crate.
 
 ## Results
 
-A result is read through its methods and cannot be changed. Every result has `valid()`, `error()`,
+A result is read through its methods and cannot be changed. Every result has `valid()`, `error_name()`,
 `error_code()`, `message()` and `json()`:
 
 | Method | Meaning |
 |--------|---------|
 | `valid()` | True only when the result code is `TWDIW_SUCCESS`. |
-| `error()` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
+| `error_name()` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `error_code()` | The result code as an `i32`. |
 | `message()` | A sentence for people. It may be reworded. |
 | `json()` | The JSON document exactly as the C library wrote it, as `&[u8]`. Every binding gives the same document for the same input, byte for byte. `json_text()` is the same document as a `&str`. |
@@ -282,10 +294,10 @@ the three kinds:
 
 - **`Debug`.** The three result types implement it by hand. It writes the type, the validity, the name of the
   result code and the result code, and two dots for what is left out, such as
-  `CredentialResult { valid: false, error: "TWDIW_ERROR_INVALID_SIGNATURE", error_code: 6, .. }`, with every
+  `CredentialResult { valid: false, error_name: "TWDIW_ERROR_INVALID_SIGNATURE", error_code: 6, .. }`, with every
   flag: `{:?}`, `{:#?}`, `{:x?}` and a width or a precision.
 - **`Display`.** `{}` and `to_string()` give the same without the quotation marks and the dots:
-  `CredentialResult { valid: false, error: TWDIW_ERROR_INVALID_SIGNATURE, error_code: 6 }`.
+  `CredentialResult { valid: false, error_name: TWDIW_ERROR_INVALID_SIGNATURE, error_code: 6 }`.
 - **No public field.** A result has none, and the type that holds the document inside the crate has no
   `Debug` at all, so a derived one cannot print it by accident.
 - **In every nesting.** A value that holds a result prints it through the `Debug` of the result: a reference,
@@ -330,7 +342,7 @@ fn main() -> Result<(), Error> {
     let refused = verify_credential("not a credential", &options)?;
 
     assert!(!refused.valid());
-    assert_eq!(refused.error(), "TWDIW_ERROR_DECODING");
+    assert_eq!(refused.error_name(), "TWDIW_ERROR_DECODING");
     assert!(refused.into_credential().is_none());
 
     let misused = verify_presentation("not a presentation", &PresentationOptions::new());
@@ -383,7 +395,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &CredentialOptions::new().now(1781000000),
     )?;
 
-    println!("{} {}", result.valid(), result.error());
+    println!("{} {}", result.valid(), result.error_name());
 
     Ok(())
 }
@@ -409,7 +421,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .max_input_length(64 * 1024);
     let result = verify_credential(credential_text.trim_end(), &options)?;
 
-    println!("{} {}", result.valid(), result.error());
+    println!("{} {}", result.valid(), result.error_name());
 
     Ok(())
 }
@@ -541,10 +553,12 @@ What that does and does not show:
   C header. The tests call every one of them.
 - Miri does not run code that calls C, so it was not used.
 - The workflow of the repository builds and tests the crate with Rust 1.85 and the current stable release on
-  x86-64 Linux with gcc, from a checkout and from a packaged crate unpacked away from it, and runs clippy and
-  rustfmt on stable. Outside the workflow these were run: Rust 1.93.0 and 1.85.1 with gcc 11 on x86-64 Linux.
-  macOS, Windows with MSVC, 32 bit platforms, cross compilation and targets without `std` were not run, and
-  nothing here proves that the crate builds or works there. The crate needs `std` and an allocator.
+  x86-64 Linux with gcc, and with the stable release on arm64 Linux with gcc, arm64 and x86-64 macOS with
+  Apple clang and x86-64 Windows with MSVC, from a checkout and from a packaged crate unpacked away from it,
+  and runs clippy and rustfmt on stable. The test of running out of memory runs on Linux only. Outside the
+  workflow these were run: Rust 1.93.0 and 1.85.1 with gcc 11 on x86-64 Linux. Windows with the GNU toolchain,
+  32 bit platforms, cross compilation and targets without `std` were not run, and nothing here proves that the
+  crate builds or works there. The crate needs `std` and an allocator.
 - The C sources of the library are compiled as C99 without extensions, as its CMake build compiles them, and
   gcc 11 gave no warning.
 

@@ -27,6 +27,11 @@
 #include <string.h>
 #include <time.h>
 
+#if defined(_WIN32)
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 /* CONSTANTS *****************************************************************/
 
 /**
@@ -2461,6 +2466,13 @@ main(int argc, char** argv)
 {
   arguments_t arguments = { 0 };
   memory_t    memory    = { 0 };
+
+#if defined(_WIN32)
+  /* The C library of Windows writes a carriage return before each line feed that goes to a stream
+   * opened as text. The JSON document has to reach the caller byte for byte, so standard output is
+   * switched to binary. */
+  (void)_setmode(_fileno(stdout), _O_BINARY);
+#endif
 
   if (!parse_arguments(argc, argv, &arguments))
   {

@@ -67,7 +67,9 @@ one binding knows the next. A new binding follows them.
    setting one skips its check. A binding does not turn a switch around, as a `check_audience` option would,
    and does not give an option another name.
 3. **The raw JSON is always available.** Every result hands out the document exactly as the library wrote it,
-   as bytes or as an exact string. It is never built again from the typed result.
+   as its bytes through `json` and as a string through `jsonText`: `json()` and `json_text()` in Python and
+   Rust, `json()` and `jsonText()` in TypeScript and Java, `JSON()` and `JSONText()` in Go, `GetJson()` and
+   `GetJsonText()` in C#. It is never built again from the typed result.
 4. **A defect is an error, never an abort.** A binding never aborts the process or raises a failure that
    cannot be caught because of something the C layer returned, such as an initialization that fails, a call
    that writes no document or a document the library never writes. Such a condition is reported through the
@@ -78,3 +80,9 @@ one binding knows the next. A new binding follows them.
    discloses, which is the document and the verified data, is read through
    methods and is never a public field, property or attribute of a result. The verified data types do
    disclose what they hold when they are printed, and they say so in their documentation.
+6. **The name of the result code is `errorName`.** It is spelled in the casing of the language: `errorName` in
+   TypeScript, `error_name` in Python, `error_name()` in Rust, `errorName()` in Java, `ErrorName()` in Go and
+   `ErrorName` in C#. It goes with the error code, and a refused credential is a result, not an error. The
+   name also keeps clear of the `error` interface of Go, the `Error` type of Rust and the exceptions of Java
+   and C#. The redacted JSON that the TypeScript, Go and C# bindings write for a result keeps the key `error`
+   the document uses.

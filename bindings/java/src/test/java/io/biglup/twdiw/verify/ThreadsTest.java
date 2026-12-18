@@ -90,7 +90,7 @@ class ThreadsTest {
                             calls.incrementAndGet();
 
                             if (!Arrays.equals(expected.get(index), result.json())
-                                || !entry.result.equals(result.error())
+                                || !entry.result.equals(result.errorName())
                                 || !TestData.Case.holdsWhatWasVerified(result)) {
                                 mismatches.add(entry.name);
                             }

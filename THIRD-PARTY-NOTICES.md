@@ -18,7 +18,8 @@ Files, all under `lib/external/hacl`:
 | Files | Taken from | Use |
 |-------|------------|-----|
 | `Hacl_Hash_SHA2.c`, `Hacl_P256.c` | `dist/gcc-compatible` | Compiled into the library. |
-| `Hacl_Hash_SHA2.h`, `Hacl_P256.h`, `Hacl_Krmllib.h`, `Hacl_Streaming_Types.h`, `Hacl_IntTypes_Intrinsics.h`, `Hacl_IntTypes_Intrinsics_128.h`, `lib_intrinsics.h`, `internal/*.h` | `dist/gcc-compatible` | Headers needed by the two sources above. |
+| `Hacl_Hash_SHA2.h`, `Hacl_P256.h`, `Hacl_Krmllib.h`, `Hacl_Streaming_Types.h`, `Hacl_IntTypes_Intrinsics.h`, `Hacl_IntTypes_Intrinsics_128.h`, `lib_intrinsics.h`, `internal/*.h` except `internal/Hacl_Bignum_Base.h` | `dist/gcc-compatible` | Headers needed by the two sources above. |
+| `internal/Hacl_Bignum_Base.h` | `dist/msvc-compatible` | A header needed by `Hacl_P256.c`. It differs from the copy in `dist/gcc-compatible` only in four helpers `Hacl_P256.c` does not call, which take their scratch space with `alloca` instead of a variable length array, which MSVC does not support. |
 | `karamel/include/**`, `karamel/krmllib/dist/minimal/*.h` | `dist/karamel` | Support headers of KaRaMeL, the compiler that produces the HACL* C code. Their file headers state: Copyright (c) INRIA and Microsoft Corporation, licensed under the Apache 2.0 and MIT Licenses. |
 
 ## puff

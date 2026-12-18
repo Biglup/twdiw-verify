@@ -21,17 +21,36 @@ on:
       - 'testdata/**'
       - 'VERSION'
       - '.github/workflows/binding-go.yml'
+permissions:
+  contents: read
+
 jobs:
   build_and_test:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-22.04]
         go: ['1.21', '1.27']
+        include:
+          - { os: ubuntu-22.04-arm, go: '1.27' }
+          - { os: macos-15, go: '1.27' }
+          - { os: macos-15-intel, go: '1.27' }
+          - { os: windows-2022, go: '1.27' }
+    defaults:
+      run:
+        shell: bash
     env:
       GOTOOLCHAIN: local
       GOFLAGS: -mod=readonly
     steps:
+      - name: Keep The Line Endings Git Stores On Windows
+        if: runner.os == 'Windows'
+        working-directory: ${{ github.workspace }}
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - name: Checkout the repository
         uses: actions/checkout@v4
 
@@ -78,7 +97,7 @@ jobs:
       - name: Export The Repository As Git Tracks It
         run: |
           mkdir "$RUNNER_TEMP/export"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/export"
+          git archive HEAD | (cd "$RUNNER_TEMP/export" && tar -x)
 
       - name: Use The Binding From A Module Away From The Checkout
         working-directory: ${{ runner.temp }}

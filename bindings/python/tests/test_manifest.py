@@ -46,7 +46,7 @@ class SharedTestData(unittest.TestCase):
 
         self.assertEqual(result.json(), expected)
         self.assertEqual(result.json_text(), expected.decode("utf-8"))
-        self.assertEqual(result.error, item.result)
+        self.assertEqual(result.error_name, item.result)
         self.assertIs(result.valid, item.result == "TWDIW_SUCCESS")
         self.assertEqual(run_case(item, give=as_bytes).json(), expected)
 
@@ -100,7 +100,7 @@ class SharedTestData(unittest.TestCase):
             accepted = run_case(clear)
 
             assert isinstance(refused, StatusListResult) and isinstance(accepted, StatusListResult)
-            self.assertEqual(refused.error, "TWDIW_ERROR_DECODING")
+            self.assertEqual(refused.error_name, "TWDIW_ERROR_DECODING")
             self.assertIs(refused.valid, False)
             self.assertIs(refused.set, True)
             self.assertEqual(refused.json(), read_expected(cut_short.expected))

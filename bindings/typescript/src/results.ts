@@ -28,7 +28,7 @@ const INSPECT = Symbol.for("nodejs.util.inspect.custom");
 
 /**
  * What a result gives a serializer: its kind and its result code, with the names the document
- * of the library gives them. It is not that document, which json() gives.
+ * of the library gives them. It is not that document, which json() and jsonText() give.
  */
 export interface ResultSummary {
   /**
@@ -56,12 +56,12 @@ export interface ResultSummary {
  * What every result carries: the validity, the result code with its name and its message, and
  * the JSON document of the library.
  *
- * A result is safe to print and to serialize. Its properties are type, valid, error, errorCode
- * and message, and none of them holds anything a credential discloses. The document and the
- * verified data are kept in private fields of the class, which enumeration, the spread
+ * A result is safe to print and to serialize. Its properties are type, valid, errorName,
+ * errorCode and message, and none of them holds anything a credential discloses. The document
+ * and the verified data are kept in private fields of the class, which enumeration, the spread
  * operator, Object.entries, JSON.stringify, structuredClone and the inspection of Node do not
- * reach, and are handed out by methods only: json() and the method of each kind of result
- * that gives the verified data. What those methods give is not safe to print.
+ * reach, and are handed out by methods only: json(), jsonText() and the method of each kind of
+ * result that gives the verified data. What those methods give is not safe to print.
  *
  * A result is frozen. The methods that hand out the document and the verified data need the
  * result itself: a copy made by spreading, by Object.assign or by structuredClone has the
@@ -84,7 +84,7 @@ export abstract class VerificationResult {
    * The name of the result code, such as TWDIW_ERROR_INVALID_SIGNATURE. It does not change
    * between versions of the library, so it can be compared.
    */
-  readonly error: string;
+  readonly errorName: string;
 
   /**
    * The result code as a number.
@@ -107,27 +107,37 @@ export abstract class VerificationResult {
    * @param type The kind of result.
    * @param json The document exactly as the library wrote it.
    * @param valid Whether the check succeeded.
-   * @param error The name of the result code.
+   * @param errorName The name of the result code.
    * @param errorCode The result code.
    * @param message The sentence that describes the result code.
    */
-  protected constructor(type: string, json: string, valid: boolean, error: string, errorCode: number, message: string) {
+  protected constructor(type: string, json: string, valid: boolean, errorName: string, errorCode: number, message: string) {
     this.type = type;
     this.valid = valid;
-    this.error = error;
+    this.errorName = errorName;
     this.errorCode = errorCode;
     this.message = message;
     this.#json = json;
   }
 
   /**
-   * Gets the JSON document exactly as the library wrote it. Every binding of the library gives
-   * the same document for the same input, byte for byte.
+   * Gets the JSON document exactly as the library wrote it, as its UTF-8 bytes. Every binding of
+   * the library gives the same document for the same input, byte for byte.
    *
-   * @returns The document. The document of a valid result holds everything that was verified,
-   *          so printing or logging it writes that out.
+   * @returns The document. Each call gives a new copy, which the caller may change. The document
+   *          of a valid result holds everything that was verified, so printing or logging it
+   *          writes that out.
    */
-  json(): string {
+  json(): Uint8Array {
+    return new TextEncoder().encode(this.#json);
+  }
+
+  /**
+   * Gets the JSON document as a string: the bytes json() gives, decoded as the UTF-8 they are.
+   *
+   * @returns The document, which is no safer to print than its bytes.
+   */
+  jsonText(): string {
     return this.#json;
   }
 
@@ -138,19 +148,19 @@ export abstract class VerificationResult {
    *          code, and nothing a credential discloses.
    */
   toJSON(): ResultSummary {
-    return { type: this.type, valid: this.valid, error: this.error, error_code: this.errorCode };
+    return { type: this.type, valid: this.valid, error: this.errorName, error_code: this.errorCode };
   }
 
   /**
    * Gets a text that is safe to log.
    *
    * @returns A text such as
-   *          CredentialResult { valid: false, error: TWDIW_ERROR_INVALID_SIGNATURE, errorCode: 6 }.
+   *          CredentialResult { valid: false, errorName: TWDIW_ERROR_INVALID_SIGNATURE, errorCode: 6 }.
    *          It never holds the document, a claim, an identifier of an issuer or of a holder,
    *          or a key.
    */
   toString(): string {
-    return `${this.type} { valid: ${this.valid}, error: ${this.error}, errorCode: ${this.errorCode} }`;
+    return `${this.type} { valid: ${this.valid}, errorName: ${this.errorName}, errorCode: ${this.errorCode} }`;
   }
 
   /**
@@ -166,8 +176,8 @@ export abstract class VerificationResult {
 /**
  * The result of verifyCredential.
  *
- * It is safe to print and to serialize, see VerificationResult. What credential() and json()
- * give is not.
+ * It is safe to print and to serialize, see VerificationResult. What credential(), json() and
+ * jsonText() give is not.
  */
 export class CredentialResult extends VerificationResult {
   /**
@@ -185,13 +195,13 @@ export class CredentialResult extends VerificationResult {
    *
    * @param json The document exactly as the library wrote it.
    * @param valid Whether the check succeeded.
-   * @param error The name of the result code.
+   * @param errorName The name of the result code.
    * @param errorCode The result code.
    * @param message The sentence that describes the result code.
    * @param credential What the credential says, or null when it was refused.
    */
-  constructor(json: string, valid: boolean, error: string, errorCode: number, message: string, credential: Credential | null) {
-    super("CredentialResult", json, valid, error, errorCode, message);
+  constructor(json: string, valid: boolean, errorName: string, errorCode: number, message: string, credential: Credential | null) {
+    super("CredentialResult", json, valid, errorName, errorCode, message);
 
     this.#credential = credential;
 
@@ -214,8 +224,8 @@ export class CredentialResult extends VerificationResult {
 /**
  * The result of verifyPresentation.
  *
- * It is safe to print and to serialize, see VerificationResult. What presentation() and json()
- * give is not.
+ * It is safe to print and to serialize, see VerificationResult. What presentation(), json()
+ * and jsonText() give is not.
  */
 export class PresentationResult extends VerificationResult {
   /**
@@ -233,7 +243,7 @@ export class PresentationResult extends VerificationResult {
    *
    * @param json The document exactly as the library wrote it.
    * @param valid Whether the check succeeded.
-   * @param error The name of the result code.
+   * @param errorName The name of the result code.
    * @param errorCode The result code.
    * @param message The sentence that describes the result code.
    * @param presentation What the presentation says, or null when it was refused.
@@ -241,12 +251,12 @@ export class PresentationResult extends VerificationResult {
   constructor(
     json: string,
     valid: boolean,
-    error: string,
+    errorName: string,
     errorCode: number,
     message: string,
     presentation: Presentation | null
   ) {
-    super("PresentationResult", json, valid, error, errorCode, message);
+    super("PresentationResult", json, valid, errorName, errorCode, message);
 
     this.#presentation = presentation;
 
@@ -289,13 +299,13 @@ export class StatusListResult extends VerificationResult {
    *
    * @param json The document exactly as the library wrote it.
    * @param valid Whether the check succeeded.
-   * @param error The name of the result code.
+   * @param errorName The name of the result code.
    * @param errorCode The result code.
    * @param message The sentence that describes the result code.
    * @param set Whether the bit of the status entry is 1.
    */
-  constructor(json: string, valid: boolean, error: string, errorCode: number, message: string, set: boolean) {
-    super("StatusListResult", json, valid, error, errorCode, message);
+  constructor(json: string, valid: boolean, errorName: string, errorCode: number, message: string, set: boolean) {
+    super("StatusListResult", json, valid, errorName, errorCode, message);
 
     this.set = set;
 

@@ -156,8 +156,8 @@ serializers and object walkers do, does not find what a credential discloses.
 class Outcome:
     """What every result carries: the validity, the result code with its name and message, and the document.
 
-    A result is safe to print, to log and to serialize. Its attributes are valid, error,
-    error_code and message, and none of them holds anything a credential discloses. What a
+    A result is safe to print, to log and to serialize. Its attributes are valid,
+    error_name, error_code and message, and none of them holds anything a credential discloses. What a
     credential discloses is handed out by methods only: json, json_text and the method of each
     kind of result that gives the verified data. What those methods give is not safe to print.
 
@@ -168,33 +168,33 @@ class Outcome:
     Attributes:
         valid: Whether the check succeeded. It is True only when the result code is
             TWDIW_SUCCESS.
-        error: The name of the result code, such as TWDIW_ERROR_INVALID_SIGNATURE. It does not
-            change between versions of the library, so it can be compared.
+        error_name: The name of the result code, such as TWDIW_ERROR_INVALID_SIGNATURE. It does
+            not change between versions of the library, so it can be compared.
         error_code: The result code as a number.
         message: A sentence that describes the result code. It is for people and may be
             reworded.
     """
 
     valid: bool
-    error: str
+    error_name: str
     error_code: int
     message: str
 
     def __init__(
-        self, *, valid: bool, error: str, error_code: int, message: str, json: bytes, verified: object = None
+        self, *, valid: bool, error_name: str, error_code: int, message: str, json: bytes, verified: object = None
     ) -> None:
         """Creates a result.
 
         Args:
             valid: Whether the check succeeded.
-            error: The name of the result code.
+            error_name: The name of the result code.
             error_code: The result code as a number.
             message: A sentence that describes the result code.
             json: The document exactly as the library wrote it.
             verified: The verified data, or None when there is none.
         """
         object.__setattr__(self, "valid", valid)
-        object.__setattr__(self, "error", error)
+        object.__setattr__(self, "error_name", error_name)
         object.__setattr__(self, "error_code", error_code)
         object.__setattr__(self, "message", message)
 
@@ -231,11 +231,14 @@ class Outcome:
 
         Returns:
             The type, the validity, the name of the result code and the result code, such as
-            CredentialResult(valid=False, error='TWDIW_ERROR_INVALID_SIGNATURE', error_code=6).
+            CredentialResult(valid=False, error_name='TWDIW_ERROR_INVALID_SIGNATURE', error_code=6).
             It never holds the document, a claim, an identifier of an issuer or of a holder,
             or a key.
         """
-        return f"{type(self).__name__}(valid={self.valid!r}, error={self.error!r}, error_code={self.error_code!r})"
+        return (
+            f"{type(self).__name__}(valid={self.valid!r}, error_name={self.error_name!r}, "
+            f"error_code={self.error_code!r})"
+        )
 
     def __str__(self) -> str:
         """Gives the text repr gives.
@@ -322,20 +325,20 @@ class CredentialResult(Outcome):
     """
 
     def __init__(
-        self, *, valid: bool, error: str, error_code: int, message: str, json: bytes, credential: Credential | None
+        self, *, valid: bool, error_name: str, error_code: int, message: str, json: bytes, credential: Credential | None
     ) -> None:
         """Creates the result of a credential.
 
         Args:
             valid: Whether the check succeeded.
-            error: The name of the result code.
+            error_name: The name of the result code.
             error_code: The result code as a number.
             message: A sentence that describes the result code.
             json: The document exactly as the library wrote it.
             credential: What the credential says, or None when it was refused.
         """
         super().__init__(
-            valid=valid, error=error, error_code=error_code, message=message, json=json, verified=credential
+            valid=valid, error_name=error_name, error_code=error_code, message=message, json=json, verified=credential
         )
 
     def credential(self) -> Credential | None:
@@ -360,20 +363,27 @@ class PresentationResult(Outcome):
     """
 
     def __init__(
-        self, *, valid: bool, error: str, error_code: int, message: str, json: bytes, presentation: Presentation | None
+        self,
+        *,
+        valid: bool,
+        error_name: str,
+        error_code: int,
+        message: str,
+        json: bytes,
+        presentation: Presentation | None,
     ) -> None:
         """Creates the result of a presentation.
 
         Args:
             valid: Whether the check succeeded.
-            error: The name of the result code.
+            error_name: The name of the result code.
             error_code: The result code as a number.
             message: A sentence that describes the result code.
             json: The document exactly as the library wrote it.
             presentation: What the presentation says, or None when it was refused.
         """
         super().__init__(
-            valid=valid, error=error, error_code=error_code, message=message, json=json, verified=presentation
+            valid=valid, error_name=error_name, error_code=error_code, message=message, json=json, verified=presentation
         )
 
     def presentation(self) -> Presentation | None:
@@ -405,17 +415,17 @@ class StatusListResult(Outcome):
 
     set: bool
 
-    def __init__(self, *, valid: bool, error: str, error_code: int, message: str, json: bytes, set: bool) -> None:
+    def __init__(self, *, valid: bool, error_name: str, error_code: int, message: str, json: bytes, set: bool) -> None:
         """Creates the result of a status list check.
 
         Args:
             valid: Whether the check succeeded.
-            error: The name of the result code.
+            error_name: The name of the result code.
             error_code: The result code as a number.
             message: A sentence that describes the result code.
             json: The document exactly as the library wrote it.
             set: Whether the bit of the status entry is 1.
         """
-        super().__init__(valid=valid, error=error, error_code=error_code, message=message, json=json)
+        super().__init__(valid=valid, error_name=error_name, error_code=error_code, message=message, json=json)
 
         object.__setattr__(self, "set", set)

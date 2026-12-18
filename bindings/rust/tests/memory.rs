@@ -23,6 +23,7 @@ mod common;
 
 use std::env;
 use std::fs;
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 use common::{read_cases, read_text, run_case, NOW};
@@ -44,9 +45,11 @@ const ALLOWED_GROWTH: u64 = 2048;
 
 /// The address space the program that must run out of memory limits itself to, in kibibytes:
 /// 512 MiB, which is less than the buffers of the largest presentation.
+#[cfg(target_os = "linux")]
 const ADDRESS_SPACE_LIMIT: u64 = 512 * 1024;
 
 /// The name of the test that runs in a program with limited address space.
+#[cfg(target_os = "linux")]
 const LIMITED_TEST: &str = "reports_no_memory_as_an_error_in_a_program_with_limited_address_space";
 
 /// The environment variable that tells the limited test it runs in such a program.

@@ -39,7 +39,8 @@
 // # Results and errors
 //
 // A check that fails is a result, never an error. A result is read through its methods: Valid,
-// ErrorName, ErrorCode, Message and JSON, the JSON document exactly as the C library wrote it.
+// ErrorName, ErrorCode, Message, and JSON and JSONText, the JSON document exactly as the C
+// library wrote it.
 // A result has no Error method, so it is not an error of Go.
 // What was verified is reached through [CredentialResult.Credential] and
 // [PresentationResult.Presentation], which give nil whenever the result is not valid.
@@ -64,8 +65,8 @@
 // [CredentialResult].
 //
 // What a result hands out is not safe to log. [Credential], [Presentation], [Claim] and
-// [StatusEntry] are plain data, and printing, logging or encoding one of them, or the bytes
-// JSON gives, writes everything in it.
+// [StatusEntry] are plain data, and printing, logging or encoding one of them, or what JSON
+// and JSONText give, writes everything in it.
 //
 // # Time and text
 //

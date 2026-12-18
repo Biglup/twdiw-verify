@@ -330,10 +330,10 @@ func TestEncodesAResultAsItsTypeAndItsResultCode(t *testing.T) {
 	}
 
 	texts := map[string]string{
-		"CredentialResult{Valid: true, Error: TWDIW_SUCCESS, ErrorCode: 0}":         marshalText(t, result),
-		"CredentialResult{Valid: false, Error: TWDIW_ERROR_EXPIRED, ErrorCode: 10}": marshalText(t, *refused),
-		"PresentationResult{Valid: true, Error: TWDIW_SUCCESS, ErrorCode: 0}":       marshalText(t, presentation),
-		"StatusListResult{Valid: true, Error: TWDIW_SUCCESS, ErrorCode: 0}":         marshalText(t, status),
+		"CredentialResult{Valid: true, ErrorName: TWDIW_SUCCESS, ErrorCode: 0}":         marshalText(t, result),
+		"CredentialResult{Valid: false, ErrorName: TWDIW_ERROR_EXPIRED, ErrorCode: 10}": marshalText(t, *refused),
+		"PresentationResult{Valid: true, ErrorName: TWDIW_SUCCESS, ErrorCode: 0}":       marshalText(t, presentation),
+		"StatusListResult{Valid: true, ErrorName: TWDIW_SUCCESS, ErrorCode: 0}":         marshalText(t, status),
 	}
 
 	for expected, got := range texts {
@@ -354,7 +354,7 @@ func TestEncodesAResultAsItsTypeAndItsResultCode(t *testing.T) {
 		t.Errorf("the JSON handler logged %s", asJSON.String())
 	}
 
-	if !strings.Contains(asText.String(), `context="{Result:CredentialResult{Valid: true, Error: TWDIW_SUCCESS, ErrorCode: 0}}"`) ||
+	if !strings.Contains(asText.String(), `context="{Result:CredentialResult{Valid: true, ErrorName: TWDIW_SUCCESS, ErrorCode: 0}}"`) ||
 		!strings.Contains(asText.String(), "result.valid=true result.error=TWDIW_SUCCESS result.error_code=0") {
 		t.Errorf("the text handler logged %s", asText.String())
 	}
@@ -374,22 +374,31 @@ func marshalText(t *testing.T, value interface{ MarshalText() ([]byte, error) })
 }
 
 // TestGivesACopyOfTheDocumentAndTheSameVerifiedData checks that JSON gives a new copy each
-// time, so a caller that changes one does not change the result, and that the verified data
-// is the one the result holds.
+// time, so a caller that changes one does not change the result, that JSONText gives the same
+// bytes, and that the verified data is the one the result holds.
 func TestGivesACopyOfTheDocumentAndTheSameVerifiedData(t *testing.T) {
 	result := verifySample(t)
 	presentation := verifyPresentationWith(t, sampleOptions())
 	status := checkSampleStatusList(t, "inputs/status-list-revocation.json", &StatusListOptions{Now: At(sampleNow)})
 
-	for _, read := range []func() []byte{result.JSON, presentation.JSON, status.JSON} {
-		first := read()
+	reads := []struct {
+		bytes func() []byte
+		text  func() string
+	}{{result.JSON, result.JSONText}, {presentation.JSON, presentation.JSONText}, {status.JSON, status.JSONText}}
+
+	for _, read := range reads {
+		first := read.bytes()
 		expected := string(first)
+
+		if read.text() != expected {
+			t.Errorf("the text of the document is not its bytes: %s", read.text())
+		}
 
 		for index := range first {
 			first[index] = 'x'
 		}
 
-		if second := read(); string(second) != expected || &second[0] == &first[0] || cap(second) != len(second) {
+		if second := read.bytes(); string(second) != expected || &second[0] == &first[0] || cap(second) != len(second) {
 			t.Errorf("a change to the document a result gave reached the result: %s", second)
 		}
 	}
@@ -419,20 +428,20 @@ func TestHasZeroValuesThatAcceptNothing(t *testing.T) {
 	var status StatusListResult
 
 	if credential.Valid() || credential.ErrorName() != "" || credential.ErrorCode() != 0 || credential.Message() != "" ||
-		credential.JSON() != nil || credential.Credential() != nil {
+		credential.JSON() != nil || credential.JSONText() != "" || credential.Credential() != nil {
 		t.Errorf("the zero value of a credential result is %#v", credential)
 	}
 
-	if presentation.Valid() || presentation.JSON() != nil || presentation.Presentation() != nil {
+	if presentation.Valid() || presentation.JSON() != nil || presentation.JSONText() != "" || presentation.Presentation() != nil {
 		t.Errorf("the zero value of a presentation result is %#v", presentation)
 	}
 
-	if status.Valid() || status.JSON() != nil || !status.Set() {
+	if status.Valid() || status.JSON() != nil || status.JSONText() != "" || !status.Set() {
 		t.Errorf("the zero value of a status list result is %#v", status)
 	}
 
-	if got := fmt.Sprintf("%v %v %v", credential, &presentation, status); got != "CredentialResult{Valid: false, Error: , ErrorCode: 0} "+
-		"PresentationResult{Valid: false, Error: , ErrorCode: 0} StatusListResult{Valid: false, Error: , ErrorCode: 0}" {
+	if got := fmt.Sprintf("%v %v %v", credential, &presentation, status); got != "CredentialResult{Valid: false, ErrorName: , ErrorCode: 0} "+
+		"PresentationResult{Valid: false, ErrorName: , ErrorCode: 0} StatusListResult{Valid: false, ErrorName: , ErrorCode: 0}" {
 		t.Errorf("the zero values print as %s", got)
 	}
 }

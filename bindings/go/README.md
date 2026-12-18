@@ -22,7 +22,8 @@ Go 1.21 or newer, with cgo enabled, and a C compiler that the go tool finds, suc
 
 Go 1.21 is the first release that enforces the `go` line of a module, which is what lets the module state a
 minimum at all, and the first with the stricter of the two checks of cgo the tests run with. The versions the
-tests are meant for are Go 1.21 and Go 1.27, on x86-64 Linux. See [Tests](#tests) for what was run.
+tests are meant for are Go 1.21 and Go 1.27, on x86-64 Linux, and Go 1.27 also on arm64 Linux, arm64 and
+x86-64 macOS and x86-64 Windows. See [Tests](#tests) for what was run.
 
 ## Getting it
 
@@ -34,8 +35,15 @@ path ends in `go`, and it is imported under its own name:
 import twdiwverify "github.com/Biglup/twdiw-verify/bindings/go"
 ```
 
-**No version of the module is tagged yet**, and nothing is published anywhere. Until a tag exists, the go tool
-names a commit of the repository by a pseudo-version, which a branch or a commit hash resolves to:
+From the first release on, each version is a tag `v<version>` of the repository, which the release workflow
+also asks the Go module proxy to fetch, so it is on proxy.golang.org and pkg.go.dev:
+
+```bash
+go get github.com/Biglup/twdiw-verify/bindings/go@latest
+```
+
+Until the first tag, the go tool names a commit of the repository by a pseudo-version, which a branch or a
+commit hash resolves to:
 
 ```bash
 go get github.com/Biglup/twdiw-verify/bindings/go@main
@@ -215,7 +223,7 @@ used.
 ## Results
 
 A result is an opaque value that is read through its methods: it has no exported field. Every result has
-`Valid()`, `ErrorName()`, `ErrorCode()`, `Message()` and `JSON()`:
+`Valid()`, `ErrorName()`, `ErrorCode()`, `Message()`, `JSON()` and `JSONText()`:
 
 | Method | Meaning |
 |--------|---------|
@@ -224,6 +232,7 @@ A result is an opaque value that is read through its methods: it has no exported
 | `ErrorCode()` | The result code as an `int32`. |
 | `Message()` | A sentence for people. It may be reworded. |
 | `JSON()` | The JSON document exactly as the C library wrote it, as a `[]byte`. Every binding gives the same document for the same input, byte for byte. Each call gives a new copy, which the caller may change. |
+| `JSONText()` | The same document as a `string`. |
 
 Next to those, a `CredentialResult` has `Credential()`, a `PresentationResult` has `Presentation()` and a
 `StatusListResult` has `Set()`. `Credential()` and `Presentation()` give a pointer that is nil when the result
@@ -239,23 +248,24 @@ the text says, as plain structs with exported fields:
 Every call of `Credential()` or `Presentation()` gives the same pointer, to the data the result holds, so do
 not change what it points to while the result is shared.
 
-The other bindings call the name of the result code `error`. Here the method is named `ErrorName`, so that a
-result has no `Error` method and is not an `error` of Go: a result that is valid cannot be returned or
-compared as an error by mistake. The error of a call is its second return value. The redacted forms keep the
-name `error` for the same value, as the document of the library does.
+Every binding calls the name of the result code `errorName`, in the case of its language: it goes with
+`ErrorCode`, and a refused credential is a result, not an error. Here the name also keeps a result from having
+an `Error` method, so it is not an `error` of Go: a result that is valid cannot be returned or compared as an
+error by mistake. The error of a call is its second return value. The redacted forms of `log/slog` and
+`encoding/json` keep the name `error` for the same value, as the document of the library does.
 
 The zero value of a result is not valid and holds nothing, and the zero value of a `StatusListResult` has
 `Set()` true.
 
-**Logging.** A result is safe to print, to log and to encode. What it gives through `JSON()`, `Credential()`
-and `Presentation()` is not.
+**Logging.** A result is safe to print, to log and to encode. What it gives through `JSON()`, `JSONText()`,
+`Credential()` and `Presentation()` is not.
 
 What is guaranteed for a result, and tested for each of the three kinds:
 
 - **`fmt`.** With a verb that prints a value, such as `%v`, `%+v` and `%s`, a result gives its type, validity,
   error name and error code, such as
-  `CredentialResult{Valid: false, Error: TWDIW_ERROR_INVALID_SIGNATURE, ErrorCode: 6}`, with `%#v` the same in
-  the syntax of Go, and with any other verb the same inside the note `fmt` writes for a wrong verb.
+  `CredentialResult{Valid: false, ErrorName: TWDIW_ERROR_INVALID_SIGNATURE, ErrorCode: 6}`, with `%#v` the
+  same in the syntax of Go, and with any other verb the same inside the note `fmt` writes for a wrong verb.
 - **`log/slog`.** A result that is the value of an attribute is logged as the group `valid`, `error` and
   `error_code`. A result inside another value is not asked by `log/slog` for its attributes: the JSON handler
   then writes what `encoding/json` writes and the text handler what `%+v` prints.
@@ -273,9 +283,9 @@ What is guaranteed for a result, and tested for each of the three kinds:
 What is not guaranteed:
 
 - `Credential`, `Presentation`, `Claim` and `StatusEntry` are plain data, and they are what the caller asked
-  for. Printing, logging or encoding one of them, or the bytes `JSON()` gives, writes everything in it: the
-  claims, the identifiers of the issuer and of the holder, and the key of the holder. Only results are safe to
-  log.
+  for. Printing, logging or encoding one of them, or what `JSON()` and `JSONText()` give, writes everything in
+  it: the claims, the identifiers of the issuer and of the holder, and the key of the holder. Only results are
+  safe to log.
 - Code that reads the memory of a value with `unsafe`, or a debugger, finds what a result holds.
 
 **Claims.** `Claims` keeps the order of the disclosures in the credential. Each `Claim` has `Name`, `Value`
@@ -459,12 +469,15 @@ The package is cgo, and that decides where it builds:
   twdiw-verify, of HACL\* and of puff are ordinary C symbols of the binary, so a second package that compiles
   its own HACL\* or its own puff gives duplicate symbols at link time.
 
-What was built and tested is Linux on x86-64, with gcc 11 and with clang 14. Other Linux architectures, macOS
-and Windows were not built or run, and nothing here proves that the package builds or works there. The C
-library itself is portable C99, and the internal package uses nothing specific to a platform. One reason
-among others that macOS and Windows are untested: cgo has no compiler option for a single file, so `-std=c99`
-applies to the C that cgo itself generates for the internal package as well as to the sources of the library,
-and whether that C compiles as C99 without extensions against the headers of those systems was not tried.
+The workflow builds and tests the package on Linux on x86-64 and arm64 with gcc, on macOS on arm64 and x86-64
+with Apple clang, and on Windows on x86-64 with the MinGW-w64 gcc of the GitHub runner, which is what cgo
+uses on Windows. cgo has no compiler option for a single file, so `-std=c99` applies to the C that cgo itself
+generates for the internal package as well as to the sources of the library, and that C compiles on all five.
+On 64 bit Windows, `internal/native/puff.c` asks the MinGW-w64 headers for a `setjmp` that records no frame,
+so that the `longjmp` puff leaves a cut-short stream with restores registers instead of unwinding the stack
+the way Windows unwinds it for an exception. That unwinding crashed the process on the threads the Go runtime
+runs C code on when several goroutines checked such a status list at once. Other platforms were not built or
+run.
 
 ## Tests
 
@@ -539,10 +552,10 @@ What that does and does not show:
   repeats the first. `go get` from the hosted repository was not run.
 - The examples of this file are not compiled by the tests. The examples of the package documentation are.
 - The workflow of the repository builds and tests the package with Go 1.21 and Go 1.27 on x86-64 Linux with
-  gcc, with the race detector and both checks of cgo, runs `go vet` and `gofmt`, and uses the binding from a
-  module away from the checkout. Outside the workflow these were run: Go 1.21.13 and Go 1.27.5 with gcc 11
-  and with clang 14 on x86-64 Linux. staticcheck was not run. See [Platforms](#platforms) for what was not
-  run.
+  gcc, and with Go 1.27 on the other platforms of [Platforms](#platforms), with the race detector and both
+  checks of cgo, runs `go vet` and `gofmt`, and uses the binding from a module away from the checkout. Outside
+  the workflow these were run: Go 1.21.13 and Go 1.27.5 with gcc 11 and with clang 14 on x86-64 Linux.
+  staticcheck was not run. See [Platforms](#platforms) for what was not run.
 - The C sources of the library are compiled as C99 without extensions, as its CMake build compiles them, and
   gcc 11 and clang 14 gave no warning with the options cgo applies, which do not include the warnings of the
   CMake build.

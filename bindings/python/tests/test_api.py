@@ -50,9 +50,11 @@ from .testdata import ROOT_FOLDER, as_bytes, as_str, get_case, read_expected, re
 NOW = 1781000000
 """The time the cases of the shared test data are valid at."""
 
-OUTCOME_FIELDS = ("valid", "error", "error_code", "message")
-"""The attributes every result has, which are the members every document starts with. The
-document and the verified data are not among them."""
+OUTCOME_FIELDS = ("valid", "error_name", "error_code", "message")
+"""The attributes every result has. The document and the verified data are not among them."""
+
+DOCUMENT_FIELDS = ("valid", "error", "error_code", "message")
+"""The members every document starts with, which the attributes of a result give."""
 
 STATUS_LIST_TEXTS = ("text", "key", "key_id", "status_list", "status_index", "status_purpose")
 """The arguments of check_status_list that are texts."""
@@ -192,7 +194,7 @@ class VerifyCredential(unittest.TestCase):
 
         self.assertIsInstance(result, CredentialResult)
         self.assertIs(result.valid, True)
-        self.assertEqual(result.error, "TWDIW_SUCCESS")
+        self.assertEqual(result.error_name, "TWDIW_SUCCESS")
         self.assertEqual(result.error_code, 0)
         self.assertEqual(result.message, "Successful operation.")
         self.assertEqual(result.json(), read_expected("expected/credential_valid.json"))
@@ -230,11 +232,11 @@ class VerifyCredential(unittest.TestCase):
         result = verify_credential(read_value("inputs/credential.txt"), now=1798761599)
 
         self.assertIs(result.valid, False)
-        self.assertEqual(result.error, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(result.error_name, "TWDIW_ERROR_EXPIRED")
         self.assertIsInstance(result.error_code, int)
         self.assertNotEqual(result.error_code, 0)
         self.assertEqual(json.loads(result.json())["error_code"], result.error_code)
-        self.assertEqual(tuple(json.loads(result.json())), OUTCOME_FIELDS)
+        self.assertEqual(tuple(json.loads(result.json())), DOCUMENT_FIELDS)
         self.assertIsNone(result.credential())
         self.assertEqual(tuple(vars(result)), OUTCOME_FIELDS)
 
@@ -291,15 +293,15 @@ class VerifyCredential(unittest.TestCase):
         text = read_value("inputs/credential.txt")
 
         self.assertIs(verify_credential(text, now=NOW).valid, True)
-        self.assertEqual(verify_credential(text, now=NOW + 2**32).error, "TWDIW_ERROR_EXPIRED")
-        self.assertEqual(verify_credential(text, now=NOW + 2**62).error, "TWDIW_ERROR_EXPIRED")
-        self.assertEqual(verify_credential(text, now=2**63 - 1).error, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(verify_credential(text, now=NOW + 2**32).error_name, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(verify_credential(text, now=NOW + 2**62).error_name, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(verify_credential(text, now=2**63 - 1).error_name, "TWDIW_ERROR_EXPIRED")
 
         far_future = get_case("credential_far_future_expired_but_for_clock_skew")
 
         self.assertGreater(far_future.now, 2**40)
         self.assertIs(run_case(far_future).valid, True)
-        self.assertEqual(run_case(far_future, far_future.now + 1).error, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(run_case(far_future, far_future.now + 1).error_name, "TWDIW_ERROR_EXPIRED")
 
     def test_hands_a_negative_time_to_the_library_which_refuses_it(self) -> None:
         """Hands a negative time to the library, which refuses it."""
@@ -309,7 +311,7 @@ class VerifyCredential(unittest.TestCase):
             result = verify_credential(text, now=now)
 
             self.assertIs(result.valid, False)
-            self.assertEqual(result.error, "TWDIW_ERROR_INVALID_ARGUMENT")
+            self.assertEqual(result.error_name, "TWDIW_ERROR_INVALID_ARGUMENT")
 
     def test_takes_every_clock_skew_of_32_bits(self) -> None:
         """Takes every clock skew of 32 bits."""
@@ -317,7 +319,7 @@ class VerifyCredential(unittest.TestCase):
 
         self.assertIs(verify_credential(text, now=0, clock_skew=4294967295).valid, True)
         self.assertIs(verify_credential(text, now=0, clock_skew=2147483648).valid, True)
-        self.assertEqual(verify_credential(text, now=0, clock_skew=1).error, "TWDIW_ERROR_NOT_YET_VALID")
+        self.assertEqual(verify_credential(text, now=0, clock_skew=1).error_name, "TWDIW_ERROR_NOT_YET_VALID")
         self.assertIs(verify_credential(text, now=1798761599, clock_skew=1).valid, True)
 
     def test_reads_the_clock_when_no_time_is_given(self) -> None:
@@ -329,7 +331,7 @@ class VerifyCredential(unittest.TestCase):
 
         for seconds, error in clocks:
             with mock.patch("time.time_ns", return_value=seconds * 1000000000 + 999999999):
-                self.assertEqual(verify_credential(text).error, error)
+                self.assertEqual(verify_credential(text).error_name, error)
                 self.assertEqual(verify_credential(text, now=None).json(), verify_credential(text, now=seconds).json())
                 self.assertEqual(verify(presentation, now=None).json(), verify(presentation, now=seconds).json())
                 self.assertEqual(check(now=None).json(), check(now=seconds).json())
@@ -444,21 +446,21 @@ class VerifyPresentation(unittest.TestCase):
         self.assertEqual(
             verify_presentation(
                 text, audience=unicodedata.normalize("NFD", audience), nonce=nonce, now=item.now
-            ).error,
+            ).error_name,
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
         )
         self.assertEqual(
             verify_presentation(
                 text, audience=audience, nonce=unicodedata.normalize("NFD", nonce), now=item.now
-            ).error,
+            ).error_name,
             "TWDIW_ERROR_NONCE_MISMATCH",
         )
         self.assertEqual(
-            verify_presentation(text, audience=audience[:-1], nonce=nonce, now=item.now).error,
+            verify_presentation(text, audience=audience[:-1], nonce=nonce, now=item.now).error_name,
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
         )
         self.assertEqual(
-            verify_presentation(text, audience=as_bytes(audience)[:-1], nonce=nonce, now=item.now).error,
+            verify_presentation(text, audience=as_bytes(audience)[:-1], nonce=nonce, now=item.now).error_name,
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
         )
 
@@ -466,10 +468,10 @@ class VerifyPresentation(unittest.TestCase):
         """Skips a check only when asked to."""
         text = read_value("inputs/presentation.txt")
 
-        self.assertEqual(verify(text, audience="https://other.example").error, "TWDIW_ERROR_AUDIENCE_MISMATCH")
-        self.assertEqual(verify(text, nonce="other").error, "TWDIW_ERROR_NONCE_MISMATCH")
-        self.assertEqual(verify(text, nonce="").error, "TWDIW_ERROR_INVALID_ARGUMENT")
-        self.assertEqual(verify(text, audience="").error, "TWDIW_ERROR_INVALID_ARGUMENT")
+        self.assertEqual(verify(text, audience="https://other.example").error_name, "TWDIW_ERROR_AUDIENCE_MISMATCH")
+        self.assertEqual(verify(text, nonce="other").error_name, "TWDIW_ERROR_NONCE_MISMATCH")
+        self.assertEqual(verify(text, nonce="").error_name, "TWDIW_ERROR_INVALID_ARGUMENT")
+        self.assertEqual(verify(text, audience="").error_name, "TWDIW_ERROR_INVALID_ARGUMENT")
         self.assertIs(verify(text, audience=None, skip_audience_check=True).valid, True)
         self.assertIs(verify(text, nonce=None, skip_nonce_check=True).valid, True)
         self.assertIs(
@@ -478,9 +480,9 @@ class VerifyPresentation(unittest.TestCase):
         self.assertIs(verify(text, audience="https://other.example", skip_audience_check=True).valid, True)
         self.assertIs(verify(text, nonce="other", skip_nonce_check=True).valid, True)
         self.assertIs(verify(text, audience="", skip_audience_check=True).valid, True)
-        self.assertEqual(verify(text, nonce="other", skip_audience_check=True).error, "TWDIW_ERROR_NONCE_MISMATCH")
+        self.assertEqual(verify(text, nonce="other", skip_audience_check=True).error_name, "TWDIW_ERROR_NONCE_MISMATCH")
         self.assertEqual(
-            verify(text, audience="https://other.example", skip_nonce_check=True).error,
+            verify(text, audience="https://other.example", skip_nonce_check=True).error_name,
             "TWDIW_ERROR_AUDIENCE_MISMATCH",
         )
         self.assertIsNone(verify(text, audience="").presentation())
@@ -513,10 +515,10 @@ class VerifyPresentation(unittest.TestCase):
         """Hands big and negative times to the library unchanged."""
         text = read_value("inputs/presentation.txt")
 
-        self.assertEqual(verify(text, now=NOW + 2**32).error, "TWDIW_ERROR_EXPIRED")
-        self.assertEqual(verify(text, now=2**63 - 1).error, "TWDIW_ERROR_EXPIRED")
-        self.assertEqual(verify(text, now=-1).error, "TWDIW_ERROR_INVALID_ARGUMENT")
-        self.assertEqual(verify(text, now=NOW - 2**32).error, "TWDIW_ERROR_INVALID_ARGUMENT")
+        self.assertEqual(verify(text, now=NOW + 2**32).error_name, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(verify(text, now=2**63 - 1).error_name, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(verify(text, now=-1).error_name, "TWDIW_ERROR_INVALID_ARGUMENT")
+        self.assertEqual(verify(text, now=NOW - 2**32).error_name, "TWDIW_ERROR_INVALID_ARGUMENT")
         self.assertIsNone(verify(text, now=-1).presentation())
 
     def test_raises_when_it_is_misused(self) -> None:
@@ -558,7 +560,7 @@ class CheckStatusList(unittest.TestCase):
             vars(clear),
             {
                 "valid": True,
-                "error": "TWDIW_SUCCESS",
+                "error_name": "TWDIW_SUCCESS",
                 "error_code": 0,
                 "message": "Successful operation.",
                 "set": False,
@@ -573,10 +575,10 @@ class CheckStatusList(unittest.TestCase):
         """Takes the key id as given or from the list, and an empty one as given."""
         self.assertIs(check(key_id="key-2").valid, True)
         self.assertIs(check(key_id=None).valid, True)
-        self.assertEqual(check(key_id="key-1").error, "TWDIW_ERROR_INVALID_SIGNATURE")
+        self.assertEqual(check(key_id="key-1").error_name, "TWDIW_ERROR_INVALID_SIGNATURE")
         self.assertIs(check(key_id="").valid, False)
         self.assertIs(check(key_id=b"").valid, False)
-        self.assertEqual(check(key_id="鑰匙").error, "TWDIW_ERROR_ELEMENT_NOT_FOUND")
+        self.assertEqual(check(key_id="鑰匙").error_name, "TWDIW_ERROR_ELEMENT_NOT_FOUND")
 
     def test_fails_closed(self) -> None:
         """Fails closed."""
@@ -595,11 +597,11 @@ class CheckStatusList(unittest.TestCase):
         for result in refused:
             self.assertIs(result.valid, False)
             self.assertIs(result.set, True)
-            self.assertEqual(tuple(json.loads(result.json())), (*OUTCOME_FIELDS, "set"))
+            self.assertEqual(tuple(json.loads(result.json())), (*DOCUMENT_FIELDS, "set"))
 
-        self.assertEqual(refused[6].error, "TWDIW_ERROR_INVALID_ARGUMENT")
-        self.assertEqual(refused[7].error, "TWDIW_ERROR_EXPIRED")
-        self.assertEqual(refused[8].error, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(refused[6].error_name, "TWDIW_ERROR_INVALID_ARGUMENT")
+        self.assertEqual(refused[7].error_name, "TWDIW_ERROR_EXPIRED")
+        self.assertEqual(refused[8].error_name, "TWDIW_ERROR_EXPIRED")
 
     def test_raises_when_it_is_misused(self) -> None:
         """Raises when it is misused."""
@@ -704,7 +706,7 @@ class InputLimit(unittest.TestCase):
                 ValueError, "^text is longer", lambda: verify_credential(give(long), now=NOW, max_input_length=100)
             )
             self.assertRaisesRegex(ValueError, "^text is longer", lambda: verify(give(long), max_input_length=100))
-            self.assertEqual(verify(presentation, audience=give(long)).error, "TWDIW_ERROR_AUDIENCE_MISMATCH")
+            self.assertEqual(verify(presentation, audience=give(long)).error_name, "TWDIW_ERROR_AUDIENCE_MISMATCH")
             self.assertRaisesRegex(
                 ValueError,
                 "^audience is longer",
@@ -819,8 +821,8 @@ class TextAsStr(unittest.TestCase):
         for text in WELL_FORMED:
             self.assertIs(verify_credential(text, now=NOW).valid, False)
             self.assertIs(verify(text).valid, False)
-            self.assertEqual(verify(presentation, nonce=f"{text}x").error, "TWDIW_ERROR_NONCE_MISMATCH")
-            self.assertEqual(verify(presentation, audience=f"{text}x").error, "TWDIW_ERROR_AUDIENCE_MISMATCH")
+            self.assertEqual(verify(presentation, nonce=f"{text}x").error_name, "TWDIW_ERROR_NONCE_MISMATCH")
+            self.assertEqual(verify(presentation, audience=f"{text}x").error_name, "TWDIW_ERROR_AUDIENCE_MISMATCH")
 
             for name in STATUS_LIST_TEXTS:
                 self.assertIsInstance(check(**{name: text}).valid, bool)
@@ -866,8 +868,8 @@ class TextAsBytes(unittest.TestCase):
                     self.assertIs(result.valid, False)
                     self.assertIs(result.set, True)
 
-        self.assertEqual(verify(presentation, nonce=lone_surrogate).error, "TWDIW_ERROR_NONCE_MISMATCH")
-        self.assertEqual(verify(presentation, nonce=replacement).error, "TWDIW_ERROR_NONCE_MISMATCH")
+        self.assertEqual(verify(presentation, nonce=lone_surrogate).error_name, "TWDIW_ERROR_NONCE_MISMATCH")
+        self.assertEqual(verify(presentation, nonce=replacement).error_name, "TWDIW_ERROR_NONCE_MISMATCH")
         self.assertIs(verify(presentation, nonce=b"n-0S6_WzA2Mj").valid, True)
-        self.assertEqual(check(key_id=not_utf_8).error, "TWDIW_ERROR_ELEMENT_NOT_FOUND")
+        self.assertEqual(check(key_id=not_utf_8).error_name, "TWDIW_ERROR_ELEMENT_NOT_FOUND")
         self.assertIs(check(key_id=b"key-2").valid, True)

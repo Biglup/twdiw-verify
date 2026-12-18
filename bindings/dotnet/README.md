@@ -22,19 +22,34 @@ the same way from F# and Visual Basic.
 
 ## Requirements
 
-The .NET SDK of version 8 or newer, bash and a C compiler that is found as `cc`, such as gcc or clang. Running
-needs .NET 8 or newer and nothing else.
+The .NET SDK of version 8 or newer, bash and a C compiler that is found as `cc`, such as gcc or clang. On
+Windows the script runs in the Git for Windows shell and uses the MinGW-w64 `gcc`. Running needs .NET 8 or
+newer and nothing else.
 
 The assembly targets `net8.0`, so a program for .NET 8, 9, 10 or 11 can use it. Microsoft ended its support
 for .NET 8 on 10 November 2026. The target stays there because systems move on slowly and an assembly for
 .NET 8 runs unchanged on the release lines that are supported, .NET 10 and .NET 11. The versions the tests
-are meant for are .NET 8, .NET 10 and .NET 11, on x86-64 Linux. See [Tests](#tests) for what was run, and
+are meant for are .NET 8, .NET 10 and .NET 11, on x86-64 Linux, and .NET 11 also on arm64 Linux, arm64 and
+x86-64 macOS and x86-64 Windows. See [Tests](#tests) for what was run, and
 [Platforms](#platforms) for what a package covers.
+
+## Installing
+
+From the first release on, the package is on nuget.org:
+
+```bash
+dotnet add package Biglup.TwdiwVerify
+```
+
+The published package carries the native library of `linux-x64` and `linux-arm64` (glibc 2.17 or newer),
+`osx-arm64` and `osx-x64` (macOS 11 or newer) and `win-x64`, and the binding loads the one of the platform it
+runs on. It was checked on each of the five before it was published. [RELEASING.md](../../RELEASING.md)
+describes how a release is made.
 
 ## Building from a checkout
 
-The package is not published to a feed, and publishing is not set up: there is no API key, no push step and
-no signing anywhere in this folder. The package is built from a checkout of the repository.
+Until the first release, and to try a change, the package is built from a checkout of the repository. A
+package built this way carries the native library of the platform it was built on only.
 
 ```bash
 cd bindings/dotnet
@@ -298,9 +313,10 @@ nothing from a text the library refused is handed out. When `Valid` is true they
 
 No list can be changed. The classes do not override `Equals` or `GetHashCode`.
 
-The other bindings call the name of the result code `error`. Here the property is `ErrorName`, as in the Go
-binding, because a property named `Error` reads as an exception in .NET. The serialized form keeps the name
-`error` for the same value, as the document of the library does. The document, the credential and the
+Every binding calls the name of the result code `errorName`, in the case of its language, and here it is the
+property `ErrorName`: it goes with `ErrorCode`, a refused credential is a result, not an error, and a property
+named `Error` would read as an exception in .NET. The serialized form keeps the name `error` for the same
+value, as the document of the library does. The document, the credential and the
 presentation are methods and not properties, which is what keeps them out of logs, see below. The bit of a
 status list is the property `IsSet`: the `set` of the other bindings with the prefix .NET gives a boolean.
 
@@ -519,25 +535,27 @@ result is collected. Reading it took about 10 nanoseconds.
 
 ## Platforms
 
-A package holds the native library of the one platform it was built on, and the build does not cross
-compile. The folder inside the package is named for the runtime identifier, which the build script works out
-from `uname` and the binding from the operating system and the architecture of the process. A package built
-on x86-64 Linux has the folder `runtimes/linux-x64/native` and serves x86-64 Linux and no other platform. To
-serve several platforms, build the native library on each and put the `runtimes` folders together before
-packing: the build packs every native library it finds there. That was not tried.
+A package built from a checkout holds the native library of the one platform it was built on, and the build
+does not cross compile. The package of a release holds the libraries of all five runtime identifiers, which
+the release workflow builds on each platform and puts into the `runtimes` folder before it packs. The folder
+inside the package is named for the runtime identifier, which the build script works out from `uname` and the
+binding from the operating system and the architecture of the process. A package built on x86-64 Linux has the
+folder `runtimes/linux-x64/native` and serves x86-64 Linux and no other platform. To serve several platforms,
+build the native library on each and put the `runtimes` folders together before packing: the build packs every
+native library it finds there, which is what the release workflow does.
 
 For any other operating system or architecture the binding throws a `DllNotFoundException` that says what
-the folders can be named for. Having a name is not being supported: of the five names only `linux-x64` was
-ever built or tested.
+the folders can be named for.
 
-- **Linux on x86-64 with glibc** is what was built and tested, with gcc 11.
-- **Linux on arm64 and macOS.** `build-native.sh` has the names and the options of macOS, and nothing in the
-  sources is specific to x86-64. Neither was built or run, and nothing here proves that the binding builds
-  or works there.
+- **Linux on x86-64 and arm64 with glibc, and macOS on arm64 and x86-64** are built and tested by the
+  workflow, with gcc on Linux and Apple clang on macOS. The libraries of a release need glibc 2.17 or newer
+  and macOS 11 or newer, which the release workflow checks.
 - **Linux with musl**, such as Alpine. .NET names it `linux-musl-x64`, the binding does not, and a library
   built against glibc does not load there. Not supported.
-- **Windows.** The binding has the name `win-x64` and the file name `twdiw_verify.dll`. The build script is a
-  bash script that calls `cc`, and it was not written for Windows. Not built and not run.
+- **Windows on x86-64** is built and tested by the workflow. `build-native.sh` runs in the Git for Windows
+  shell and compiles `twdiw_verify.dll` with the MinGW-w64 gcc, with a module definition file that exports the
+  functions of `twdiw/simple/simple.h` and nothing else. The library links only `KERNEL32.dll` and the
+  Universal C Runtime, part of Windows 10 and newer.
 - **Publishing as a single file, trimming and native AOT** were each tried once, by hand, on x86-64 Linux
   with .NET 8: a single file with and without `IncludeNativeLibrariesForSelfExtract`, a trimmed
   self-contained single file, and native AOT. Each verified the samples of the shared test data. The
@@ -620,7 +638,9 @@ What that does and does not show:
 - The examples of this file are not compiled by the build. They were compiled and run once, by hand.
 - The workflow of the repository builds the native library, restores in locked mode, builds with warnings
   as errors, checks the formatting with `dotnet format`, runs the tests, packs and runs the consumer check,
-  with the SDK of .NET 8, of .NET 10 and of .NET 11 on x86-64 Linux with gcc. With a newer SDK the tests,
+  with the SDK of .NET 8, of .NET 10 and of .NET 11 on x86-64 Linux with gcc, and with the SDK of .NET 11 on
+  arm64 Linux, arm64 and x86-64 macOS and x86-64 Windows. The release workflow runs the consumer check
+  against the package of five platforms with the SDK of .NET 8 on each of them. With a newer SDK the tests,
   which target .NET 8, run on the runtime of that SDK. Outside the workflow these were run, each with an SDK
   unpacked into a folder of its own: SDK 8.0.428 with the runtime 8.0.34 and SDK 11.0.101 with the runtime
   11.0.1, with gcc 11 on x86-64 Linux. .NET 10 runs in the workflow only, and .NET 9 was not run. See

@@ -38,7 +38,7 @@ fn reproduces_every_case_byte_for_byte() {
 
         if result.json() != expected
             || result.json_text().as_bytes() != expected
-            || result.error() != case.result
+            || result.error_name() != case.result
             || result.valid() != (case.result == "TWDIW_SUCCESS")
             || (case.operation != "status_list"
                 && result.holds_what_was_verified() != result.valid())
@@ -103,7 +103,7 @@ fn leaves_the_inflater_when_its_input_ends_early_and_works_on_the_next_call() {
         let refused = run_case(&cut_short).status_list();
         let accepted = run_case(&clear).status_list();
 
-        assert_eq!(refused.error(), "TWDIW_ERROR_DECODING");
+        assert_eq!(refused.error_name(), "TWDIW_ERROR_DECODING");
         assert!(!refused.valid());
         assert!(refused.set());
         assert_eq!(refused.json(), read_bytes(&cut_short.expected));

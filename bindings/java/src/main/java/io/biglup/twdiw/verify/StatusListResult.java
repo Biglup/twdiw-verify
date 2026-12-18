@@ -29,7 +29,7 @@ package io.biglup.twdiw.verify;
  * <p>A result cannot be changed and can be shared between threads.
  *
  * <p>A result is safe to print and to serialize: {@link #toString()} gives the name of this class,
- * {@link #valid()}, {@link #error()} and {@link #errorCode()}, and no field of the result leads to the
+ * {@link #valid()}, {@link #errorName()} and {@link #errorCode()}, and no field of the result leads to the
  * document, see {@link VerificationResult}. A serializer that goes by fields writes {@link #set()} as well.
  */
 public final class StatusListResult extends VerificationResult {
@@ -40,7 +40,7 @@ public final class StatusListResult extends VerificationResult {
      * Creates the result of a status list check.
      *
      * @param valid whether the check succeeded
-     * @param error the name of the result code
+     * @param errorName the name of the result code
      * @param errorCode the result code as a number
      * @param message a sentence that describes the result code
      * @param json the document as the bytes the library wrote
@@ -49,13 +49,13 @@ public final class StatusListResult extends VerificationResult {
      */
     StatusListResult(
         boolean valid,
-        String error,
+        String errorName,
         int errorCode,
         String message,
         byte[] json,
         String jsonText,
         boolean set) {
-        super(valid, error, errorCode, message, json, jsonText, null);
+        super(valid, errorName, errorCode, message, json, jsonText, null);
 
         this.set = set;
     }

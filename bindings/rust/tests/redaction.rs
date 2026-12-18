@@ -32,6 +32,10 @@ use twdiw_verify::{Credential, CredentialResult, PresentationResult, StatusListR
 /// Number of ways [`hold`] holds a result.
 const HOLDINGS: usize = 16;
 
+/// The length in bytes of the shortest name of a claim that is searched for. The shorter names
+/// of the shared test data, name and level, are words a result prints as labels.
+const SHORTEST_NAME: usize = 8;
+
 /// A way of printing a value with its `Debug` implementation.
 type Rendering = (&'static str, fn(&dyn Debug) -> String);
 
@@ -223,7 +227,8 @@ struct Sensitive {
 impl Sensitive {
     /// Gives what a document and the credentials read from it disclose: the document as a
     /// whole and, of each credential, the issuer, the holder, the key of the holder, the
-    /// identifier, and the name and the value of every claim.
+    /// identifier, the value of every claim and the name of every claim that is not shorter
+    /// than [`SHORTEST_NAME`].
     fn of(document: &str, credentials: &[Credential]) -> Self {
         let mut texts = vec![document.to_owned()];
 
@@ -236,7 +241,10 @@ impl Sensitive {
             ]);
 
             for claim in credential.claims() {
-                texts.push(claim.name().to_owned());
+                if claim.name().len() >= SHORTEST_NAME {
+                    texts.push(claim.name().to_owned());
+                }
+
                 texts.push(claim.raw_value().trim_matches('"').to_owned());
             }
         }
@@ -345,7 +353,7 @@ fn finds_what_a_printed_credential_discloses() {
         std::slice::from_ref(credential),
     );
 
-    assert_eq!(sensitive.texts.len(), 11);
+    assert_eq!(sensitive.texts.len(), 9);
     assert!(sensitive.texts.contains(&"王小明".to_owned()));
     assert!(sensitive.texts.contains(&"memberId".to_owned()));
 
@@ -456,39 +464,39 @@ fn prints_a_result_as_its_type_and_its_result_code() {
 
     assert_eq!(
         format!("{:?}", results.credential),
-        r#"CredentialResult { valid: true, error: "TWDIW_SUCCESS", error_code: 0, .. }"#
+        r#"CredentialResult { valid: true, error_name: "TWDIW_SUCCESS", error_code: 0, .. }"#
     );
     assert_eq!(
         format!("{refused:?}"),
-        r#"CredentialResult { valid: false, error: "TWDIW_ERROR_EXPIRED", error_code: 10, .. }"#
+        r#"CredentialResult { valid: false, error_name: "TWDIW_ERROR_EXPIRED", error_code: 10, .. }"#
     );
     assert_eq!(
         format!("{:?}", results.presentation),
-        r#"PresentationResult { valid: true, error: "TWDIW_SUCCESS", error_code: 0, .. }"#
+        r#"PresentationResult { valid: true, error_name: "TWDIW_SUCCESS", error_code: 0, .. }"#
     );
     assert_eq!(
         format!("{:?}", results.status_list),
-        r#"StatusListResult { valid: true, error: "TWDIW_SUCCESS", error_code: 0, .. }"#
+        r#"StatusListResult { valid: true, error_name: "TWDIW_SUCCESS", error_code: 0, .. }"#
     );
     assert_eq!(
         format!("{refused:#?}"),
-        "CredentialResult {\n    valid: false,\n    error: \"TWDIW_ERROR_EXPIRED\",\n    error_code: 10,\n    ..\n}"
+        "CredentialResult {\n    valid: false,\n    error_name: \"TWDIW_ERROR_EXPIRED\",\n    error_code: 10,\n    ..\n}"
     );
     assert_eq!(
         results.credential.to_string(),
-        "CredentialResult { valid: true, error: TWDIW_SUCCESS, error_code: 0 }"
+        "CredentialResult { valid: true, error_name: TWDIW_SUCCESS, error_code: 0 }"
     );
     assert_eq!(
         refused.to_string(),
-        "CredentialResult { valid: false, error: TWDIW_ERROR_EXPIRED, error_code: 10 }"
+        "CredentialResult { valid: false, error_name: TWDIW_ERROR_EXPIRED, error_code: 10 }"
     );
     assert_eq!(
         results.presentation.to_string(),
-        "PresentationResult { valid: true, error: TWDIW_SUCCESS, error_code: 0 }"
+        "PresentationResult { valid: true, error_name: TWDIW_SUCCESS, error_code: 0 }"
     );
     assert_eq!(
         results.status_list.to_string(),
-        "StatusListResult { valid: true, error: TWDIW_SUCCESS, error_code: 0 }"
+        "StatusListResult { valid: true, error_name: TWDIW_SUCCESS, error_code: 0 }"
     );
 }
 

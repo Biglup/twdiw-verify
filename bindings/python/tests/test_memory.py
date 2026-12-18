@@ -116,6 +116,10 @@ class Memory(unittest.TestCase):
             f"{measured['peak']} bytes"
         )
 
+    @unittest.skipUnless(
+        sys.platform.startswith("linux"),
+        "The limit of the address space is enforced on Linux. macOS refuses to set it.",
+    )
     def test_raises_memory_error_when_the_buffers_do_not_fit_and_works_afterwards(self) -> None:
         """Raises MemoryError when the buffers of a call do not fit, and works afterwards."""
         finished = subprocess.run(

@@ -24,11 +24,21 @@ wasmtime or wazero, which do not implement the legacy proposal.
 
 A page with a content security policy has to allow WebAssembly, which is what `'wasm-unsafe-eval'` does.
 
+## Installing
+
+From the first release on, the package is on npm, published from CI with provenance:
+
+```bash
+npm install @biglup/twdiw-verify
+```
+
+The package carries the compiled module, so installing it compiles nothing. Until the first release, and to
+try a change, build it from a checkout. [RELEASING.md](../../RELEASING.md) describes how a release is made.
+
 ## Building from a checkout
 
-The package is not published to a registry, and the WebAssembly module is not committed: it is built from the
-C sources in [lib](../../lib). Building needs [Emscripten](https://emscripten.org) 4.0.10 on the `PATH`, or
-named by the `EMCC` variable, and Node with npm.
+The WebAssembly module is not committed: it is built from the C sources in [lib](../../lib). Building needs
+[Emscripten](https://emscripten.org) 4.0.10 on the `PATH`, or named by the `EMCC` variable, and Node with npm.
 
 ```bash
 cd bindings/typescript
@@ -76,7 +86,7 @@ if (credential !== null) {
     console.log(claim.name, claim.value, claim.rawValue);
   }
 } else {
-  console.log(result.error, result.message);
+  console.log(result.errorName, result.message);
 }
 ```
 
@@ -131,7 +141,7 @@ for (const entry of credential.status) {
   });
 
   if (result.set) {
-    console.log(`Not accepted: ${entry.purpose} is set or could not be checked (${result.error}).`);
+    console.log(`Not accepted: ${entry.purpose} is set or could not be checked (${result.errorName}).`);
   }
 }
 ```
@@ -148,7 +158,7 @@ Every result has these properties:
 |----------|---------|
 | `type` | The kind of result: `CredentialResult`, `PresentationResult` or `StatusListResult`. It tells the results apart where a value can be any of them. |
 | `valid` | `true` only when the result code is `TWDIW_SUCCESS`. |
-| `error` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
+| `errorName` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `errorCode` | The result code as a number. |
 | `message` | A sentence for people. It may be reworded. |
 
@@ -156,7 +166,8 @@ A status list result also has `set`. Everything else is read through methods:
 
 | Method | Gives |
 |--------|-------|
-| `json()` | The JSON document exactly as the C library wrote it, as a string. Every binding gives the same document for the same input, byte for byte. |
+| `json()` | The JSON document exactly as the C library wrote it, as a `Uint8Array` of its UTF-8 bytes. Every binding gives the same document for the same input, byte for byte. Each call gives a new copy, which the caller may change. |
+| `jsonText()` | The same document as a string. |
 | `credential()` | Of a credential result: what the credential says, or `null` when `valid` is `false`. |
 | `presentation()` | Of a presentation result: what the presentation says, or `null` when `valid` is `false`. |
 
@@ -183,21 +194,23 @@ and a `RangeError` for a time, a clock skew or an input limit out of range, for 
 
 ### Logging
 
-A result is safe to print and to serialize. What it gives through `json()`, `credential()` and
-`presentation()` is not.
+A result is safe to print and to serialize. What it gives through `json()`, `jsonText()`,
+`credential()` and `presentation()` is not.
 
 What is guaranteed for a result, and tested for each of the three kinds on Node 20.11.1 and Node 24:
 
 - **As text.** `String(result)`, a template literal and `toString()` give the kind, the validity, the name of
   the result code and the result code, such as
-  `CredentialResult { valid: false, error: TWDIW_ERROR_INVALID_SIGNATURE, errorCode: 6 }`.
+  `CredentialResult { valid: false, errorName: TWDIW_ERROR_INVALID_SIGNATURE, errorCode: 6 }`.
 - **`console.log` and `util.inspect`.** They print that same text. A result has the method Node asks an object
   for its own text with, and Deno and Bun ask with the same name. With `customInspect: false` and
   `showHidden: true` Node prints the properties of the table above and nothing else.
 - **`JSON.stringify`.** A result is written as
   `{"type":"CredentialResult","valid":true,"error":"TWDIW_SUCCESS","error_code":0}`, with the names the
-  document of the library and the other bindings use. It is not that document. A logger that serializes its
-  arguments with `JSON.stringify` writes this.
+  document of the library uses. It is not that document. A logger that serializes its arguments with
+  `JSON.stringify` writes this. The .NET binding with System.Text.Json and the Go binding with
+  `encoding/json` write the same summary. The Java binding does not: Gson writes the fields of a result,
+  named `errorName` and `errorCode`, with `message` as well.
 - **Enumeration and copies.** The document and the verified data are private fields of the class, written
   with `#`. They are not properties, so `Object.keys`, `Object.entries`, `for..in`, `Reflect.ownKeys`, the
   spread operator, `Object.assign`, `structuredClone` and the structured clone format of `node:v8` find the
@@ -208,8 +221,8 @@ What is guaranteed for a result, and tested for each of the three kinds on Node 
 What is not guaranteed:
 
 - `Credential`, `Presentation`, `Claim` and `StatusEntry` are plain objects, and they are what the caller
-  asked for. Printing, logging or serializing one of them, or the string `json()` gives, writes everything in
-  it: the claims, the identifiers of the issuer and of the holder, and the key of the holder. Only results
+  asked for. Printing, logging or serializing one of them, or what `json()` and `jsonText()` give, writes
+  everything in it: the claims, the identifiers of the issuer and of the holder, and the key of the holder. Only results
   are safe to log.
 - A debugger shows private fields, and so does the console of the developer tools of a browser. Code that
   calls the methods of the objects it is given gets what the methods give.
@@ -223,8 +236,11 @@ such as a reactive store.
 **Why methods.** The properties of an object are what printers, loggers and serializers read, and a getter is
 a property: `util.inspect` shows its value when asked to, and code that walks the properties of an object and
 of its prototypes reads it. So what a credential discloses is behind methods, and a result is not a
-discriminated union with the fields of the credential on it. The result code keeps the name `error`, the one
-the document of the library uses.
+discriminated union with the fields of the credential on it.
+
+**Why `errorName`.** It is the name of a result code, paired with `errorCode`, and a refused credential is a
+result, not an error. Every binding gives it under that name, in the case of its language. `JSON.stringify`
+writes it as `error`, the name the document of the library uses.
 
 ## Time and text
 
@@ -308,7 +324,7 @@ that needed more than the whole stack would stop with a WebAssembly trap, which 
 ## Tests
 
 `npm test` runs every case of the [shared test data](../../testdata/README.md) through the binding, with its
-texts as strings and again as bytes, and compares the UTF-8 bytes of the `json()` of each result with the
+texts as strings and again as bytes, and compares the bytes `json()` gives for each result with the
 expected document. Some of the cases hold the same text in two Unicode normalization forms, so a document
 that was normalized on the way does not pass, and one has a status list whose compressed data ends early,
 which takes the inflater through its `longjmp`. Then come the tests of the typed interface: the shape of the

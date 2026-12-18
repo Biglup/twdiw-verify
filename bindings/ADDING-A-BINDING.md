@@ -6,7 +6,7 @@ how to tell that a part is done.
 
 Read these first. They are the contract, and this guide only explains how to meet it:
 
-- [README.md](README.md): the ten rules every binding follows and the five conventions of the typed interface.
+- [README.md](README.md): the ten rules every binding follows and the six conventions of the typed interface.
 - [lib/include/twdiw/simple/simple.h](../lib/include/twdiw/simple/simple.h): the only header a binding wraps.
 - [testdata/README.md](../testdata/README.md): the shared test data a binding must reproduce byte for byte.
 
@@ -163,9 +163,10 @@ defer C.free(work)
 
 ### 3.8 Build the typed result and keep the document exact
 
-- **Do.** Build the typed result from the document, following conventions 1 to 3 of [README.md](README.md):
-  the common fields, one member named `credential` or `presentation` that is absent when the result is not
-  valid, `set` for a status list (true on every failure), and the raw document always available. Never write
+- **Do.** Build the typed result from the document, following conventions 1 to 3 and 6 of
+  [README.md](README.md): the common fields, with the name of the result code as `errorName`, one member named
+  `credential` or `presentation` that is absent when the result is not valid, `set` for a status list (true on
+  every failure), and the raw document always available as `json` and `jsonText`. Never write
   the document again from the typed result. Read times as 64 bit integers. Give each claim value twice: as
   the exact text of the document, and parsed for convenience. The reader of the language may lose digits of
   a number or drop a repeated member name, so the raw text must not pass through it.
@@ -208,8 +209,9 @@ Python. Test the design with the tools of the language (4.5) before building on 
 Nothing aborts the process: no panic, no failed assertion, no uncatchable error because of what the C layer
 returned. The internal errors are `Error::Internal` in Rust, `ErrInternal` in Go, `TwdiwInternalException` in
 Java and .NET, `RuntimeError` in Python, where a failed initialization is an `ImportError`, and `Error` in
-TypeScript. Make sure a result type does not satisfy the error interface of the language by accident: Go
-names the accessor `ErrorName` so that a result has no `Error` method.
+TypeScript. Make sure a result type does not satisfy the error interface of the language by accident: the
+accessor is named `ErrorName` in Go, as convention 6 names it in every binding, so that a result has no `Error`
+method.
 
 - **Done when.** Each row has a test, the stand-in tests of 3.2 and 3.7 give the internal error, and a search
   of the sources finds no abort that input or library output can reach.
@@ -315,12 +317,19 @@ and Java with `-Xcheck:jni`.
 
 - **Version.** Take it from [VERSION](../VERSION). Python and .NET read the file at build time. Where the
   manifest must hold a literal, as in `Cargo.toml`, `pom.xml` and `package.json`, a test compares the three:
-  the file, the manifest and `twdiw_simple_get_version`.
+  the file, the manifest and `twdiw_simple_get_version`, and
+  [scripts/release-version.py](../scripts/release-version.py) must check and set that literal too.
 - **License and notices.** The package carries `LICENSE` and `THIRD-PARTY-NOTICES.md`, which covers HACL\*
   and puff. Five bindings keep a copy of both in their folder. The Go binding is the repository module and
   uses the files at the root.
-- **Nothing configured for publishing.** No registry credentials, no signing, no release workflow. The
-  manifests say so where they can: `"private": true`, `publish = false`, the Maven deploy plugin skipped.
+- **Published from CI only.** A binding is published by
+  [release.yml](../.github/workflows/release.yml) when a version tag is pushed, and from nowhere else. The
+  manifest carries what the registry requires, and no credential is ever in the repository: the jobs that
+  publish use trusted publishing where the registry offers it, or secrets of the environment `release`. A
+  new binding adds a job that builds its package, one that installs that package from the file and checks it
+  on every platform the package serves, and one that publishes it, and describes the setup of its registry
+  in [RELEASING.md](../RELEASING.md). Build steps that only a release needs, such as signing, stay out of the
+  normal build, as the profiles of `pom.xml` do.
 - **A self-contained source package from tracked files only.** The script that gathers the C sources asks
   `git ls-files` (`rust/vendor-sources.sh`, `java/bundle-sources.sh`, `python/setup.py`) and takes
   `lib/include`, `lib/src`, `lib/external`, `testdata` and `VERSION`. Test the package away from the
@@ -334,8 +343,11 @@ and Java with `-Xcheck:jni`.
 - **Triggers.** `pull_request` (opened, synchronize, reopened) and `push` to `main`, ignoring tags.
 - **Path filters**, the same list for both: `bindings/<name>/**`, `lib/**`, `testdata/**`, `VERSION` and the
   workflow file itself.
-- **Matrix.** The minimum version and a current one, with `fail-fast: false`: Node 20.11.1, 22 and 24,
-  Python 3.10 and 3.14, Rust 1.85 and stable, Java 11 and 25, Go 1.21 and 1.27, .NET 8, 10 and 11.
+- **Matrix.** The minimum version and a current one on x86-64 Linux, with `fail-fast: false`: Node 20.11.1,
+  22 and 24, Python 3.10 and 3.14, Rust 1.85 and stable, Java 11 and 25, Go 1.21 and 1.27, .NET 8, 10 and
+  11. A binding that compiles C also runs the current version on `ubuntu-22.04-arm`, `macos-15`,
+  `macos-15-intel` and `windows-2022`, with bash as the shell of every step and the line endings git stores
+  checked out on Windows.
 - **Steps.** Print the tool versions, build, test, run the linter and the formatter of the language, package,
   and test the package away from the checkout. Use the lock file: `npm ci`, `cargo build --locked`,
   `dotnet restore --locked-mode`, `GOFLAGS` set to `-mod=readonly`.
@@ -396,7 +408,7 @@ Rules and conventions
 - [ ] The default limit is 1 MiB, the largest 4 MiB, and the limit is checked before any allocation.
 - [ ] Buffers have the sizes the library asks for, saturated sizes are refused, both are freed on every path.
 - [ ] Initialization runs once before any other call, and its failure is kept.
-- [ ] Results follow conventions 1 to 5 of [README.md](README.md), with the option names of convention 2.
+- [ ] Results follow conventions 1 to 6 of [README.md](README.md), with the option names of convention 2.
 - [ ] A refusal is a result, misuse is an ordinary error, a defect is a catchable error, nothing aborts.
 
 Tests
@@ -413,7 +425,9 @@ Packaging
 
 - [ ] The version comes from `VERSION`, and a test compares it with the library.
 - [ ] `LICENSE` and `THIRD-PARTY-NOTICES.md` are in the package.
-- [ ] Nothing is configured for publishing.
+- [ ] Nothing is published but by `release.yml`, and no credential is in the repository.
+- [ ] `release.yml` builds the package, checks the built file on every platform it serves, and publishes it,
+      and `RELEASING.md` describes the setup of its registry.
 - [ ] No copy of the C sources is committed, and build output is in `.gitignore`.
 - [ ] The source package is built from tracked files only and passes its tests away from the repository.
 

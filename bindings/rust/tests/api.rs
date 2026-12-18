@@ -190,7 +190,7 @@ fn gives_what_a_valid_credential_says() {
     let result = verify_credential(read_text("inputs/credential.txt"), &at(NOW)).unwrap();
 
     assert!(result.valid());
-    assert_eq!(result.error(), "TWDIW_SUCCESS");
+    assert_eq!(result.error_name(), "TWDIW_SUCCESS");
     assert_eq!(result.error_code(), 0);
     assert_eq!(result.message(), "Successful operation.");
     assert_eq!(result.json(), read_bytes("expected/credential_valid.json"));
@@ -314,7 +314,7 @@ fn gives_a_result_with_nothing_from_the_credential_when_it_is_refused() {
     let result = verify_credential(read_text("inputs/credential.txt"), &at(1798761599)).unwrap();
 
     assert!(!result.valid());
-    assert_eq!(result.error(), "TWDIW_ERROR_EXPIRED");
+    assert_eq!(result.error_name(), "TWDIW_ERROR_EXPIRED");
     assert_ne!(result.error_code(), 0);
     assert_eq!(
         result.json_text(),
@@ -461,7 +461,7 @@ fn hands_a_time_beyond_32_bits_to_the_library_unchanged() {
 
     for now in [NOW + (1 << 32), NOW + (1 << 62), i64::MAX] {
         assert_eq!(
-            verify_credential(&text, &at(now)).unwrap().error(),
+            verify_credential(&text, &at(now)).unwrap().error_name(),
             "TWDIW_ERROR_EXPIRED",
             "{now}"
         );
@@ -470,7 +470,7 @@ fn hands_a_time_beyond_32_bits_to_the_library_unchanged() {
     assert!(far_future.now > 1 << 40);
     assert!(run_case(&far_future).valid());
     assert_eq!(
-        run_case_at(&far_future, far_future.now + 1).error(),
+        run_case_at(&far_future, far_future.now + 1).error_name(),
         "TWDIW_ERROR_EXPIRED"
     );
 }
@@ -483,7 +483,7 @@ fn hands_a_negative_time_to_the_library_which_refuses_it() {
         let result = verify_credential(&text, &at(now)).unwrap();
 
         assert!(!result.valid(), "{now}");
-        assert_eq!(result.error(), "TWDIW_ERROR_INVALID_ARGUMENT", "{now}");
+        assert_eq!(result.error_name(), "TWDIW_ERROR_INVALID_ARGUMENT", "{now}");
     }
 }
 
@@ -496,7 +496,7 @@ fn takes_every_clock_skew_of_32_bits() {
 
     assert!(verify(0, 4294967295).valid());
     assert!(verify(0, 2147483648).valid());
-    assert_eq!(verify(0, 1).error(), "TWDIW_ERROR_NOT_YET_VALID");
+    assert_eq!(verify(0, 1).error_name(), "TWDIW_ERROR_NOT_YET_VALID");
     assert!(verify(1798761599, 1).valid());
 }
 
@@ -539,7 +539,10 @@ fn reads_the_clock_when_no_time_is_set() {
                     .check(StatusListOptions::new().now(before))
                     .unwrap()
             );
-            assert_ne!(credential_result.error(), "TWDIW_ERROR_INVALID_ARGUMENT");
+            assert_ne!(
+                credential_result.error_name(),
+                "TWDIW_ERROR_INVALID_ARGUMENT"
+            );
             compared = true;
 
             break;
@@ -557,7 +560,7 @@ fn gives_what_a_valid_presentation_says() {
     let result = verify(read_text("inputs/presentation.txt"), presentation_options());
 
     assert!(result.valid());
-    assert_eq!(result.error(), "TWDIW_SUCCESS");
+    assert_eq!(result.error_name(), "TWDIW_SUCCESS");
     assert_eq!(result.error_code(), 0);
     assert_eq!(
         result.json(),
@@ -644,7 +647,7 @@ fn compares_an_audience_and_a_nonce_outside_ascii_byte_for_byte() {
     )
     .valid());
     assert_eq!(
-        verify(&text, options.audience(&decomposed_audience)).error(),
+        verify(&text, options.audience(&decomposed_audience)).error_name(),
         "TWDIW_ERROR_AUDIENCE_MISMATCH"
     );
     assert_eq!(
@@ -652,15 +655,15 @@ fn compares_an_audience_and_a_nonce_outside_ascii_byte_for_byte() {
             &text,
             options.audience(&audience.as_bytes()[..audience.len() - 1])
         )
-        .error(),
+        .error_name(),
         "TWDIW_ERROR_AUDIENCE_MISMATCH"
     );
     assert_eq!(
-        verify(&text, options.nonce(&nonce.as_bytes()[..nonce.len() - 1])).error(),
+        verify(&text, options.nonce(&nonce.as_bytes()[..nonce.len() - 1])).error_name(),
         "TWDIW_ERROR_NONCE_MISMATCH"
     );
     assert_eq!(
-        verify(&text, options.nonce(&format!("{nonce}\u{301}"))).error(),
+        verify(&text, options.nonce(&format!("{nonce}\u{301}"))).error_name(),
         "TWDIW_ERROR_NONCE_MISMATCH"
     );
 }
@@ -675,19 +678,19 @@ fn skips_a_check_only_when_asked_to() {
         .now(NOW);
 
     assert_eq!(
-        verify(&text, options.audience("https://other.example")).error(),
+        verify(&text, options.audience("https://other.example")).error_name(),
         "TWDIW_ERROR_AUDIENCE_MISMATCH"
     );
     assert_eq!(
-        verify(&text, options.nonce("other")).error(),
+        verify(&text, options.nonce("other")).error_name(),
         "TWDIW_ERROR_NONCE_MISMATCH"
     );
     assert_eq!(
-        verify(&text, options.nonce("")).error(),
+        verify(&text, options.nonce("")).error_name(),
         "TWDIW_ERROR_INVALID_ARGUMENT"
     );
     assert_eq!(
-        verify(&text, options.audience("")).error(),
+        verify(&text, options.audience("")).error_name(),
         "TWDIW_ERROR_INVALID_ARGUMENT"
     );
     assert!(verify(&text, options.audience("")).presentation().is_none());
@@ -711,7 +714,7 @@ fn skips_a_check_only_when_asked_to() {
     assert!(verify(&text, options.nonce("other").skip_nonce_check(true)).valid());
     assert!(verify(&text, options.audience("").skip_audience_check(true)).valid());
     assert_eq!(
-        verify(&text, options.nonce("other").skip_audience_check(true)).error(),
+        verify(&text, options.nonce("other").skip_audience_check(true)).error_name(),
         "TWDIW_ERROR_NONCE_MISMATCH"
     );
     assert_eq!(
@@ -721,7 +724,7 @@ fn skips_a_check_only_when_asked_to() {
                 .audience("https://other.example")
                 .skip_nonce_check(true)
         )
-        .error(),
+        .error_name(),
         "TWDIW_ERROR_AUDIENCE_MISMATCH"
     );
     assert!(verify(
@@ -772,7 +775,7 @@ fn hands_big_and_negative_times_of_a_presentation_to_the_library_unchanged() {
 
     for now in [NOW + (1 << 32), i64::MAX] {
         assert_eq!(
-            verify(&text, options.now(now)).error(),
+            verify(&text, options.now(now)).error_name(),
             "TWDIW_ERROR_EXPIRED",
             "{now}"
         );
@@ -780,7 +783,7 @@ fn hands_big_and_negative_times_of_a_presentation_to_the_library_unchanged() {
 
     for now in [-1, NOW - (1 << 32), i64::MIN] {
         assert_eq!(
-            verify(&text, options.now(now)).error(),
+            verify(&text, options.now(now)).error_name(),
             "TWDIW_ERROR_INVALID_ARGUMENT",
             "{now}"
         );
@@ -801,7 +804,7 @@ fn tells_whether_the_bit_of_a_status_entry_is_set() {
 
     assert!(clear.valid());
     assert!(!clear.set());
-    assert_eq!(clear.error(), "TWDIW_SUCCESS");
+    assert_eq!(clear.error_name(), "TWDIW_SUCCESS");
     assert_eq!(clear.error_code(), 0);
     assert_eq!(clear.message(), "Successful operation.");
     assert_eq!(clear.json(), read_bytes("expected/status_list_clear.json"));
@@ -824,16 +827,16 @@ fn takes_the_key_id_as_given_or_from_the_list_and_an_empty_one_as_given() {
     assert!(check(status_list_options().key_id(b"key-2")).valid());
     assert!(check(status_list_options()).valid());
     assert_eq!(
-        check(status_list_options().key_id("key-1")).error(),
+        check(status_list_options().key_id("key-1")).error_name(),
         "TWDIW_ERROR_INVALID_SIGNATURE"
     );
     assert!(!check(status_list_options().key_id("")).valid());
     assert_eq!(
-        check(status_list_options().key_id("鑰匙")).error(),
+        check(status_list_options().key_id("鑰匙")).error_name(),
         "TWDIW_ERROR_ELEMENT_NOT_FOUND"
     );
     assert_eq!(
-        check(status_list_options().key_id(b"\xff\xfe\x00\xc0\x80")).error(),
+        check(status_list_options().key_id(b"\xff\xfe\x00\xc0\x80")).error_name(),
         "TWDIW_ERROR_ELEMENT_NOT_FOUND"
     );
 }
@@ -862,16 +865,16 @@ fn fails_closed() {
             result.json_text(),
             format!(
                 "{{\"valid\":false,\"error\":\"{}\",\"error_code\":{},\"message\":\"{}\",\"set\":true}}",
-                result.error(),
+                result.error_name(),
                 result.error_code(),
                 result.message()
             )
         );
     }
 
-    assert_eq!(refused[6].error(), "TWDIW_ERROR_INVALID_ARGUMENT");
-    assert_eq!(refused[7].error(), "TWDIW_ERROR_EXPIRED");
-    assert_eq!(refused[8].error(), "TWDIW_ERROR_EXPIRED");
+    assert_eq!(refused[6].error_name(), "TWDIW_ERROR_INVALID_ARGUMENT");
+    assert_eq!(refused[7].error_name(), "TWDIW_ERROR_EXPIRED");
+    assert_eq!(refused[8].error_name(), "TWDIW_ERROR_EXPIRED");
 }
 
 #[test]
@@ -1001,7 +1004,7 @@ fn applies_the_input_limit_to_every_text_of_every_function() {
         too_long("text", 100)
     );
     assert_eq!(
-        verify(&presentation, presentation_options().audience(&long)).error(),
+        verify(&presentation, presentation_options().audience(&long)).error_name(),
         "TWDIW_ERROR_AUDIENCE_MISMATCH"
     );
     assert_eq!(
@@ -1176,11 +1179,11 @@ fn hands_bytes_to_the_library_unchanged_so_bytes_that_are_not_utf_8_are_for_it_t
     }
 
     assert_eq!(
-        verify(&presentation, presentation_options().nonce(NOT_TEXT[0])).error(),
+        verify(&presentation, presentation_options().nonce(NOT_TEXT[0])).error_name(),
         "TWDIW_ERROR_NONCE_MISMATCH"
     );
     assert_eq!(
-        verify(&presentation, presentation_options().nonce(NOT_TEXT[1])).error(),
+        verify(&presentation, presentation_options().nonce(NOT_TEXT[1])).error_name(),
         "TWDIW_ERROR_NONCE_MISMATCH"
     );
     assert!(verify(&presentation, presentation_options().nonce(b"n-0S6_WzA2Mj")).valid());

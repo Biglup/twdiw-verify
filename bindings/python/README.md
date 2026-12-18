@@ -21,14 +21,28 @@ Python 3.10 and newer, a C compiler and the header files of Python, which Debian
 `python3-dev`. pip 21.3 or newer is needed to install from a checkout, because older versions copy the folder
 of the package elsewhere before they build it, away from the C sources.
 
-The versions the tests are meant for are CPython 3.10 and a current stable line, on x86-64 Linux. See
+The versions the tests are meant for are CPython 3.10 and a current stable line, on x86-64 Linux, and the
+current stable line also on arm64 Linux, arm64 and x86-64 macOS and x86-64 Windows with MSVC. See
 [Tests](#tests) for what was run.
+
+## Installing
+
+From the first release on, the package is on PyPI:
+
+```bash
+pip install twdiw-verify
+```
+
+PyPI has wheels for CPython 3.10 to 3.14 on Linux with glibc 2.28 or newer (x86-64 and arm64), macOS 11 or
+newer (arm64 and x86-64) and Windows (x86-64). A wheel has the C library compiled in, so it needs no compiler.
+Elsewhere pip builds the source distribution, which needs what a checkout needs. Every wheel passed the whole
+test suite on its platform before it was published. [RELEASING.md](../../RELEASING.md) describes how a
+release is made.
 
 ## Installing from a checkout
 
-The package is not published to a package index, and publishing is not set up: there is no release workflow
-and nothing is uploaded anywhere. It is installed from a checkout of the repository, or from a source
-distribution built from one.
+Until the first release, and to try a change, the package is installed from a checkout of the repository, or
+from a source distribution built from one.
 
 ```bash
 python3 -m venv .venv
@@ -87,7 +101,7 @@ if credential is not None:
     for claim in credential.claims:
         print(claim.name, claim.value, claim.raw_value)
 else:
-    print(result.error, result.message)
+    print(result.error_name, result.message)
 ```
 
 `print(result)` is safe and `print(credential)` is not, see [Logging](#logging).
@@ -117,7 +131,7 @@ if presentation is not None:
     for credential in presentation.credentials:
         print(credential.issuer, credential.claims)
 else:
-    print(result.error, result.message)
+    print(result.error_name, result.message)
 ```
 
 `skip_audience_check=True` and `skip_nonce_check=True` accept a presentation made for any audience or with
@@ -159,7 +173,7 @@ if credential is not None:
         )
 
         if result.set:
-            print(f"Not accepted: {entry.purpose} is set or could not be checked ({result.error}).")
+            print(f"Not accepted: {entry.purpose} is set or could not be checked ({result.error_name}).")
         else:
             print(f"The {entry.purpose} bit is not set.")
 ```
@@ -178,7 +192,7 @@ Every result has these attributes, and assigning to one raises a `FrozenInstance
 | Attribute | Meaning |
 |-----------|---------|
 | `valid` | `True` only when the result code is `TWDIW_SUCCESS`. |
-| `error` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
+| `error_name` | The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does not change between versions, so it can be compared. |
 | `error_code` | The result code as a number. |
 | `message` | A sentence for people. It may be reworded. |
 
@@ -227,7 +241,7 @@ three leads to what a credential discloses:
 
 - **Text.** `repr`, `str`, an f-string, `format`, the `%` operator, `print`, `pprint`, `logging` and a
   traceback that shows local variables give the type, the validity, the name of the result code and the
-  result code, such as `CredentialResult(valid=False, error='TWDIW_ERROR_INVALID_SIGNATURE', error_code=6)`.
+  result code, such as `CredentialResult(valid=False, error_name='TWDIW_ERROR_INVALID_SIGNATURE', error_code=6)`.
   A result is not a dataclass, so nothing generates a `repr` with every field for it and `pprint` does not
   take it apart.
 - **Attributes.** The attributes of a result are the ones of the table above, and they are all `vars` and
@@ -296,7 +310,7 @@ from twdiw_verify import verify_credential
 received_bytes = Path("testdata/inputs/credential.txt").read_bytes().rstrip(b"\n")
 result = verify_credential(received_bytes, now=1781000000)
 
-print(result.valid, result.error)
+print(result.valid, result.error_name)
 ```
 
 ## Input limit
@@ -315,7 +329,7 @@ from twdiw_verify import verify_credential
 credential_text = Path("testdata/inputs/credential.txt").read_text(encoding="utf-8").strip()
 result = verify_credential(credential_text, now=1781000000, max_input_length=64 * 1024)
 
-print(result.valid, result.error)
+print(result.valid, result.error_name)
 ```
 
 `max_input_length` is a whole number from 0 to `LARGEST_MAX_INPUT_LENGTH`, which is 4 MiB (4194304). A wallet
@@ -406,8 +420,9 @@ When the buffers cannot be allocated the call raises `MemoryError` and leaves no
   import the package and check a status list as their first act.
 - Memory: a new interpreter makes 27000 calls, of which 21000 reach the buffers and 6000 are refused as
   misuse before that. The memory `tracemalloc` sees may grow by 64 KiB and the peak resident set size
-  `resource.getrusage` reports by 2 MiB. Another interpreter limits its own address space and must get
-  `MemoryError`, and a working library afterwards.
+  `resource.getrusage` reports by 2 MiB. On Linux, another interpreter limits its own address space and must
+  get `MemoryError`, and a working library afterwards. macOS refuses that limit and Windows has no `resource`
+  module, so that part runs on Linux only, and on Windows the memory test is skipped.
 
 What that does and does not show:
 
@@ -424,9 +439,11 @@ What that does and does not show:
 - The thread tests show correct results under concurrency on one machine. They are not a proof that no race
   exists.
 - The workflow of the repository runs the tests on CPython 3.10 and a current stable line, which is 3.14, on
-  x86-64 Linux with gcc, from a checkout and from a source distribution. Outside the workflow only CPython
-  3.10 with gcc 11 was run. PyPy, the free-threaded build of CPython, macOS, Windows with MSVC and 32 bit
-  platforms were not run, and nothing here proves that the package builds or works there.
+  x86-64 Linux with gcc, and on 3.14 on arm64 Linux with gcc, arm64 and x86-64 macOS with Apple clang and
+  x86-64 Windows with MSVC, from a checkout and from a source distribution. The release workflow runs them
+  against every wheel it builds, CPython 3.10 to 3.14 on those five platforms. Outside the workflow only
+  CPython 3.10 with gcc 11 was run. PyPy, the free-threaded build of CPython, musl and 32 bit platforms were
+  not run, and nothing here proves that the package builds or works there.
 - The C sources of the library are compiled as C99 without extensions, as its CMake build compiles them, and
   gcc 11 gave no warning.
 - `mypy --strict` reports no issue on the package. The extension module is described to type checkers by a

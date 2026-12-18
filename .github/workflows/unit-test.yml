@@ -7,6 +7,9 @@ on:
       - main
     tags-ignore:
       - '*'
+permissions:
+  contents: read
+
 jobs:
   build_and_unit_tests:
     runs-on: ubuntu-22.04
@@ -37,3 +40,61 @@ jobs:
 
       - name: Run Unit Tests And Command Line Tool Tests
         run: ctest --test-dir build --output-on-failure
+
+  build_and_unit_tests_on_other_platforms:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04-arm, cc: gcc, cxx: g++ }
+          - { os: ubuntu-22.04-arm, cc: clang, cxx: clang++ }
+          - { os: macos-15, cc: clang, cxx: clang++ }
+          - { os: macos-15-intel, cc: clang, cxx: clang++ }
+          - { os: windows-2022, cc: cl, cxx: cl }
+    steps:
+      - name: Install Dependencies On Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt update
+          sudo apt install build-essential cmake clang libgtest-dev
+
+      # The GoogleTest of Homebrew is built without AddressSanitizer, so its vectors do not carry the
+      # annotations of the instrumented code that uses them, and the sanitizer takes their ordinary
+      # use for a container overflow. That check covers C++ containers only, none of the C library.
+      - name: Install Dependencies On macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install googletest
+          echo "ASAN_OPTIONS=detect_container_overflow=0" >> "$GITHUB_ENV"
+
+      - name: Install Dependencies On Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install gtest:x64-windows
+          echo "TWDIW_CMAKE_OPTIONS=-DCMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> "$GITHUB_ENV"
+
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Lower ASLR Entropy For The Sanitizer Runtime
+        if: runner.os == 'Linux'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Choose The Sanitizers
+        if: runner.os != 'Windows'
+        run: echo "TWDIW_SANITIZERS=ON" >> "$GITHUB_ENV"
+
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON -DSANITIZERS_ENABLED=${TWDIW_SANITIZERS:-OFF} \
+                -DTOOLS_ENABLED=ON -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
+                ${TWDIW_CMAKE_OPTIONS:-}
+          cmake --build build --config Debug
+
+      - name: Run Unit Tests And Command Line Tool Tests
+        run: ctest --test-dir build --build-config Debug --output-on-failure --parallel 4

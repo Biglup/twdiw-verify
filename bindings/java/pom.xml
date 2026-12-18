@@ -46,8 +46,18 @@
   The entries of the jar all carry the time project.build.outputTimestamp sets and are written in a fixed
   order, so building the same sources twice with the same JDK and C compiler gives the same jar byte for byte.
 
-  Nothing is published: there is no distributionManagement and no signing, and the deploy plugin is switched
-  off.
+  A normal build publishes nothing: the deploy plugin is switched off, and no Maven build uploads anything. Two
+  profiles serve the release workflow, .github/workflows/release.yml, and change nothing in a normal build:
+
+  - natives, which -Dtwdiw.natives=<folder> turns on, copies the native libraries built on other platforms
+    into the jar. The folder holds one folder for each platform, named as build-native.sh names it, such as
+    macos-aarch64, so that one jar carries the library of every platform the release builds.
+  - release adds the jars of the sources and of the documentation that Maven Central requires and signs every
+    file with the key in the MAVEN_GPG_KEY environment variable and the passphrase in MAVEN_GPG_PASSPHRASE.
+    In the deploy phase, the Central publishing plugin puts the files in a bundle for the Central Portal,
+    target/central-publishing/central-bundle.zip, and does not upload it: the release workflow checks the
+    bundle against the jars it checked before and uploads it itself. Pass -Dgpg.skip to build the jars without
+    signing them, as the dry run of the release does.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -75,9 +85,25 @@
     </license>
   </licenses>
 
+  <developers>
+    <developer>
+      <id>angel.castillo</id>
+      <name>Angel Castillo</name>
+      <organization>Biglup Labs</organization>
+      <organizationUrl>https://biglup.io</organizationUrl>
+    </developer>
+  </developers>
+
   <scm>
+    <connection>scm:git:https://github.com/Biglup/twdiw-verify.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/Biglup/twdiw-verify.git</developerConnection>
     <url>https://github.com/Biglup/twdiw-verify</url>
   </scm>
+
+  <issueManagement>
+    <system>GitHub</system>
+    <url>https://github.com/Biglup/twdiw-verify/issues</url>
+  </issueManagement>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -171,6 +197,26 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-site-plugin</artifactId>
           <version>3.22.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-source-plugin</artifactId>
+          <version>3.4.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-javadoc-plugin</artifactId>
+          <version>3.12.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-gpg-plugin</artifactId>
+          <version>3.2.8</version>
+        </plugin>
+        <plugin>
+          <groupId>org.sonatype.central</groupId>
+          <artifactId>central-publishing-maven-plugin</artifactId>
+          <version>0.12.0</version>
         </plugin>
       </plugins>
     </pluginManagement>
@@ -291,6 +337,101 @@
       <properties>
         <twdiw.test.argLine>-Xcheck:jni --illegal-access=deny</twdiw.test.argLine>
       </properties>
+    </profile>
+    <profile>
+      <id>natives</id>
+      <activation>
+        <property>
+          <name>twdiw.natives</name>
+        </property>
+      </activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-resources-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>copy-native-libraries</id>
+                <phase>process-resources</phase>
+                <goals>
+                  <goal>copy-resources</goal>
+                </goals>
+                <configuration>
+                  <outputDirectory>${project.build.outputDirectory}/io/biglup/twdiw/verify/native</outputDirectory>
+                  <resources>
+                    <resource>
+                      <directory>${twdiw.natives}</directory>
+                      <includes>
+                        <include>*/*twdiw_verify_jni.*</include>
+                      </includes>
+                    </resource>
+                  </resources>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <configuration>
+              <quiet>true</quiet>
+              <failOnWarnings>true</failOnWarnings>
+            </configuration>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <configuration>
+              <signer>bc</signer>
+            </configuration>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <extensions>true</extensions>
+            <configuration>
+              <skipUpload>true</skipUpload>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
     </profile>
     <profile>
       <id>vendored-sources</id>

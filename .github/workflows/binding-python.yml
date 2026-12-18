@@ -19,14 +19,33 @@ on:
       - 'testdata/**'
       - 'VERSION'
       - '.github/workflows/binding-python.yml'
+permissions:
+  contents: read
+
 jobs:
   build_and_test:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-22.04]
         python: ['3.10', '3.14']
+        include:
+          - { os: ubuntu-22.04-arm, python: '3.14' }
+          - { os: macos-15, python: '3.14' }
+          - { os: macos-15-intel, python: '3.14' }
+          - { os: windows-2022, python: '3.14' }
+    defaults:
+      run:
+        shell: bash
     steps:
+      - name: Keep The Line Endings Git Stores On Windows
+        if: runner.os == 'Windows'
+        working-directory: ${{ github.workspace }}
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - name: Checkout the repository
         uses: actions/checkout@v4
 
@@ -35,35 +54,43 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
+      - name: Choose The Folder Of The Programs Of A Virtual Environment
+        run: |
+          if [ "${{ runner.os }}" = Windows ]; then
+            echo "VENV_BIN=Scripts" >> "$GITHUB_ENV"
+          else
+            echo "VENV_BIN=bin" >> "$GITHUB_ENV"
+          fi
+
       - name: Install From The Checkout
         run: |
           python --version
           gcc --version
           python -m venv "$RUNNER_TEMP/checkout"
-          "$RUNNER_TEMP/checkout/bin/pip" install ./bindings/python
+          "$RUNNER_TEMP/checkout/$VENV_BIN/pip" install ./bindings/python
 
       - name: Compile The Python Sources
         run: |
-          "$RUNNER_TEMP/checkout/bin/python" -m compileall -q bindings/python/src bindings/python/tests \
+          "$RUNNER_TEMP/checkout/$VENV_BIN/python" -m compileall -q bindings/python/src bindings/python/tests \
             bindings/python/setup.py bindings/python/build_extension.py
 
       - name: Test
         working-directory: bindings/python
         run: |
-          "$RUNNER_TEMP/checkout/bin/python" -m unittest
+          "$RUNNER_TEMP/checkout/$VENV_BIN/python" -m unittest
 
       - name: Build The Source Distribution
         run: |
           python -m venv "$RUNNER_TEMP/build"
-          "$RUNNER_TEMP/build/bin/pip" install build
-          "$RUNNER_TEMP/build/bin/python" -m build --sdist --outdir "$RUNNER_TEMP/dist" bindings/python
+          "$RUNNER_TEMP/build/$VENV_BIN/pip" install build
+          "$RUNNER_TEMP/build/$VENV_BIN/python" -m build --sdist --outdir "$RUNNER_TEMP/dist" bindings/python
 
       - name: Test The Source Distribution Away From The Checkout
         working-directory: ${{ runner.temp }}
         run: |
           python -m venv sdist
-          sdist/bin/pip install dist/twdiw_verify-*.tar.gz
+          sdist/$VENV_BIN/pip install dist/twdiw_verify-*.tar.gz
           mkdir unpacked
           tar -xzf dist/twdiw_verify-*.tar.gz -C unpacked --strip-components=1
           cd unpacked
-          ../sdist/bin/python -m unittest
+          ../sdist/$VENV_BIN/python -m unittest

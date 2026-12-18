@@ -173,7 +173,7 @@ const credential = result.credential();
 if (credential !== null) {
   console.log(credential.issuer, credential.claims);
 } else {
-  console.log(result.error, result.message);
+  console.log(result.errorName, result.message);
 }
 ```
 </details>
@@ -190,7 +190,7 @@ credential = result.credential()
 if credential is not None:
     print(credential.issuer, credential.claims)
 else:
-    print(result.error, result.message)
+    print(result.error_name, result.message)
 ```
 </details>
 
@@ -204,7 +204,7 @@ let result = verify_credential(credential_text, &CredentialOptions::new().now(17
 
 match result.credential() {
     Some(credential) => println!("{} {:?}", credential.issuer(), credential.claims()),
-    None => println!("{} {}", result.error(), result.message()),
+    None => println!("{} {}", result.error_name(), result.message()),
 }
 ```
 </details>
@@ -218,7 +218,7 @@ CredentialResult result = TwdiwVerify.verifyCredential(credentialText, options);
 
 result.credential().ifPresentOrElse(
     credential -> System.out.println(credential.issuer() + " " + credential.claims().size()),
-    () -> System.out.println(result.error() + " " + result.message()));
+    () -> System.out.println(result.errorName() + " " + result.message()));
 ```
 </details>
 
@@ -266,10 +266,10 @@ wallet drives both through 22 end-to-end scenarios in CI.
 | | |
 |---|---|
 | Version | 0.1.0. Pre-1.0: the API may still change. |
-| Tested platforms | x86-64 Linux with gcc 11 and clang 14. Other platforms are untested. |
+| Tested platforms | Linux on x86-64 and arm64, macOS on arm64 and x86-64, and Windows on x86-64: CI builds and tests the C library and every native binding on all five on every change. Compilers: gcc and clang on Linux, Apple clang on macOS, MSVC and MinGW-w64 gcc on Windows. |
 | Real-data validation | One sandbox credential, its status list, and a presentation from the iPhone wallet app, December 16, 2026. |
 | Not yet validated on real data | A revoked credential, a suspension list, a presentation from the Android app. |
-| Publishing | Packages are not published to any registry yet. Build from source. |
+| Packages | CI publishes each release from its tag: `@biglup/twdiw-verify` on npm, `twdiw-verify` on PyPI and crates.io, `io.biglup:twdiw-verify` on Maven Central, `Biglup.TwdiwVerify` on NuGet, and the Go module `github.com/Biglup/twdiw-verify`. See [RELEASING.md](RELEASING.md). Each binding can also be built from source, as its README describes. |
 
 ## Documentation
 

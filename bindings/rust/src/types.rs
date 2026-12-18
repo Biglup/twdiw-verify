@@ -295,7 +295,7 @@ impl Presentation {
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Outcome {
     pub(crate) valid: bool,
-    pub(crate) error: String,
+    pub(crate) error_name: String,
     pub(crate) error_code: i32,
     pub(crate) message: String,
     pub(crate) json: String,
@@ -308,7 +308,7 @@ impl Outcome {
         formatter
             .debug_struct(name)
             .field("valid", &self.valid)
-            .field("error", &self.error)
+            .field("error_name", &self.error_name)
             .field("error_code", &self.error_code)
             .finish_non_exhaustive()
     }
@@ -318,8 +318,8 @@ impl Outcome {
     fn fmt_display(&self, name: &str, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "{name} {{ valid: {}, error: {}, error_code: {} }}",
-            self.valid, self.error, self.error_code
+            "{name} {{ valid: {}, error_name: {}, error_code: {} }}",
+            self.valid, self.error_name, self.error_code
         )
     }
 }
@@ -329,7 +329,7 @@ impl Outcome {
 macro_rules! outcome_methods {
     ($result:ident) => {
         /// Writes the type, the validity, the name of the result code and the result code, as
-        /// `CredentialResult { valid: false, error: "TWDIW_ERROR_INVALID_SIGNATURE", error_code: 6, .. }`,
+        /// `CredentialResult { valid: false, error_name: "TWDIW_ERROR_INVALID_SIGNATURE", error_code: 6, .. }`,
         /// and nothing a credential discloses.
         impl fmt::Debug for $result {
             fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -338,7 +338,7 @@ macro_rules! outcome_methods {
         }
 
         /// Writes the type, the validity, the name of the result code and the result code, as
-        /// `CredentialResult { valid: false, error: TWDIW_ERROR_INVALID_SIGNATURE, error_code: 6 }`,
+        /// `CredentialResult { valid: false, error_name: TWDIW_ERROR_INVALID_SIGNATURE, error_code: 6 }`,
         /// and nothing a credential discloses.
         impl fmt::Display for $result {
             fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -355,8 +355,8 @@ macro_rules! outcome_methods {
 
             /// The name of the result code, such as `TWDIW_ERROR_INVALID_SIGNATURE`. It does
             /// not change between versions of the library, so it can be compared.
-            pub fn error(&self) -> &str {
-                &self.outcome.error
+            pub fn error_name(&self) -> &str {
+                &self.outcome.error_name
             }
 
             /// The result code as a number.

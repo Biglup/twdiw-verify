@@ -27,7 +27,7 @@ current stable line also on arm64 Linux, arm64 and x86-64 macOS and x86-64 Windo
 
 ## Installing
 
-From the first release on, the package is on PyPI:
+The package is on PyPI:
 
 ```bash
 pip install twdiw-verify
@@ -41,8 +41,8 @@ release is made.
 
 ## Installing from a checkout
 
-Until the first release, and to try a change, the package is installed from a checkout of the repository, or
-from a source distribution built from one.
+To try a change, the package is installed from a checkout of the repository, or from a source distribution
+built from one.
 
 ```bash
 python3 -m venv .venv

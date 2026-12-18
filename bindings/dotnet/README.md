@@ -35,7 +35,7 @@ x86-64 macOS and x86-64 Windows. See [Tests](#tests) for what was run, and
 
 ## Installing
 
-From the first release on, the package is on nuget.org:
+The package is on nuget.org:
 
 ```bash
 dotnet add package Biglup.TwdiwVerify
@@ -48,8 +48,8 @@ describes how a release is made.
 
 ## Building from a checkout
 
-Until the first release, and to try a change, the package is built from a checkout of the repository. A
-package built this way carries the native library of the platform it was built on only.
+To try a change, the package is built from a checkout of the repository. A package built this way carries the
+native library of the platform it was built on only.
 
 ```bash
 cd bindings/dotnet

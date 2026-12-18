@@ -26,7 +26,7 @@ the current stable release also on arm64 Linux, arm64 and x86-64 macOS and x86-6
 
 ## Installing
 
-From the first release on, the crate is on crates.io:
+The crate is on crates.io:
 
 ```bash
 cargo add twdiw-verify
@@ -37,8 +37,7 @@ checkout does. [RELEASING.md](../../RELEASING.md) describes how a release is mad
 
 ## Using it from a checkout
 
-Until the first release, and to try a change, the crate is used from a checkout of the repository, as a path
-dependency:
+To try a change, the crate is used from a checkout of the repository, as a path dependency:
 
 ```toml
 [dependencies]

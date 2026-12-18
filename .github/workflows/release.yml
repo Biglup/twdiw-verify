@@ -815,7 +815,7 @@ jobs:
           else
             echo "Publishing with trusted publishing."
           fi
-          npm publish npm/*.tgz --provenance --access public --tag latest
+          npm publish ./npm/*.tgz --provenance --access public --tag latest
 
   publish_pypi:
     name: Publish To PyPI

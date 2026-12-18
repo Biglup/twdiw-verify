@@ -35,15 +35,15 @@ path ends in `go`, and it is imported under its own name:
 import twdiwverify "github.com/Biglup/twdiw-verify/bindings/go"
 ```
 
-From the first release on, each version is a tag `v<version>` of the repository, which the release workflow
-also asks the Go module proxy to fetch, so it is on proxy.golang.org and pkg.go.dev:
+Each version is a tag `v<version>` of the repository, which the release workflow also asks the Go module proxy
+to fetch, so it is on proxy.golang.org and pkg.go.dev:
 
 ```bash
 go get github.com/Biglup/twdiw-verify/bindings/go@latest
 ```
 
-Until the first tag, the go tool names a commit of the repository by a pseudo-version, which a branch or a
-commit hash resolves to:
+To try a change that is not in a release yet, name a branch or a commit hash, which the go tool resolves to a
+pseudo-version:
 
 ```bash
 go get github.com/Biglup/twdiw-verify/bindings/go@main

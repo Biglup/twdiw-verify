@@ -26,14 +26,14 @@ A page with a content security policy has to allow WebAssembly, which is what `'
 
 ## Installing
 
-From the first release on, the package is on npm, published from CI with provenance:
+The package is on npm, published from CI with provenance:
 
 ```bash
 npm install @biglup/twdiw-verify
 ```
 
-The package carries the compiled module, so installing it compiles nothing. Until the first release, and to
-try a change, build it from a checkout. [RELEASING.md](../../RELEASING.md) describes how a release is made.
+The package carries the compiled module, so installing it compiles nothing. To try a change, build it from a
+checkout. [RELEASING.md](../../RELEASING.md) describes how a release is made.
 
 ## Building from a checkout
 

@@ -31,7 +31,7 @@ Linux, arm64 and x86-64 macOS and x86-64 Windows. See [Tests](#tests) for what w
 
 ## Installing
 
-From the first release on, the jar is on Maven Central, signed, with its sources and its documentation:
+The jar is on Maven Central, signed, with its sources and its documentation:
 
 ```xml
 <dependency>
@@ -50,10 +50,9 @@ a release is made.
 
 ## Building from a checkout
 
-Until the first release, and to try a change, the jar is built from a checkout of the repository, or from a
-source bundle made from one. A normal build publishes nothing: the deploy plugin is switched off, no Maven
-build uploads anything, and the profile that signs the jars and bundles them for Maven Central is used by the
-release workflow only.
+To try a change, the jar is built from a checkout of the repository, or from a source bundle made from one. A
+normal build publishes nothing: the deploy plugin is switched off, no Maven build uploads anything, and the
+profile that signs the jars and bundles them for Maven Central is used by the release workflow only.
 
 ```bash
 cd bindings/java

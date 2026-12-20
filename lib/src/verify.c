@@ -1167,8 +1167,8 @@ read_presentation(
  *
  * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_DECODING if an element is not a
  *         string, \ref TWDIW_ERROR_HOLDER_MISMATCH if a credential is bound to another key than
- *         \p holder_key, or the code \ref twdiw_credential_verify documents for a credential
- *         that fails.
+ *         \p holder_key or its \c sub is not the same text as that of the first credential, or
+ *         the code \ref twdiw_credential_verify documents for a credential that fails.
  */
 static twdiw_error_t
 verify_credentials(
@@ -1227,6 +1227,11 @@ verify_credentials(
     }
 
     if (!are_keys_equal(credentials[i].holder_public_key, holder_key))
+    {
+      return TWDIW_ERROR_HOLDER_MISMATCH;
+    }
+
+    if (!are_equal(credentials[i].subject.text, credentials[i].subject.length, credentials[0].subject.text, credentials[0].subject.length))
     {
       return TWDIW_ERROR_HOLDER_MISMATCH;
     }
@@ -1317,8 +1322,6 @@ verify_presentation(
     return signature_result;
   }
 
-  presentation->holder = holder;
-
   copy_key(holder_key, presentation->holder_public_key);
 
   const twdiw_error_t type_result = check_type(
@@ -1393,6 +1396,7 @@ verify_presentation(
     return TWDIW_ERROR_NONCE_MISMATCH;
   }
 
+  presentation->holder           = credentials[0].subject;
   presentation->credentials      = credentials;
   presentation->credential_count = credential_count;
 

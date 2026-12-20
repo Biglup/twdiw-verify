@@ -112,7 +112,8 @@ typedef enum
 
   /**
    * \brief The key that signed a presentation is not the holder key its credentials are bound
-   *        to, or a credential names its holder by two different keys.
+   *        to, a credential names its holder by two different keys, or two credentials of a
+   *        presentation name their holder by different identifiers.
    */
   TWDIW_ERROR_HOLDER_MISMATCH = 11,
 

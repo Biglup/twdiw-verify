@@ -176,6 +176,12 @@ Nothing from a text the library refused is handed out. What was verified is plai
 - A `Presentation` has `holder`, `audience`, `nonce`, `id`, `notBefore`, `expiresAt`, `holderPublicKey` and
   `credentials`, an array of credentials with the members above.
 
+**Holder.** `holder` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`holderPublicKey`, which is the stable identity of the holder key.
+
 The types are exported: `CredentialResult`, `PresentationResult`, `StatusListResult` and the ones they are
 made of. The result classes are exported as types only: a result is made by the binding, and it is
 frozen. So is what `credential()` and `presentation()` give, down to each credential, claim and parsed `value`:

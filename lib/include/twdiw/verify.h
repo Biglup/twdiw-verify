@@ -289,8 +289,9 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *         options.
  * \retval TWDIW_ERROR_EXPIRED The current time is at or after \c exp, with the allowance of the
  *         options.
- * \retval TWDIW_ERROR_HOLDER_MISMATCH \c iss carries another key than \c sub, or a credential is
- *         bound to another key than the one that signed the presentation.
+ * \retval TWDIW_ERROR_HOLDER_MISMATCH \c iss carries another key than \c sub, a credential is
+ *         bound to another key than the one that signed the presentation, or two credentials
+ *         name their holder by different \c sub texts.
  * \retval TWDIW_ERROR_AUDIENCE_MISMATCH \c aud is not the expected audience.
  * \retval TWDIW_ERROR_NONCE_MISMATCH \c nonce is not the expected nonce.
  *
@@ -317,9 +318,10 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *          -# \c vp is an object, and \c vp.verifiableCredential is a nonempty array of no more
  *             elements than \p credentials can hold.
  *          -# Each credential, in the order of the presentation, is a string that passes every
- *             check of \ref twdiw_credential_verify, its issuer signature first, and is bound to
- *             the holder key by its \c cnf.jwk. An element is checked to be a string only after
- *             the credentials before it are verified.
+ *             check of \ref twdiw_credential_verify, its issuer signature first, is bound to
+ *             the holder key by its \c cnf.jwk, and has the same \c sub as the first credential,
+ *             byte for byte. An element is checked to be a string only after the credentials
+ *             before it are verified.
  *          -# \c aud equals the expected audience, byte for byte, unless the options skip the
  *             check.
  *          -# \c nonce equals the expected nonce, byte for byte, unless the options skip the
@@ -327,6 +329,13 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *
  * \remarks Key source: the key that verifies the presentation is the one its \c sub identifier
  *          carries. The \c jwk member of the header is not read.
+ *
+ * \remarks Holder identity: the \c holder of the result is the \c sub of the credentials, which
+ *          the issuer signed, and not the \c sub of the presentation, which the wallet writes.
+ *          The \c sub and \c iss of the presentation are compared with the credentials by the
+ *          key they carry, not by their text, so the same key can be written in more than one
+ *          way there. \c holder_public_key is the stable identity of the holder key: use it, not
+ *          an identifier, to recognize the same holder across presentations.
  *
  * \remarks Presentations without a request: the wallet can also make a presentation with no
  *          request from a verifier, which it uses to hand a credential over NFC. Such a

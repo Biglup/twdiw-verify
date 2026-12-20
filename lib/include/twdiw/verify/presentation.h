@@ -62,8 +62,10 @@ extern "C" {
 typedef struct
 {
     /**
-     * \brief Identifier of the holder, from \c sub. The signature of the presentation was
-     *        verified with the key this identifier carries.
+     * \brief Identifier of the holder, from the \c sub of the credentials, which the issuer
+     *        signed. Every credential of the presentation has this same \c sub. It carries
+     *        the key that signed the presentation, but the presentation may write that key in
+     *        another way in its own \c sub.
      */
     twdiw_slice_t holder;
 
@@ -105,7 +107,8 @@ typedef struct
 
     /**
      * \brief Key that signed the presentation and that every credential is bound to: X then Y,
-     *        32 bytes each, big endian.
+     *        32 bytes each, big endian. It is the stable identity of the holder key: an
+     *        identifier can write one key in more than one way, the key itself has one value.
      */
     byte_t holder_public_key[TWDIW_ES256_PUBLIC_KEY_SIZE];
 } twdiw_presentation_t;

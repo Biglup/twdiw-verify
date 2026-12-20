@@ -309,6 +309,12 @@ nothing from a text the library refused is handed out. When `Valid` is true they
 - A `Presentation` has `Holder`, `Audience`, `Nonce`, `Id`, `NotBefore`, `ExpiresAt`, `HolderPublicKey` and
   `Credentials`, a list of credentials with the members above.
 
+**Holder.** `Holder` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`HolderPublicKey`, which is the stable identity of the holder key.
+
 No list can be changed. The classes do not override `Equals` or `GetHashCode`.
 
 Every binding calls the name of the result code `errorName`, in the case of its language, and here it is the

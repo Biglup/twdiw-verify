@@ -210,6 +210,12 @@ Nothing from a text the library refused is handed out. What was verified is plai
 - A `Presentation` has `holder`, `audience`, `nonce`, `id`, `not_before`, `expires_at`, `holder_public_key`
   and `credentials`, a tuple of credentials with the fields above.
 
+**Holder.** `holder` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`holder_public_key`, which is the stable identity of the holder key.
+
 The types are exported, and a type checker knows the credential is there once what `credential()` gave was
 compared with `None`. Sequences are tuples.
 

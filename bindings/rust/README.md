@@ -274,6 +274,12 @@ nothing from a text the library refused is handed out. When `valid()` is true th
 - A `Presentation` has `holder()`, `audience()`, `nonce()`, `id()`, `not_before()`, `expires_at()`,
   `holder_public_key()` and `credentials()`, a slice of credentials with the methods above.
 
+**Holder.** `holder()` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`holder_public_key()`, which is the stable identity of the holder key.
+
 `credential()` and `presentation()` lend what was verified. `into_credential()` and `into_presentation()`
 take it out of the result instead, as an `Option<Credential>` and an `Option<Presentation>`, so a caller that
 keeps the verified data does not clone it. The rest of the result, the document included, is dropped with

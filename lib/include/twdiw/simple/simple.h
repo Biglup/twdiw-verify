@@ -426,9 +426,13 @@ TWDIW_EXPORT size_t twdiw_simple_presentation_get_json_size(size_t length);
  *
  * \remarks Document format: when \c valid is \c true, the members of \ref twdiw_presentation_t
  *          follow the first four:
- *          - \c holder, \c audience, \c nonce and \c id: strings.
+ *          - \c holder, \c audience, \c nonce and \c id: strings. \c holder is the \c sub
+ *            the issuer signed into the credentials, which all of them share, not the \c sub
+ *            the wallet wrote into the presentation.
  *          - \c not_before and \c expires_at: numbers, in seconds since the Unix epoch.
- *          - \c holder_public_key: a string of 128 lowercase hexadecimal digits, X then Y.
+ *          - \c holder_public_key: a string of 128 lowercase hexadecimal digits, X then Y. It
+ *            is the stable identity of the holder key: one key can be written as more than one
+ *            identifier, but it has one \c holder_public_key.
  *          - \c credentials: an array of objects, one for each credential in the order of the
  *            presentation. Each holds the members \ref twdiw_simple_credential_verify writes
  *            after its first four, from \c issuer to \c claims.

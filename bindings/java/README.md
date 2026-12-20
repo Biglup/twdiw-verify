@@ -356,6 +356,12 @@ says:
 - A `Presentation` has `holder()`, `audience()`, `nonce()`, `id()`, `notBefore()`, `expiresAt()`,
   `holderPublicKey()` and `credentials()`, a list of credentials with the methods above.
 
+**Holder.** `holder()` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`holderPublicKey()`, which is the stable identity of the holder key.
+
 No method returns null, and no list can be changed. Two results are equal only when they are the same object:
 `equals` and `hashCode` of a result go by identity and are final. The other classes do not override them.
 

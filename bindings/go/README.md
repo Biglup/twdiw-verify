@@ -243,6 +243,12 @@ the text says, as plain structs with exported fields:
 - A `Presentation` has `Holder`, `Audience`, `Nonce`, `ID`, `NotBefore`, `ExpiresAt`, `HolderPublicKey` and
   `Credentials`, a slice of credentials with the fields above.
 
+**Holder.** `Holder` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`HolderPublicKey`, which is the stable identity of the holder key.
+
 Every call of `Credential()` or `Presentation()` gives the same pointer, to the data the result holds, so do
 not change what it points to while the result is shared.
 

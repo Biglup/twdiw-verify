@@ -122,14 +122,18 @@ class Presentation:
     PresentationResult.
 
     Attributes:
-        holder: The identifier of the holder that signed the presentation.
+        holder: The identifier of the holder: the sub the issuer signed into the credentials,
+            which all of them share. The presentation may write the same key in another way in
+            its own sub.
         audience: The audience the presentation was made for.
         nonce: The nonce the presentation carries.
         id: The identifier of the presentation.
         not_before: The time the presentation becomes valid, in seconds since the Unix epoch.
         expires_at: The time the presentation expires, in seconds since the Unix epoch.
-        holder_public_key: The public key of the holder: 128 lowercase hexadecimal digits, X
-            then Y.
+        holder_public_key: The key that signed the presentation and that every credential is
+            bound to: 128 lowercase hexadecimal digits, X then Y. It is the stable identity of
+            the holder key: one key can be written as more than one identifier, but it has one
+            holder_public_key.
         credentials: The credentials the presentation carries, in its order. Each of them was
             verified.
     """

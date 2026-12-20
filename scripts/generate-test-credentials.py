@@ -442,6 +442,9 @@ OTHER_JWK = jwk_of(TEST_ONLY_OTHER_PRIVATE_KEY)
 ISSUER_DID = did_of(compact(ISSUER_JWK))
 HOLDER_DID = did_of(compact(HOLDER_JWK))
 OTHER_DID = did_of(compact(OTHER_JWK))
+SPACED_HOLDER_DID = did_of(json.dumps(HOLDER_JWK))
+REORDERED_HOLDER_DID = did_of(compact({"y": HOLDER_JWK["y"], "x": HOLDER_JWK["x"], "crv": "P-256", "kty": "EC"}))
+HOLDER_WITH_KID_DID = did_of(compact({"kid": "key-1", **HOLDER_JWK}))
 
 CLAIMS = [("name", "王小明"), ("memberId", "A000000001"), ("level", "gold")]
 
@@ -633,6 +636,11 @@ def holder_as(jwk, cnf=None):
     return both(setter(["sub"], did_of(compact(jwk))), setter(["cnf", "jwk"], jwk if cnf is None else cnf))
 
 
+def signed_as(did):
+    """Returns an edit that names the signer of a presentation by an identifier, in sub and in iss."""
+    return both(setter(["sub"], did), setter(["iss"], did))
+
+
 def escape_slashes(text):
     """Writes every solidus of a JSON text as an escape sequence."""
     return text.replace("/", "\\/")
@@ -753,7 +761,8 @@ def presentation_fixtures():
     other_holder = credential(holder_as(OTHER_JWK), disclosed=DISCLOSURES[:1], tail="~")
     expired = credential(setter(["exp"], NOW - 1), disclosed=DISCLOSURES[:1], tail="~")
     forged = credential(key=TEST_ONLY_OTHER_PRIVATE_KEY, disclosed=DISCLOSURES[:1], tail="~")
-    thief = both(setter(["sub"], OTHER_DID), setter(["iss"], OTHER_DID))
+    thief = signed_as(OTHER_DID)
+    reordered = credential(both(setter(["sub"], REORDERED_HOLDER_DID), setter(["cnf", "jwk"], HOLDER_JWK)), disclosed=DISCLOSURES[:1], tail="~")
 
     return [
         ("one credential", presentation(), 1, "TWDIW_SUCCESS"),
@@ -765,6 +774,10 @@ def presentation_fixtures():
         ("header without the holder key", presentation(edit_header=remover(["jwk"])), 1, "TWDIW_SUCCESS"),
         ("header with another key than the holder's", presentation(edit_header=setter(["jwk"], OTHER_JWK)), 1, "TWDIW_SUCCESS"),
         ("holder identifier with Android coordinates", presentation([credential(holder_as(android_jwk_of(TEST_ONLY_HOLDER_PRIVATE_KEY)), tail="~")]), 1, "TWDIW_SUCCESS"),
+        ("sub and iss write the holder key with white space", presentation(edit=signed_as(SPACED_HOLDER_DID)), 1, "TWDIW_SUCCESS"),
+        ("sub and iss write the members of the holder key in another order", presentation(edit=signed_as(REORDERED_HOLDER_DID)), 1, "TWDIW_SUCCESS"),
+        ("sub and iss write the holder key with a key id", presentation(edit=signed_as(HOLDER_WITH_KID_DID)), 1, "TWDIW_SUCCESS"),
+        ("second credential names the holder key by another identifier", presentation([presented(), reordered]), 2, "TWDIW_ERROR_HOLDER_MISMATCH"),
         ("signed by a key other than the holder's", presentation(key=TEST_ONLY_OTHER_PRIVATE_KEY), 1, "TWDIW_ERROR_INVALID_SIGNATURE"),
         ("another wallet presents the holder's credential", presentation(edit=thief, key=TEST_ONLY_OTHER_PRIVATE_KEY), 1, "TWDIW_ERROR_HOLDER_MISMATCH"),
         ("second credential belongs to another holder", presentation([presented(), other_holder]), 2, "TWDIW_ERROR_HOLDER_MISMATCH"),
@@ -1592,7 +1605,8 @@ def test_data():
     nfc = both(setter(["aud"], HOLDER_DID), setter(["nonce"], NFC_NONCE))
     other_holder = credential(holder_as(OTHER_JWK), disclosed=DISCLOSURES[:1], tail="~")
     expired = credential(setter(["exp"], NOW - 1), disclosed=DISCLOSURES[:1], tail="~")
-    thief = both(setter(["sub"], OTHER_DID), setter(["iss"], OTHER_DID))
+    thief = signed_as(OTHER_DID)
+    reordered = credential(both(setter(["sub"], REORDERED_HOLDER_DID), setter(["cnf", "jwk"], HOLDER_JWK)), disclosed=DISCLOSURES[:1], tail="~")
     key_binding = jwt({"typ": "kb+jwt", "alg": "ES256"}, {"nonce": NONCE}, TEST_ONLY_HOLDER_PRIVATE_KEY)
     far_future = credential(period(FAR_NOT_BEFORE, FAR_EXPIRES_AT))
     far_future_presented = credential(period(FAR_NOT_BEFORE, FAR_EXPIRES_AT), disclosed=DISCLOSURES[:1], tail="~")
@@ -1735,6 +1749,10 @@ def test_data():
     add_presentation("nfc_transfer_audience_check_skipped", "presentation-nfc.txt", presentation(edit=nfc), "TWDIW_ERROR_NONCE_MISMATCH", audience=None)
     add_presentation("nfc_transfer_both_checks_skipped", "presentation-nfc.txt", presentation(edit=nfc), "TWDIW_SUCCESS", audience=None, nonce=None)
     add_presentation("holder_mismatch", "presentation-holder-mismatch.txt", presentation([presented(), other_holder]), "TWDIW_ERROR_HOLDER_MISMATCH")
+    add_presentation("holder_key_written_with_white_space", "presentation-holder-white-space.txt", presentation(edit=signed_as(SPACED_HOLDER_DID)), "TWDIW_SUCCESS")
+    add_presentation("holder_key_members_in_another_order", "presentation-holder-reordered.txt", presentation(edit=signed_as(REORDERED_HOLDER_DID)), "TWDIW_SUCCESS")
+    add_presentation("holder_key_with_a_key_id", "presentation-holder-key-id.txt", presentation(edit=signed_as(HOLDER_WITH_KID_DID)), "TWDIW_SUCCESS")
+    add_presentation("holder_named_by_two_identifiers", "presentation-holder-two-identifiers.txt", presentation([presented(), reordered]), "TWDIW_ERROR_HOLDER_MISMATCH")
     add_presentation("by_another_wallet", "presentation-another-wallet.txt", presentation(edit=thief, key=TEST_ONLY_OTHER_PRIVATE_KEY), "TWDIW_ERROR_HOLDER_MISMATCH")
     add_presentation("signed_by_another_key", "presentation-forged.txt", presentation(key=TEST_ONLY_OTHER_PRIVATE_KEY), "TWDIW_ERROR_INVALID_SIGNATURE")
     add_presentation("payload_changed", "presentation-tampered.txt", retargeted(presentation()), "TWDIW_ERROR_INVALID_SIGNATURE", nonce=NONCE + "x")

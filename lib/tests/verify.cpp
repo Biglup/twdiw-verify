@@ -1202,6 +1202,61 @@ TEST(twdiw_presentation_verify, returnsAResultThatDoesNotPointIntoThePresentatio
   EXPECT_EQ(std::string(credentials[1].disclosures[0].text, credentials[1].disclosures[0].text_length), first_disclosure);
 }
 
+TEST(twdiw_presentation_verify, returnsTheHolderTheIssuerSignedHoweverThePresentationWritesTheKey)
+{
+  const twdiw_presentation_options_t options = request_options();
+  Workspace                          workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+  twdiw_credential_t                 credentials[CREDENTIAL_CAPACITY];
+  twdiw_presentation_t               presentation;
+
+  for (const char* comment: { "sub and iss write the holder key with white space", "sub and iss write the members of the holder key in another order", "sub and iss write the holder key with a key id" })
+  {
+    SCOPED_TRACE(comment);
+
+    const std::string text = presentation_fixture(comment);
+
+    ASSERT_EQ(
+      twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+      TWDIW_SUCCESS);
+
+    EXPECT_EQ(text_of(presentation.holder), FIXTURE_HOLDER_DID);
+    EXPECT_EQ(text_of(presentation.holder), text_of(credentials[0].subject));
+    expect_holder_key(presentation.holder_public_key);
+  }
+}
+
+TEST(twdiw_presentation_verify, returnsTheHolderOfTheCredentialWhenItWritesTheKeyInAnotherWayThanThePresentation)
+{
+  const twdiw_presentation_options_t options = request_options();
+  const std::string                  text    = presentation_fixture("holder identifier with Android coordinates");
+  Workspace                          workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+  twdiw_credential_t                 credentials[CREDENTIAL_CAPACITY];
+  twdiw_presentation_t               presentation;
+
+  ASSERT_EQ(
+    twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+    TWDIW_SUCCESS);
+
+  EXPECT_NE(text_of(presentation.holder), FIXTURE_HOLDER_DID);
+  EXPECT_EQ(text_of(presentation.holder), text_of(credentials[0].subject));
+  expect_holder_key(presentation.holder_public_key);
+}
+
+TEST(twdiw_presentation_verify, rejectsCredentialsThatNameTheHolderByDifferentIdentifiers)
+{
+  const twdiw_presentation_options_t options = request_options();
+  const std::string                  text    = presentation_fixture("second credential names the holder key by another identifier");
+  Workspace                          workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+  twdiw_credential_t                 credentials[CREDENTIAL_CAPACITY];
+  twdiw_presentation_t               presentation;
+
+  EXPECT_EQ(
+    twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+    TWDIW_ERROR_HOLDER_MISMATCH);
+
+  expect_empty(presentation);
+}
+
 TEST(twdiw_presentation_verify, reportsAnIdentifierItCannotReadWithTheCodeOfTheIdentifier)
 {
   EXPECT_EQ(verify_presentation(presentation_fixture("sub is a did:web")), TWDIW_ERROR_UNSUPPORTED);

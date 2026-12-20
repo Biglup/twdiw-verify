@@ -278,8 +278,8 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *         presentation carries more credentials than \p credentials can hold.
  * \retval TWDIW_ERROR_DECODING The text is not a JWS; a part is not valid base64url or not valid
  *         JSON; a claim checked below is missing, repeated, empty or of the wrong type; \c sub
- *         or \c iss is not written as an identifier or its key does not decode; or \c exp is not
- *         after \c nbf.
+ *         or \c iss is not written as an identifier or its key does not decode; \c exp is not
+ *         after \c nbf; or two credentials have the same issuer-signed header and payload.
  * \retval TWDIW_ERROR_UNSUPPORTED \c sub or \c iss is an identifier of another method or with
  *         another kind of key than the wallet uses; the header exceeds the limits of
  *         \ref twdiw_jws_verify_es256, has a \c crit member, or announces no algorithm or one
@@ -318,10 +318,14 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *          -# \c vp is an object, and \c vp.verifiableCredential is a nonempty array of no more
  *             elements than \p credentials can hold.
  *          -# Each credential, in the order of the presentation, is a string that passes every
- *             check of \ref twdiw_credential_verify, its issuer signature first, is bound to
- *             the holder key by its \c cnf.jwk, and has the same \c sub as the first credential,
- *             byte for byte. An element is checked to be a string only after the credentials
- *             before it are verified.
+ *             check of \ref twdiw_credential_verify, its issuer signature first, does not
+ *             have the same issuer-signed header and payload as a credential before it, is
+ *             bound to the holder key by its \c cnf.jwk, and has the same \c sub as the first
+ *             credential, byte for byte. Two credentials with the same header and payload are
+ *             refused with \ref TWDIW_ERROR_DECODING whatever their disclosures or the encoding
+ *             of their signature, and they are compared after escape sequences are decoded. An
+ *             element is checked to be a string only after the credentials before it are
+ *             verified.
  *          -# \c aud equals the expected audience, byte for byte, unless the options skip the
  *             check.
  *          -# \c nonce equals the expected nonce, byte for byte, unless the options skip the

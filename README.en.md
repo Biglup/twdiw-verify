@@ -91,7 +91,7 @@ Integration patterns and a checklist of what your application must still do:
 | Validity period, with a clock skew you choose | Supplying the current time |
 | Every disclosed claim matches a digest the issuer signed | Which claims your use case requires |
 | Holder binding: the presentation is signed by the credential's holder key | Generating and storing the nonce |
-| One holder per presentation: every credential has the same `sub`, which is returned as the holder | Recognizing a returning holder by the holder key (`holderPublicKey`), not by the `did:key` text |
+| One holder per presentation: every credential has the same `sub`, which is returned as the holder, and no two credentials have the same issuer-signed header and payload, whatever their disclosures or signature encoding | Recognizing a returning holder by the holder key (`holderPublicKey`), not by the `did:key` text |
 | Audience and nonce of the presentation | Fetching status lists and the key they are signed with |
 | Revocation and suspension, against a status list you supply | Trusting the status list key |
 | | The credential schema |

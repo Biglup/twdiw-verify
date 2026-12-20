@@ -542,6 +542,41 @@ def presented(count=1):
     return credential(disclosed=DISCLOSURES[:count], tail="~")
 
 
+def numbered(number, count=1):
+    """Returns a presented credential whose jti ends in a number, so that it is another credential than the one presented() gives."""
+    return credential(setter(["jti"], ISSUER_BASE + "api/credential/00000000-0000-4000-8000-%012d" % number), disclosed=DISCLOSURES[:count], tail="~")
+
+
+def padded(spaces):
+    """Returns a presented credential whose payload ends in white space, which changes the text the issuer signed but none of its claims."""
+    return credential(rewrite=lambda text: text + " " * spaces, disclosed=DISCLOSURES[:1], tail="~")
+
+
+def high_s(text):
+    """Writes the issuer signature of a credential as R and N - S, the other encoding that verifies under the same key."""
+    signed, separator, rest = text.partition("~")
+    head, _, signature = signed.rpartition(".")
+    raw = decode(signature)
+    s = N - int.from_bytes(raw[32:], "big")
+
+    return head + "." + encode(raw[:32] + s.to_bytes(32, "big")) + separator + rest
+
+
+def escape_credential(position):
+    """Returns a rewrite that writes the first character of the credential at a position of the list as an escape sequence."""
+
+    def rewrite(text):
+        """Escapes the character in the JSON text of a presentation payload."""
+        start = text.index('"verifiableCredential":[') + len('"verifiableCredential":[')
+
+        for _ in range(position):
+            start = text.index('","', start) + 2
+
+        return text[: start + 1] + "\\u%04x" % ord(text[start + 1]) + text[start + 2 :]
+
+    return rewrite
+
+
 def presentation_header():
     """Returns the JOSE header of a presentation."""
     return {"typ": "JWT", "alg": "ES256", "jwk": copy.deepcopy(HOLDER_JWK)}
@@ -766,7 +801,7 @@ def presentation_fixtures():
 
     return [
         ("one credential", presentation(), 1, "TWDIW_SUCCESS"),
-        ("two credentials", presentation([presented(1), presented(3)]), 2, "TWDIW_SUCCESS"),
+        ("two credentials", presentation([presented(1), numbered(2, 3)]), 2, "TWDIW_SUCCESS"),
         ("credential as issued, without a final tilde", presentation([credential()]), 1, "TWDIW_SUCCESS"),
         ("aud is an array of one string", presentation(edit=setter(["aud"], [AUDIENCE])), 1, "TWDIW_SUCCESS"),
         ("every solidus written as an escape sequence", presentation(rewrite=escape_slashes), 1, "TWDIW_SUCCESS"),
@@ -781,6 +816,16 @@ def presentation_fixtures():
         ("signed by a key other than the holder's", presentation(key=TEST_ONLY_OTHER_PRIVATE_KEY), 1, "TWDIW_ERROR_INVALID_SIGNATURE"),
         ("another wallet presents the holder's credential", presentation(edit=thief, key=TEST_ONLY_OTHER_PRIVATE_KEY), 1, "TWDIW_ERROR_HOLDER_MISMATCH"),
         ("second credential belongs to another holder", presentation([presented(), other_holder]), 2, "TWDIW_ERROR_HOLDER_MISMATCH"),
+        ("the same credential twice", presentation([presented(), presented()]), 2, "TWDIW_ERROR_DECODING"),
+        ("the same credential twice with other disclosures", presentation([presented(1), presented(3)]), 2, "TWDIW_ERROR_DECODING"),
+        ("the same credential twice with its disclosures in another order", presentation([presented(2), credential(disclosed=DISCLOSURES[1::-1], tail="~")]), 2, "TWDIW_ERROR_DECODING"),
+        ("the same credential twice with the other encoding of its signature", presentation([presented(), high_s(presented())]), 2, "TWDIW_ERROR_DECODING"),
+        ("the same credential first and third", presentation([presented(), numbered(2), presented()]), 3, "TWDIW_ERROR_DECODING"),
+        ("the same credential second and third", presentation([presented(), numbered(2), numbered(2)]), 3, "TWDIW_ERROR_DECODING"),
+        ("the same credential twice, the second with an escape sequence", presentation([presented(), presented()], rewrite=escape_credential(1)), 2, "TWDIW_ERROR_DECODING"),
+        ("the same credential twice, the first with an escape sequence", presentation([presented(), presented()], rewrite=escape_credential(0)), 2, "TWDIW_ERROR_DECODING"),
+        ("two credentials, the second with an escape sequence", presentation([presented(), numbered(2)], rewrite=escape_credential(1)), 2, "TWDIW_SUCCESS"),
+        ("two credentials, the encoded payload of one the start of that of the other", presentation([padded(4), padded(1)]), 2, "TWDIW_SUCCESS"),
         ("iss names another key than sub", presentation(edit=setter(["iss"], OTHER_DID)), 1, "TWDIW_ERROR_HOLDER_MISMATCH"),
         ("iss is not an identifier", presentation(edit=setter(["iss"], "wallet")), 1, "TWDIW_ERROR_DECODING"),
         ("iss missing", presentation(edit=remover(["iss"])), 1, "TWDIW_ERROR_DECODING"),
@@ -1735,9 +1780,9 @@ def test_data():
     add_credential("is_not_a_credential", "not-a-jws.txt", "This is not a credential.", "TWDIW_ERROR_DECODING")
 
     add_presentation("valid", "presentation.txt", presentation(), "TWDIW_SUCCESS")
-    add_presentation("two_credentials", "presentation-two-credentials.txt", presentation([presented(1), presented(3)]), "TWDIW_SUCCESS")
-    add_presentation("most_credentials", "presentation-sixteen-credentials.txt", presentation([presented(index % 4) for index in range(16)]), "TWDIW_SUCCESS")
-    add_presentation("too_many_credentials", "presentation-seventeen-credentials.txt", presentation([presented(0)] * 17), "TWDIW_ERROR_UNSUPPORTED")
+    add_presentation("two_credentials", "presentation-two-credentials.txt", presentation([presented(1), numbered(2, 3)]), "TWDIW_SUCCESS")
+    add_presentation("most_credentials", "presentation-sixteen-credentials.txt", presentation([numbered(index + 2, index % 4) for index in range(16)]), "TWDIW_SUCCESS")
+    add_presentation("too_many_credentials", "presentation-seventeen-credentials.txt", presentation([numbered(index + 2, 0) for index in range(17)]), "TWDIW_ERROR_UNSUPPORTED")
     add_presentation("claim_values", "presentation-claim-values.txt", presentation([claim_values()]), "TWDIW_SUCCESS")
     add_presentation("escape_sequences", "presentation-escape-sequences.txt", presentation(rewrite=escape_colons_and_tildes), "TWDIW_SUCCESS")
     add_presentation("audience_in_an_array", "presentation-audience-array.txt", presentation(edit=setter(["aud"], [AUDIENCE])), "TWDIW_SUCCESS")
@@ -1749,6 +1794,15 @@ def test_data():
     add_presentation("nfc_transfer_audience_check_skipped", "presentation-nfc.txt", presentation(edit=nfc), "TWDIW_ERROR_NONCE_MISMATCH", audience=None)
     add_presentation("nfc_transfer_both_checks_skipped", "presentation-nfc.txt", presentation(edit=nfc), "TWDIW_SUCCESS", audience=None, nonce=None)
     add_presentation("holder_mismatch", "presentation-holder-mismatch.txt", presentation([presented(), other_holder]), "TWDIW_ERROR_HOLDER_MISMATCH")
+    add_presentation("same_credential_twice", "presentation-same-credential-twice.txt", presentation([presented(), presented()]), "TWDIW_ERROR_DECODING")
+    add_presentation("same_credential_with_other_disclosures", "presentation-same-credential-other-disclosures.txt", presentation([presented(1), presented(3)]), "TWDIW_ERROR_DECODING")
+    add_presentation("same_credential_with_disclosures_reordered", "presentation-same-credential-disclosures-reordered.txt", presentation([presented(2), credential(disclosed=DISCLOSURES[1::-1], tail="~")]), "TWDIW_ERROR_DECODING")
+    add_presentation("same_credential_with_other_signature_encoding", "presentation-same-credential-high-s.txt", presentation([presented(), high_s(presented())]), "TWDIW_ERROR_DECODING")
+    add_presentation("same_credential_first_and_third", "presentation-same-credential-first-and-third.txt", presentation([presented(), numbered(2), presented()]), "TWDIW_ERROR_DECODING")
+    add_presentation("same_credential_second_and_third", "presentation-same-credential-second-and-third.txt", presentation([presented(), numbered(2), numbered(2)]), "TWDIW_ERROR_DECODING")
+    add_presentation("same_credential_with_an_escape_sequence", "presentation-same-credential-escaped.txt", presentation([presented(), presented()], rewrite=escape_credential(0)), "TWDIW_ERROR_DECODING")
+    add_presentation("two_credentials_with_an_escape_sequence", "presentation-two-credentials-escaped.txt", presentation([presented(), numbered(2)], rewrite=escape_credential(1)), "TWDIW_SUCCESS")
+    add_presentation("two_credentials_with_payloads_that_share_a_start", "presentation-two-credentials-shared-start.txt", presentation([padded(4), padded(1)]), "TWDIW_SUCCESS")
     add_presentation("holder_key_written_with_white_space", "presentation-holder-white-space.txt", presentation(edit=signed_as(SPACED_HOLDER_DID)), "TWDIW_SUCCESS")
     add_presentation("holder_key_members_in_another_order", "presentation-holder-reordered.txt", presentation(edit=signed_as(REORDERED_HOLDER_DID)), "TWDIW_SUCCESS")
     add_presentation("holder_key_with_a_key_id", "presentation-holder-key-id.txt", presentation(edit=signed_as(HOLDER_WITH_KID_DID)), "TWDIW_SUCCESS")

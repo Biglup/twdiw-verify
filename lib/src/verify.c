@@ -926,6 +926,9 @@ read_credential(
  *             unspecified.
  * \param[out] text_used Receives the number of characters of the text storage the credential
  *             keeps. The disclosures it keeps are its \c claim_count.
+ * \param[out] signed_length Receives the number of characters of the part of \p text its
+ *             issuer signed: the header, the period and the payload of its JWT. The character
+ *             that follows it is the period before the signature.
  *
  * \return \ref TWDIW_SUCCESS only if every check of \ref twdiw_credential_verify passes,
  *         otherwise the code it documents for the check that failed.
@@ -938,7 +941,8 @@ verify_credential(
   const uint32_t                  clock_skew,
   const twdiw_verify_workspace_t* workspace,
   twdiw_credential_t*             credential,
-  size_t*                         text_used)
+  size_t*                         text_used,
+  size_t*                         signed_length)
 {
   char* const                      work        = workspace->text;
   twdiw_json_token_t* const        tokens      = workspace->tokens;
@@ -1024,6 +1028,7 @@ verify_credential(
   credential->disclosures = sd_jwt.disclosures;
   credential->claim_count = sd_jwt.disclosure_count;
   *text_used              = text_size;
+  *signed_length          = sd_jwt.jws.signing_input_length;
 
   return TWDIW_SUCCESS;
 }
@@ -1166,7 +1171,8 @@ read_presentation(
  * \param[out] credentials Receives what each credential says.
  *
  * \return \ref TWDIW_SUCCESS on success. \ref TWDIW_ERROR_DECODING if an element is not a
- *         string, \ref TWDIW_ERROR_HOLDER_MISMATCH if a credential is bound to another key than
+ *         string or has the same issuer-signed header and payload as a credential before it,
+ *         \ref TWDIW_ERROR_HOLDER_MISMATCH if a credential is bound to another key than
  *         \p holder_key or its \c sub is not the same text as that of the first credential, or
  *         the code \ref twdiw_credential_verify documents for a credential that fails.
  */
@@ -1216,14 +1222,34 @@ verify_credentials(
       part.disclosures = &disclosures[disclosures_used];
     }
 
-    size_t part_used = 0U;
+    size_t part_used     = 0U;
+    size_t signed_length = 0U;
 
-    const twdiw_error_t result =
-      verify_credential(item.text, item.length, now, options->credential.clock_skew, &part, &credentials[i], &part_used);
+    const twdiw_error_t result = verify_credential(
+      item.text,
+      item.length,
+      now,
+      options->credential.clock_skew,
+      &part,
+      &credentials[i],
+      &part_used,
+      &signed_length);
 
     if (result != TWDIW_SUCCESS)
     {
       return result;
+    }
+
+    size_t earlier = list + 1U;
+
+    for (size_t j = 0U; j < i; ++j)
+    {
+      if (twdiw_json_string_starts_with(json, earlier, item.text, signed_length + 1U))
+      {
+        return TWDIW_ERROR_DECODING;
+      }
+
+      earlier = json->tokens[earlier].next;
     }
 
     if (!are_keys_equal(credentials[i].holder_public_key, holder_key))
@@ -1434,10 +1460,12 @@ twdiw_credential_verify(
     return TWDIW_ERROR_INVALID_ARGUMENT;
   }
 
-  const uint32_t clock_skew = (options == NULL) ? 0U : options->clock_skew;
-  size_t         text_used  = 0U;
+  const uint32_t clock_skew    = (options == NULL) ? 0U : options->clock_skew;
+  size_t         text_used     = 0U;
+  size_t         signed_length = 0U;
 
-  const twdiw_error_t result = verify_credential(text, length, now, clock_skew, workspace, credential, &text_used);
+  const twdiw_error_t result =
+    verify_credential(text, length, now, clock_skew, workspace, credential, &text_used, &signed_length);
 
   if (result != TWDIW_SUCCESS)
   {

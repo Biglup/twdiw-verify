@@ -1160,7 +1160,8 @@ TEST(twdiw_presentation_verify, keepsEveryCredentialOfThePresentation)
   EXPECT_EQ(claim_name(credentials[1], 1U), FIXTURE_CLAIM_1_NAME);
   EXPECT_EQ(claim_name(credentials[1], 2U), FIXTURE_CLAIM_2_NAME);
   EXPECT_EQ(claim_value(credentials[1], 2U), FIXTURE_CLAIM_2_VALUE);
-  EXPECT_EQ(text_of(credentials[1].id), FIXTURE_CREDENTIAL_ID);
+  EXPECT_EQ(text_of(credentials[0].id), FIXTURE_CREDENTIAL_ID);
+  EXPECT_EQ(text_of(credentials[1].id), "https://issuer.example/api/credential/00000000-0000-4000-8000-000000000002");
 
   EXPECT_NE(credentials[0].disclosures, credentials[1].disclosures);
   expect_empty(credentials[2]);
@@ -1255,6 +1256,57 @@ TEST(twdiw_presentation_verify, rejectsCredentialsThatNameTheHolderByDifferentId
     TWDIW_ERROR_HOLDER_MISMATCH);
 
   expect_empty(presentation);
+}
+
+TEST(twdiw_presentation_verify, rejectsTheSameCredentialTwice)
+{
+  const twdiw_presentation_options_t options = request_options();
+
+  for (const char* comment: {
+         "the same credential twice",
+         "the same credential twice with other disclosures",
+         "the same credential twice with its disclosures in another order",
+         "the same credential twice with the other encoding of its signature",
+         "the same credential first and third",
+         "the same credential second and third",
+         "the same credential twice, the second with an escape sequence",
+         "the same credential twice, the first with an escape sequence" })
+  {
+    const std::string    text = presentation_fixture(comment);
+    Workspace            workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+    twdiw_credential_t   credentials[CREDENTIAL_CAPACITY];
+    twdiw_presentation_t presentation;
+
+    EXPECT_EQ(
+      twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+      TWDIW_ERROR_DECODING)
+      << comment;
+
+    expect_empty(presentation);
+  }
+}
+
+TEST(twdiw_presentation_verify, acceptsTwoCredentialsOfTheSameHolder)
+{
+  const twdiw_presentation_options_t options = request_options();
+
+  for (const char* comment: {
+         "two credentials",
+         "two credentials, the second with an escape sequence",
+         "two credentials, the encoded payload of one the start of that of the other" })
+  {
+    const std::string    text = presentation_fixture(comment);
+    Workspace            workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+    twdiw_credential_t   credentials[CREDENTIAL_CAPACITY];
+    twdiw_presentation_t presentation;
+
+    ASSERT_EQ(
+      twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+      TWDIW_SUCCESS)
+      << comment;
+
+    EXPECT_EQ(presentation.credential_count, 2U) << comment;
+  }
 }
 
 TEST(twdiw_presentation_verify, reportsAnIdentifierItCannotReadWithTheCodeOfTheIdentifier)

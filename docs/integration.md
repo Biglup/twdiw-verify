@@ -53,7 +53,7 @@ See [command-line.md](command-line.md).
 | Check `nbf` and `exp` against the time you pass | Pass an accurate current time, and choose a clock skew |
 | Check every disclosed claim against the signed digests | Decide which claims the use case requires, and refuse otherwise |
 | Check the presentation is signed by the credential's holder key | Generate an unpredictable nonce per request and accept it once |
-| Check every credential of a presentation names the same holder, and return that `sub` as the holder | Recognize a returning holder by the holder public key, not by the holder identifier |
+| Check every credential of a presentation names the same holder, refuse two credentials with the same issuer-signed header and payload whatever their disclosures or signature encoding, and return that `sub` as the holder | Recognize a returning holder by the holder public key, not by the holder identifier |
 | Compare audience and nonce with the values you expect | Pass the audience and nonce of the request this answer belongs to |
 | Verify a status list with the key you supply and read the bit | Download the status list and its key set, and trust the key |
 | Return the schema identifier | Validate claims against the schema if your use case needs it |

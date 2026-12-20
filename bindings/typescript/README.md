@@ -180,7 +180,9 @@ Nothing from a text the library refused is handed out. What was verified is plai
 must have the same one, byte for byte: a presentation whose credentials name the holder by two different
 identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
 so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
-`holderPublicKey`, which is the stable identity of the holder key.
+`holderPublicKey`, which is the stable identity of the holder key. A presentation in which two credentials
+have the same issuer-signed header and payload is refused with `TWDIW_ERROR_DECODING`, whatever their
+disclosures or the encoding of their signature.
 
 The types are exported: `CredentialResult`, `PresentationResult`, `StatusListResult` and the ones they are
 made of. The result classes are exported as types only: a result is made by the binding, and it is

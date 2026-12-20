@@ -26,7 +26,8 @@ sends: an issued credential, or a presentation of one or more credentials signed
 
 - **Portable C99**, no heap allocation, no I/O, no network, no clock of its own.
 - **Six language bindings**: TypeScript, Python, Rust, Java, Go and C#.
-- **One shared test suite**: 126 cases every binding reproduces byte for byte.
+- **One shared test suite**: every case of [testdata/](testdata/) is reproduced by every binding byte for
+  byte.
 - **Verified against the ministry's sandbox** and the official iPhone wallet app.
 
 ## Why it exists
@@ -59,7 +60,7 @@ The library is held to the standards of safety-critical software.
 | Practice | What it means here |
 |----------|--------------------|
 | [MISRA C:2012](https://misra.org.uk/) | Every source in `lib/src` is checked by the cppcheck MISRA addon in CI. Zero violations; each deviation is justified in [MISRA.md](MISRA.md). |
-| [CBMC](https://www.cprover.org/cbmc/) bounded proofs | Nine model-checking proofs show the parsers are free of out-of-bounds access, overflow and undefined shifts for every input within stated bounds. |
+| [CBMC](https://www.cprover.org/cbmc/) bounded proofs | Nine model-checking proofs of the decoders and parsers show no out-of-bounds access, overflow or undefined shift for every input within small stated bounds: between 6 and 64 characters or bytes, depending on the proof. They do not cover longer inputs, the inflate, the check of disclosures or the verification logic as a whole. |
 | Verified cryptography | ES256 and SHA-256 come from [HACL\*](https://github.com/hacl-star/hacl-star), formally verified in F\*. No cryptography is written by hand. |
 | [libFuzzer](https://llvm.org/docs/LibFuzzer.html) | Nine fuzzers, each reaching the success path from an empty corpus. |
 | [AddressSanitizer](https://clang.llvm.org/docs/AddressSanitizer.html) and [UBSan](https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html) | The full test suite runs under both on every change. |
@@ -90,7 +91,7 @@ Integration patterns and a checklist of what your application must still do:
 | Issuer signature (ES256), key taken from the issuer's `did:key` | Whether the issuer is trusted (registry lookup) |
 | Validity period, with a clock skew you choose, up to one day | Supplying the current time |
 | Every disclosed claim matches a digest the issuer signed | Which claims your use case requires |
-| Holder binding: the presentation is signed by the credential's holder key | Generating and storing the nonce |
+| Holder binding: the presentation is signed by the credential's holder key. A credential alone shows only that its `sub` and `cnf.jwk` name the same key | Generating and storing the nonce |
 | One holder per presentation: every credential has the same `sub`, which is returned as the holder, and no two credentials have the same issuer-signed header and payload, whatever their disclosures or signature encoding | Recognizing a returning holder by the holder key (`holderPublicKey`), not by the `did:key` text |
 | Audience and nonce of the presentation | Fetching status lists and the key they are signed with |
 | Revocation and suspension, against a status list you supply | Trusting the status list key |
@@ -293,7 +294,7 @@ wallet drives both through 22 end-to-end scenarios in CI.
 | Tested platforms | Linux on x86-64 and arm64, macOS on arm64 and x86-64, and Windows on x86-64: CI builds and tests the C library and every native binding on all five on every change. Compilers: gcc and clang on Linux, Apple clang on macOS, MSVC and MinGW-w64 gcc on Windows. |
 | Real-data validation | One sandbox credential, its status list, and a presentation from the iPhone wallet app, December 16, 2026. |
 | Not yet validated on real data | A revoked credential, a suspension list, a presentation from the Android app. |
-| Packages | CI publishes each release from its tag: `@biglup/twdiw-verify` on npm, `twdiw-verify` on PyPI and crates.io, `io.biglup:twdiw-verify` on Maven Central, `Biglup.TwdiwVerify` on NuGet, and the Go module `github.com/Biglup/twdiw-verify`. See [RELEASING.md](RELEASING.md). Each binding can also be built from source, as its README describes. |
+| Packages | The release workflow publishes each release from its tag, except npm 0.1.0, which was published by hand and has no provenance (PyPI 0.1.0 has attestations): `@biglup/twdiw-verify` on npm, `twdiw-verify` on PyPI and crates.io, `io.biglup:twdiw-verify` on Maven Central, `Biglup.TwdiwVerify` on NuGet, and the Go module `github.com/Biglup/twdiw-verify`. See [RELEASING.md](RELEASING.md). Each binding can also be built from source, as its README describes. |
 
 ## Documentation
 
@@ -311,8 +312,8 @@ wallet drives both through 22 end-to-end scenarios in CI.
 ## Contributing
 
 Formatting uses clang-format 15: `CLANG_FORMAT=/usr/bin/clang-format-15 ./scripts/run-clang-format.sh`. Enable
-the pre-commit hook with `git config core.hooksPath .githooks`. Every change runs the full CI described in
-[docs/assurance.md](docs/assurance.md).
+the pre-commit hook with `git config core.hooksPath .githooks`. The checks that run in CI, and when each
+runs, are described in [docs/assurance.md](docs/assurance.md).
 
 ## License
 

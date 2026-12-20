@@ -80,7 +80,8 @@ public final class TwdiwVerify {
     /**
      * Verifies a wallet credential.
      *
-     * <p>The checks are the issuer signature, the validity period, the holder binding and the disclosures.
+     * <p>The checks are the issuer signature, the validity period, that {@code sub} and {@code cnf.jwk} name
+     * the same key, and the disclosures. Only a presentation proves that the presenter holds that key.
      * Issuer trust, revocation, suspension and the schema are not checked and stay with the caller.
      *
      * <p>A credential that does not verify is a result with {@code valid()} false, not an exception.

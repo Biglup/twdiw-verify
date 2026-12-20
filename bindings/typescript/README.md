@@ -24,7 +24,8 @@ A page with a content security policy has to allow WebAssembly, which is what `'
 
 ## Installing
 
-The package is on npm, published from CI with provenance:
+The package is on npm. A release published by the release workflow carries provenance. Version 0.1.0 does
+not: it was published by hand.
 
 ```bash
 npm install @biglup/twdiw-verify
@@ -296,12 +297,13 @@ takes texts from outside does well to lower the limit. The limit exists because 
 
 ## What is checked and what is not
 
-The checks are the ones of the C library, see
-[What is checked and what is not](../../docs/integration.md#responsibilities). In short, for a credential:
-the issuer signature under the `did:key` of the issuer, the validity period, the holder binding and the
-digest of every disclosure. For a presentation: the holder signature, the audience, the nonce, the validity
-period and every credential it carries. For a status list: its signature under the key the caller gives, its
-validity period, its address and purpose, and the bit of the entry.
+The checks are the ones of the C library, see [What is checked and what is
+not](../../docs/integration.md#responsibilities). In short, for a credential: the issuer signature under the
+`did:key` of the issuer, the validity period, that `sub` and `cnf.jwk` name the same key, and the digest of
+every disclosure. A credential alone does not prove that its presenter holds that key: only a presentation
+does. For a presentation: the holder signature, the audience, the nonce, the validity period and every
+credential it carries. For a status list: its signature under the key the caller gives, its validity period,
+its address and purpose, and the bit of the entry.
 
 A valid result is not a decision to accept. These stay with the caller:
 

@@ -55,12 +55,14 @@ extern "C" {
 #endif /* __cplusplus */
 
 /**
- * \brief Verifies a wallet credential: the signature of its issuer, its validity period, its
- *        holder binding and its disclosures.
+ * \brief Verifies a wallet credential: the signature of its issuer, its validity period, that
+ *        its \c sub and \c cnf.jwk name the same key, and its disclosures.
  *
  * The credential is an SD-JWT signed with ES256 by the key its \c did:key issuer identifier
  * carries. On success, \p credential describes what the credential says. Success means the
  * credential is authentic and well formed; it does not mean the credential should be accepted.
+ * Checking a credential alone does not prove that its presenter holds the holder key: only
+ * \ref twdiw_presentation_verify does.
  *
  * \param[in] text The credential in SD-JWT compact form. It does not need a null terminator.
  * \param[in] length Number of characters in \p text.

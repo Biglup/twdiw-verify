@@ -206,8 +206,8 @@ The value of `credential` was the first part only:
 It has no `~` and no disclosure. The disclosures, which hold the values of the fields, are delivered to the
 wallet and are not returned by this call. The consequences:
 
-- The tool can verify this string: the signature, the type, the validity period and the holder binding do not
-  depend on the disclosures.
+- The tool can verify this string: the signature, the type, the validity period and the agreement of `sub`
+  and `cnf.jwk` do not depend on the disclosures.
 - The tool shows no disclosed claims for it, and its check of disclosures against the digests in `_sd` has
   nothing to work on.
 - Checking disclosures on real data needs a credential with its disclosures, which in practice means a
@@ -240,8 +240,8 @@ A credential:
 **Exercised** against the sandbox on December 16, 2026, with the string from step 4 and a tool built from the
 main branch. The last line was `RESULT: VALID`, with no disclosed claims. The issuer key that the tool reads
 from the `did:key` identifier in `iss` verified the ES256 signature, and the checks of the type header, of the
-validity period and of the holder binding passed. The check of disclosures was not exercised, because the
-input held none.
+validity period and of the agreement of `sub` and `cnf.jwk` passed. The check of disclosures was not
+exercised, because the input held none.
 
 A presentation that answers a request, with the `client_id` and the `nonce` of that request:
 

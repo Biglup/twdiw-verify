@@ -68,6 +68,16 @@ The issuer returns one string:
 - Readers split the string at `.` into three parts and then split the third part at `~`. The first piece is
   the signature and the remaining non-empty pieces are disclosures (source: `SDK/utils/utils.dart`
   `sdJwtDecode`).
+- twdiw-verify accepts a credential with no `~` at all and a last disclosure without a trailing `~`. RFC 9901
+  section 4 requires every disclosure to be followed by `~`, so this is a deliberate deviation (source:
+  `sd_jwt.c` in this repository; inferred from RFC 9901).
+- The reason to accept no `~` at all is that the issuer's lookup of a credential by nonce returns the JWS
+  alone (source: `VC/service/CredentialService.java` `queryByNonce`; observed in the lookup call below).
+- The wallet readers skip empty pieces, so they accept both forms (source: `SDK/utils/utils.dart`
+  `sdJwtDecode`). Whether a real credential ends its last disclosure without `~` stays open (inferred; see
+  the open points at the end).
+- A last piece that is a key binding JWT is refused as unsupported, not read as a disclosure (source:
+  `check_piece` in `sd_jwt.c` in this repository).
 - The signature covers the ASCII bytes of `<header>.<payload>` and nothing after the first `~` (source:
   `SDK/openid_vc_vp.dart` `verifyVC`; `SDK/utils/utils.dart` `verifyJwt`).
 - The signature value is the base64url encoding, without padding, of the 32 byte `r` followed by the 32 byte
@@ -693,7 +703,7 @@ disclosed claims (observed: sandbox, December 16, 2026):
 
 - The P-256 key decoded from the `did:key` in `iss`, by the steps in
   [Getting the P-256 key from a DID](#getting-the-p-256-key-from-a-did), verified the ES256 signature.
-- The `typ` header, the validity period and the holder binding between `sub` and `cnf.jwk` passed.
+- The `typ` header, the validity period and the agreement of `sub` and `cnf.jwk` passed.
 - The disclosure check was not exercised, because the input held no disclosure.
 
 ### Trust registry lookup

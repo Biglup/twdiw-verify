@@ -25,7 +25,7 @@ twdiw-verify 負責驗證端必須對數位憑證皮夾所送出資料進行的�
 
 - **可攜式 C99**：不使用動態記憶體、不做輸入輸出、不連網路，也不自帶時鐘。
 - **六種程式語言綁定**：TypeScript、Python、Rust、Java、Go 與 C#。
-- **一套共用測試資料**：126 個案例，每種綁定都必須逐位元組重現。
+- **一套共用測試資料**：[testdata/](testdata/) 的所有案例，每種綁定都必須逐位元組重現。
 - **已用數位發展部沙盒**及官方 iPhone 皮夾 App 驗證過。
 
 ## 為什麼要做
@@ -53,7 +53,7 @@ flowchart LR
 | 作法 | 在本函式庫的意義 |
 |------|------------------|
 | [MISRA C:2012](https://misra.org.uk/) | `lib/src` 每個原始檔都在 CI 中以 cppcheck 的 MISRA 外掛檢查，零違規；每項偏離均於 [MISRA.md](MISRA.md) 說明理由。 |
-| [CBMC](https://www.cprover.org/cbmc/) 有界證明 | 九項模型檢查證明，確保各剖析器在宣告的輸入範圍內，對每一種輸入都不會越界存取、溢位或產生未定義的位移。 |
+| [CBMC](https://www.cprover.org/cbmc/) 有界證明 | 九項模型檢查證明，針對各解碼器與剖析器，在宣告的小範圍內（依證明而定，長度為 6 至 64 個字元或位元組），對每一種輸入都不會越界存取、溢位或產生未定義的位移。不涵蓋更長的輸入、inflate 解壓縮、揭露欄位的檢查，以及整體驗證邏輯。 |
 | 經形式化驗證的密碼學 | ES256 與 SHA-256 取自以 F\* 形式化驗證的 [HACL\*](https://github.com/hacl-star/hacl-star)，沒有任何手寫的密碼學程式碼。 |
 | [libFuzzer](https://llvm.org/docs/LibFuzzer.html) 模糊測試 | 九個模糊測試目標，每一個都能從空語料庫走到成功路徑。 |
 | [AddressSanitizer](https://clang.llvm.org/docs/AddressSanitizer.html) 與 [UBSan](https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html) | 每次變更都在兩者之下執行完整測試。 |
@@ -83,7 +83,7 @@ flowchart LR
 | 發行端簽章（ES256），金鑰取自發行端的 `did:key` | 發行端是否可信（查詢信任清單） |
 | 有效期間，時鐘誤差容許值由你決定，最多一天 | 提供目前時間 |
 | 每個揭露欄位都對應到發行端已簽章的摘要 | 你的使用情境需要哪些欄位 |
-| 持有人綁定：憑證出示由憑證的持有人金鑰簽章 | 產生並保存 nonce |
+| 持有人綁定：憑證出示由憑證的持有人金鑰簽章；單獨一張憑證只能確認其 `sub` 與 `cnf.jwk` 指向同一把金鑰 | 產生並保存 nonce |
 | 每份憑證出示只有一位持有人：每張憑證的 `sub` 相同，並以它作為結果中的持有人；任兩張憑證由發行端簽章的 header 與 payload 不得相同，無論其揭露欄位或簽章編碼為何 | 以持有人金鑰（`holderPublicKey`）而非 `did:key` 文字辨識再次出現的持有人 |
 | 憑證出示的 audience 與 nonce | 下載狀態清單及其簽章金鑰 |
 | 依你提供的狀態清單檢查撤銷與停用 | 信任狀態清單的金鑰 |
@@ -276,7 +276,7 @@ Console.WriteLine(presentation is null
 | 已測試平台 | x86-64 與 arm64 的 Linux、arm64 與 x86-64 的 macOS，以及 x86-64 的 Windows：CI 在每次變更時於這五個平台建置並測試 C 函式庫與每個原生綁定。編譯器：Linux 為 gcc 與 clang，macOS 為 Apple clang，Windows 為 MSVC 與 MinGW-w64 gcc。 |
 | 實際資料驗證 | 2026 年 12 月 16 日：一張沙盒憑證、其狀態清單，以及 iPhone 皮夾 App 的一次憑證出示。 |
 | 尚未以實際資料驗證 | 已撤銷的憑證、停用清單、Android App 的憑證出示。 |
-| 套件 | 每個版本由 CI 自其標籤發布：npm 的 `@biglup/twdiw-verify`、PyPI 與 crates.io 的 `twdiw-verify`、Maven Central 的 `io.biglup:twdiw-verify`、NuGet 的 `Biglup.TwdiwVerify`，以及 Go 模組 `github.com/Biglup/twdiw-verify`，詳見 [RELEASING.md](RELEASING.md)（英文）。各綁定亦可依其 README 自原始碼建置。 |
+| 套件 | 每個版本由發布工作流程自其標籤發布，但 npm 的 0.1.0 為手動發布，沒有來源證明（PyPI 的 0.1.0 有證明）：npm 的 `@biglup/twdiw-verify`、PyPI 與 crates.io 的 `twdiw-verify`、Maven Central 的 `io.biglup:twdiw-verify`、NuGet 的 `Biglup.TwdiwVerify`，以及 Go 模組 `github.com/Biglup/twdiw-verify`，詳見 [RELEASING.md](RELEASING.md)（英文）。各綁定亦可依其 README 自原始碼建置。 |
 
 ## 文件
 
@@ -295,7 +295,7 @@ Console.WriteLine(presentation is null
 
 ## 參與貢獻
 
-程式碼格式使用 clang-format 15：`CLANG_FORMAT=/usr/bin/clang-format-15 ./scripts/run-clang-format.sh`。以 `git config core.hooksPath .githooks` 啟用 pre-commit 檢查。每次變更都會執行 [docs/assurance.md](docs/assurance.md) 所述的完整 CI。
+程式碼格式使用 clang-format 15：`CLANG_FORMAT=/usr/bin/clang-format-15 ./scripts/run-clang-format.sh`。以 `git config core.hooksPath .githooks` 啟用 pre-commit 檢查。[docs/assurance.md](docs/assurance.md) 說明 CI 執行的各項檢查及其執行時機。
 
 ## 授權
 

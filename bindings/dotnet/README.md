@@ -477,12 +477,13 @@ Options and results cannot be changed and can be shared between threads.
 
 ## What is checked and what is not
 
-The checks are the ones of the C library, see
-[What is checked and what is not](../../docs/integration.md#responsibilities). In short, for a credential:
-the issuer signature under the `did:key` of the issuer, the validity period, the holder binding and the
-digest of every disclosure. For a presentation: the holder signature, the audience, the nonce, the validity
-period and every credential it carries. For a status list: its signature under the key the caller gives, its
-validity period, its address and purpose, and the bit of the entry.
+The checks are the ones of the C library, see [What is checked and what is
+not](../../docs/integration.md#responsibilities). In short, for a credential: the issuer signature under the
+`did:key` of the issuer, the validity period, that `sub` and `cnf.jwk` name the same key, and the digest of
+every disclosure. A credential alone does not prove that its presenter holds that key: only a presentation
+does. For a presentation: the holder signature, the audience, the nonce, the validity period and every
+credential it carries. For a status list: its signature under the key the caller gives, its validity period,
+its address and purpose, and the bit of the entry.
 
 A valid result is not a decision to accept. These stay with the caller:
 
@@ -573,9 +574,8 @@ the folders can be named for.
 `dotnet test`, run in `bindings/dotnet` once the native library is built, runs these with xUnit:
 
 - Every case of the [shared test data](../../testdata/README.md) through the binding, comparing the bytes of
-  `GetJson()` with the expected document, once with the texts as bytes and once as strings: 126 cases, 252
-  comparisons. One of the cases has a status list whose compressed data ends early, which takes the inflater
-  through its `longjmp`.
+  `GetJson()` with the expected document, once with the texts as bytes and once as strings. One of the cases has a status list whose compressed data
+  ends early, which takes the inflater through its `longjmp`.
 - The typed interface: the members of the results, times beyond 32 bits and negative times, the time 0 and
   no time, `At` before 1970 and beyond 2038, every clock skew up to one day, an audience and a nonce outside
   ASCII, bytes that are not UTF-8, strings with a surrogate without its pair in every place a string is

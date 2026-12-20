@@ -1,6 +1,8 @@
 # MISRA Compliance
 
 The C sources under `lib/src` and `lib/include` use the MISRA C:2012 guidelines as their coding standard.
+The check analyses the sources under `lib/src`. The headers under `lib/include` are analysed only as far
+as the sources include them.
 
 Compliance is checked with cppcheck and its MISRA addon on every pull request. The rule texts are licensed
 material and are not part of this repository. The CI job reads them from the repository secret

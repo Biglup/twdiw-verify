@@ -340,9 +340,9 @@ def verify_credential(
 ) -> CredentialResult:
     """Verifies a wallet credential.
 
-    The checks are the issuer signature, the validity period, the holder binding and the
-    disclosures. Issuer trust, revocation, suspension and the schema are not checked and stay
-    with the caller.
+    The checks are the issuer signature, the validity period, that sub and cnf.jwk name the same
+    key, and the disclosures. Only a presentation proves that the presenter holds that key. Issuer
+    trust, revocation, suspension and the schema are not checked and stay with the caller.
 
     A credential that does not verify is a result with valid False, not an exception.
 

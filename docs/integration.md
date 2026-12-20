@@ -69,6 +69,21 @@ See [command-line.md](command-line.md).
 - [ ] Only the claims you need are requested, stored and logged.
 - [ ] A limit per holder, or a check for a repeat, goes by the holder public key, which is the stable identity
       of the holder key. One key can be written as more than one `did:key`.
+- [ ] Presentations, not bare credentials, are accepted wherever you need to know who presents a credential. A
+      credential alone shows only that its `sub` and `cnf.jwk` name the same key; only a presentation proves
+      the presenter holds that key.
+- [ ] The nonce, not the presentation text or its hash, is the replay key. An ES256 signature has more than
+      one valid encoding, because RFC 7518 does not require a low S, so the same presentation can be written
+      as different texts.
+- [ ] The key set given for a status list holds only keys of the issuer you trust. A status list is also
+      checked for its period, its `typ`, its `vc.type` and its `statusPurpose`, and its `jti` must equal the
+      `statusListCredential` address in the status entry of the credential, not the address you downloaded it
+      from. Its `iss` is never read, so a list signed by any key of the set is accepted. The C core takes one
+      public key; the simple layer and the bindings take a key set and pick the key by `kid`.
+- [ ] Code that reads a disclosure value does not assume member names are unique. A value can repeat a member
+      name; the bindings differ in what they keep, so check the README of your binding. The raw value
+      (`rawValue`, `raw_value`, `RawValue` or `rawValue()`, by binding) keeps the issuer's text apart from
+      white space outside its strings: read it when the exact value matters.
 - [ ] Verification results, not credentials, are what you log. Results are safe to log in every binding.
 - [ ] Input size limits are enforced before calling the library.
 - [ ] Multithreaded C programs call `twdiw_gzip_initialize` once at start-up; bindings do this for you.

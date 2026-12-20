@@ -147,5 +147,5 @@ IF (TESTING_ENABLED)
 
   TARGET_LINK_LIBRARIES (twdiw-verify-tests PRIVATE twdiw-verify GTest::gtest GTest::gtest_main)
 
-  GTEST_DISCOVER_TESTS (twdiw-verify-tests)
+  GTEST_DISCOVER_TESTS (twdiw-verify-tests DISCOVERY_TIMEOUT 60)
 ENDIF ()

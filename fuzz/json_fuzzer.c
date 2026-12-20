@@ -59,6 +59,7 @@ check_string(const twdiw_json_t* json, const size_t index, char* buffer, size_t*
   require(*length <= token->length);
   require(buffer[*length] == '\0');
   require(twdiw_json_string_equals(json, index, buffer, *length));
+  require(twdiw_json_string_starts_with(json, index, buffer, *length));
 
   if (!token->has_escapes)
   {
@@ -71,6 +72,7 @@ check_string(const twdiw_json_t* json, const size_t index, char* buffer, size_t*
     size_t shorter = 0U;
 
     require(!twdiw_json_string_equals(json, index, buffer, *length - 1U));
+    require(twdiw_json_string_starts_with(json, index, buffer, *length - 1U));
     require(twdiw_json_string_copy(json, index, buffer, *length, &shorter) == TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE);
     require(twdiw_json_string_copy(json, index, buffer, json->length + 1U, length) == TWDIW_SUCCESS);
   }
@@ -223,6 +225,7 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
       else
       {
         require(!twdiw_json_string_equals(&json, i, "a", 1U));
+        require(!twdiw_json_string_starts_with(&json, i, "", 0U));
         require(twdiw_json_string_copy(&json, i, buffer, size + 1U, &length) == TWDIW_ERROR_INVALID_ARGUMENT);
       }
     }

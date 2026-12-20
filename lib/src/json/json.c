@@ -1151,6 +1151,62 @@ ends_inside(const twdiw_json_t* json, const size_t index, const size_t end)
 }
 
 /**
+ * \brief Compares the start of the decoded value of a string token with a text.
+ *
+ * \param[in] json The document.
+ * \param[in] index Index of a string token that lies inside the text.
+ * \param[in] text The text to compare with.
+ * \param[in] text_length Number of characters in \p text.
+ * \param[out] is_whole Receives true if the compared characters are the whole decoded string,
+ *             false otherwise.
+ *
+ * \return true if the string, with its escape sequences decoded, has \p text as its first
+ *         characters, false otherwise. Nothing of the string after the character or escape
+ *         sequence that holds the last byte of \p text is read.
+ */
+static bool
+compare_start(
+  const twdiw_json_t* json,
+  const size_t        index,
+  const char*         text,
+  const size_t        text_length,
+  bool*               is_whole)
+{
+  const twdiw_json_token_t* token    = &json->tokens[index];
+  const size_t              end      = token->start + token->length;
+  size_t                    position = token->start;
+  size_t                    compared = 0U;
+  size_t                    left     = 0U;
+  bool                      is_equal = true;
+
+  while (is_equal && (compared < text_length) && (position < end))
+  {
+    const decoded_t decoded = decode_next(json->text, end, position);
+    size_t          i       = 0U;
+
+    is_equal = decoded.consumed > 0U;
+
+    while (is_equal && (i < decoded.length) && (compared < text_length))
+    {
+      if (decoded.bytes[i] != byte_at(text, compared))
+      {
+        is_equal = false;
+      }
+
+      ++i;
+      ++compared;
+    }
+
+    left     = decoded.length - i;
+    position += decoded.consumed;
+  }
+
+  *is_whole = (position == end) && (left == 0U);
+
+  return is_equal && (compared == text_length);
+}
+
+/**
  * \brief Compares the decoded value of a string token with a text.
  *
  * \param[in] json The document.
@@ -1164,31 +1220,31 @@ ends_inside(const twdiw_json_t* json, const size_t index, const size_t end)
 static bool
 string_equals(const twdiw_json_t* json, const size_t index, const char* text, const size_t text_length)
 {
-  const twdiw_json_token_t* token    = &json->tokens[index];
-  const size_t              end      = token->start + token->length;
-  size_t                    position = token->start;
-  size_t                    compared = 0U;
-  bool                      is_equal = true;
+  bool is_whole = false;
 
-  while (is_equal && (position < end))
-  {
-    const decoded_t decoded = decode_next(json->text, end, position);
+  const bool is_equal = compare_start(json, index, text, text_length, &is_whole);
 
-    is_equal = (decoded.consumed > 0U) && ((text_length - compared) >= decoded.length);
+  return is_equal && is_whole;
+}
 
-    for (size_t i = 0U; is_equal && (i < decoded.length); ++i)
-    {
-      if (decoded.bytes[i] != byte_at(text, compared + i))
-      {
-        is_equal = false;
-      }
-    }
+/**
+ * \brief Tells whether the decoded value of a string token begins with a text.
+ *
+ * \param[in] json The document.
+ * \param[in] index Index of a string token that lies inside the text.
+ * \param[in] text The text to look for.
+ * \param[in] text_length Number of characters in \p text.
+ *
+ * \return true if the string, with its escape sequences decoded, has \p text as its first
+ *         characters, false otherwise. Nothing of the string after the character or escape
+ *         sequence that holds the last byte of \p text is read.
+ */
+static bool
+string_starts_with(const twdiw_json_t* json, const size_t index, const char* text, const size_t text_length)
+{
+  bool is_whole = false;
 
-    position += decoded.consumed;
-    compared += decoded.length;
-  }
-
-  return is_equal && (compared == text_length);
+  return compare_start(json, index, text, text_length, &is_whole);
 }
 
 /* DEFINITIONS ***************************************************************/
@@ -1375,6 +1431,19 @@ twdiw_json_string_equals(const twdiw_json_t* json, const size_t index, const cha
   if ((json != NULL) && (text != NULL) && has_content(json) && is_string(json, index))
   {
     is_equal = string_equals(json, index, text, text_length);
+  }
+
+  return is_equal;
+}
+
+bool
+twdiw_json_string_starts_with(const twdiw_json_t* json, const size_t index, const char* text, const size_t text_length)
+{
+  bool is_equal = false;
+
+  if ((json != NULL) && (text != NULL) && has_content(json) && is_string(json, index))
+  {
+    is_equal = string_starts_with(json, index, text, text_length);
   }
 
   return is_equal;

@@ -67,7 +67,7 @@ every input within them:
 - `json_parse_harness.c`: the JSON parser is free of out of bounds access, overflow and undefined shifts for all
   texts of up to 8 characters and all token arrays of up to 3 tokens. When it accepts a text, every token lies
   inside the text and links only to tokens of the document. When it rejects one, the document holds no tokens.
-- `json_object_get_harness.c`: the object lookup, the array lookup, the string comparison and the string copy are
+- `json_object_get_harness.c`: the object lookup, the array lookup, the string comparisons and the string copy are
   free of the same errors for all documents of up to 5 tokens over a text of up to 12 characters, with names of up
   to 4 characters and output buffers of up to 6 characters. The tokens are arbitrary, so the proof covers documents
   the parser would never produce, with offsets, lengths and links that point anywhere. A value that is found is a

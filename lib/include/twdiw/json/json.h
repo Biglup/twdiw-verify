@@ -167,6 +167,27 @@ TWDIW_NODISCARD
 TWDIW_EXPORT bool twdiw_json_string_equals(const twdiw_json_t* json, size_t index, const char* text, size_t text_length);
 
 /**
+ * \brief Determines whether a string token begins with a given text.
+ *
+ * The string is compared after its escape sequences are decoded, so it matches however it is
+ * written in the JSON text. Nothing of the string after the character or escape sequence
+ * that holds the last byte of \p text is read.
+ *
+ * \param[in] json The parsed document.
+ * \param[in] index Index of the token to compare.
+ * \param[in] text The text to look for, as UTF-8. It does not need a null terminator.
+ * \param[in] text_length Number of characters in \p text.
+ *
+ * \return \c true if the token is a string whose decoded value has \p text as its first
+ *         characters, which is always the case for a \p text_length of zero; otherwise
+ *         \c false. The result is also \c false when \p json or \p text is NULL.
+ *
+ * \see twdiw_json_string_equals
+ */
+TWDIW_NODISCARD
+TWDIW_EXPORT bool twdiw_json_string_starts_with(const twdiw_json_t* json, size_t index, const char* text, size_t text_length);
+
+/**
  * \brief Copies a string token into a buffer and decodes its escape sequences.
  *
  * The result is UTF-8 followed by a null terminator. A \\u escape sequence can stand for the

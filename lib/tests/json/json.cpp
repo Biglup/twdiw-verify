@@ -555,6 +555,15 @@ equals(const twdiw_json_t& json, const size_t index, const std::string& text)
 }
 
 /**
+ * \brief Tells whether a string token begins with a text.
+ */
+bool
+starts_with(const twdiw_json_t& json, const size_t index, const std::string& text)
+{
+  return twdiw_json_string_starts_with(&json, index, text.data(), text.size());
+}
+
+/**
  * \brief Copies a string token into a buffer that is always large enough.
  */
 twdiw_error_t
@@ -1287,6 +1296,119 @@ TEST(twdiw_json_string_equals, returnsFalseIfGivenNull)
 
   EXPECT_FALSE(twdiw_json_string_equals(&without_text, 0U, "", 0U));
   EXPECT_FALSE(twdiw_json_string_equals(&without_tokens, 0U, "", 0U));
+}
+
+TEST(twdiw_json_string_starts_with, comparesTheStartOfDecodedStrings)
+{
+  for (const DecodedString& string: DECODED_STRINGS)
+  {
+    std::vector<twdiw_json_token_t> tokens;
+    twdiw_json_t                    json = {};
+
+    ASSERT_EQ(parse(string.json, tokens, json), TWDIW_SUCCESS) << string.json;
+
+    for (size_t length = 0U; length <= string.value.size(); ++length)
+    {
+      EXPECT_TRUE(starts_with(json, 0U, string.value.substr(0U, length))) << string.json << " " << length;
+    }
+
+    EXPECT_FALSE(starts_with(json, 0U, string.value + "a")) << string.json;
+
+    if (!string.value.empty())
+    {
+      std::string different = string.value;
+
+      different.back() = static_cast<char>(different.back() ^ 0x01);
+
+      EXPECT_FALSE(starts_with(json, 0U, different)) << string.json;
+      EXPECT_FALSE(starts_with(json, 0U, "a" + string.value)) << string.json;
+    }
+  }
+}
+
+TEST(twdiw_json_string_starts_with, doesNotReadPastTheGivenLength)
+{
+  const std::string               text = "\"ab\"";
+  std::vector<twdiw_json_token_t> tokens;
+  twdiw_json_t                    json = {};
+
+  ASSERT_EQ(parse(text, tokens, json), TWDIW_SUCCESS);
+
+  EXPECT_TRUE(twdiw_json_string_starts_with(&json, 0U, "abc", 2U));
+  EXPECT_TRUE(twdiw_json_string_starts_with(&json, 0U, "abc", 1U));
+  EXPECT_TRUE(twdiw_json_string_starts_with(&json, 0U, "abc", 0U));
+  EXPECT_FALSE(twdiw_json_string_starts_with(&json, 0U, "abc", 3U));
+}
+
+TEST(twdiw_json_string_starts_with, readsNothingOfTheStringAfterTheText)
+{
+  const std::vector<twdiw_json_token_t> tokens = { make_token(STRING, 0U, 5U, 0U, 1U) };
+  const std::string                     text   = "ab\\u0";
+
+  EXPECT_TRUE(starts_with(make_document(text, tokens), 0U, "ab"));
+  EXPECT_FALSE(starts_with(make_document(text, tokens), 0U, "ab\\"));
+}
+
+TEST(twdiw_json_string_starts_with, returnsFalseIfTokenIsNotAString)
+{
+  const std::string               text = "[1,true,null,{},\"1\"]";
+  std::vector<twdiw_json_token_t> tokens;
+  twdiw_json_t                    json = {};
+
+  ASSERT_EQ(parse(text, tokens, json), TWDIW_SUCCESS);
+
+  EXPECT_FALSE(starts_with(json, 0U, ""));
+  EXPECT_FALSE(starts_with(json, 1U, "1"));
+  EXPECT_FALSE(starts_with(json, 2U, "t"));
+  EXPECT_FALSE(starts_with(json, 3U, ""));
+  EXPECT_FALSE(starts_with(json, 4U, "{"));
+  EXPECT_TRUE(starts_with(json, 5U, "1"));
+  EXPECT_FALSE(starts_with(json, 6U, ""));
+  EXPECT_FALSE(starts_with(json, SIZE_MAX, ""));
+}
+
+TEST(twdiw_json_string_starts_with, returnsFalseIfTokensWereNotProducedByTheParser)
+{
+  const std::string text = "\"ab\"";
+
+  const std::vector<twdiw_json_token_t> past_the_text = { make_token(STRING, 1U, 4U, 0U, 1U) };
+  const std::vector<twdiw_json_token_t> outside       = { make_token(STRING, 5U, 0U, 0U, 1U) };
+  const std::vector<twdiw_json_token_t> huge          = { make_token(STRING, 1U, SIZE_MAX, 0U, 1U) };
+  const std::vector<twdiw_json_token_t> inside        = { make_token(STRING, 1U, 2U, 0U, 1U) };
+
+  EXPECT_FALSE(starts_with(make_document(text, past_the_text), 0U, "a"));
+  EXPECT_FALSE(starts_with(make_document(text, outside), 0U, ""));
+  EXPECT_FALSE(starts_with(make_document(text, huge), 0U, "a"));
+  EXPECT_TRUE(starts_with(make_document(text, inside), 0U, "ab"));
+
+  for (const std::string& contents: MALFORMED_ESCAPES)
+  {
+    const std::vector<twdiw_json_token_t> tokens = { make_token(STRING, 0U, contents.size(), 0U, 1U) };
+
+    EXPECT_FALSE(starts_with(make_document(contents, tokens), 0U, contents)) << contents;
+  }
+}
+
+TEST(twdiw_json_string_starts_with, returnsFalseIfGivenNull)
+{
+  const std::string               text = "\"\"";
+  std::vector<twdiw_json_token_t> tokens;
+  twdiw_json_t                    json = {};
+
+  ASSERT_EQ(parse(text, tokens, json), TWDIW_SUCCESS);
+
+  EXPECT_TRUE(twdiw_json_string_starts_with(&json, 0U, "", 0U));
+  EXPECT_FALSE(twdiw_json_string_starts_with(nullptr, 0U, "", 0U));
+  EXPECT_FALSE(twdiw_json_string_starts_with(&json, 0U, nullptr, 0U));
+
+  twdiw_json_t without_text   = json;
+  twdiw_json_t without_tokens = json;
+
+  without_text.text     = nullptr;
+  without_tokens.tokens = nullptr;
+
+  EXPECT_FALSE(twdiw_json_string_starts_with(&without_text, 0U, "", 0U));
+  EXPECT_FALSE(twdiw_json_string_starts_with(&without_tokens, 0U, "", 0U));
 }
 
 TEST(twdiw_json_string_copy, decodesStrings)

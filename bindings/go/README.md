@@ -4,8 +4,6 @@ Go binding of [twdiw-verify](../../README.en.md), the C library for verifying Ta
 (數位憑證皮夾) credentials. It carries the C library compiled in, so a credential that is accepted from C is
 accepted here, and one that is refused is refused with the same result code.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One package, `twdiwverify`, with no dependency outside the standard library.
 - The C sources are compiled by cgo when the package is built. That needs Go and a C compiler and nothing
   else: no CMake and no library installed beforehand.

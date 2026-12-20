@@ -4,8 +4,6 @@ Python binding of [twdiw-verify](../../README.en.md), the C library for verifyin
 (數位憑證皮夾) credentials. It carries the C library compiled in as an extension module, so a credential that is
 accepted from C is accepted here, and one that is refused is refused with the same result code.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One package, `twdiw_verify`, with type hints. Its only dependency at run time is
   [cffi](https://cffi.readthedocs.io).
 - The C sources are compiled when the package is installed. That needs a C compiler and nothing else: no

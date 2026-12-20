@@ -4,8 +4,6 @@ TypeScript and JavaScript binding of [twdiw-verify](../../README.en.md), the C l
 Identity Wallet (數位憑證皮夾) credentials. It runs the C library as WebAssembly, so a credential that is accepted
 from C is accepted here, and one that is refused is refused with the same result code.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One ES module with type declarations and no runtime dependencies.
 - The WebAssembly module is embedded in the JavaScript, so nothing is fetched and no file is read at run
   time. There is nothing to compile on the side of the user of the package.

@@ -5,8 +5,6 @@ C# binding of [twdiw-verify](../../README.en.md), the C library for verifying Ta
 accepted from C is accepted here, and one that is refused is refused with the same result code. It is used
 the same way from F# and Visual Basic.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One package, `Biglup.TwdiwVerify`, with no dependency at run time. Its only test dependencies are xUnit and
   the test SDK of .NET.
 - The C sources are compiled by a script before the package is built. That needs the .NET SDK, bash and a C

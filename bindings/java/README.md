@@ -5,8 +5,6 @@ Java binding of [twdiw-verify](../../README.en.md), the C library for verifying 
 accepted from C is accepted here, and one that is refused is refused with the same result code. It is used
 the same way from Kotlin.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One jar, `io.biglup:twdiw-verify`, with no dependency at run time. Its test dependencies are JUnit 5, Gson
   and Jackson.
 - The C sources are compiled when the jar is built. That needs a JDK, Maven and a C compiler, and nothing

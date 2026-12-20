@@ -4,8 +4,6 @@ Rust binding of [twdiw-verify](../../README.en.md), the C library for verifying 
 (數位憑證皮夾) credentials. It carries the C library compiled in, so a credential that is accepted from C is
 accepted here, and one that is refused is refused with the same result code.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One crate, `twdiw-verify`, with no dependency at run time. Its only build dependency is
   [cc](https://crates.io/crates/cc), which runs the C compiler.
 - The C sources are compiled when the crate is built. That needs a C compiler and nothing else: no CMake and

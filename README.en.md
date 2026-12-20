@@ -19,9 +19,6 @@ An independent, embeddable verifier for Taiwan Digital Identity Wallet (數位�
 
 ---
 
-> **Unofficial.** twdiw-verify is an independent implementation. It is not affiliated with or endorsed by the
-> Ministry of Digital Affairs.
-
 ## What it is
 
 twdiw-verify performs the cryptographic checks a verifier must make on what a Taiwan Digital Identity Wallet

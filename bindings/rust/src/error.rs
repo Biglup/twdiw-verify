@@ -20,7 +20,7 @@
 
 use std::fmt;
 
-use crate::LARGEST_MAX_INPUT_LENGTH;
+use crate::{LARGEST_MAX_INPUT_LENGTH, MAX_CLOCK_SKEW};
 
 /// Why a call gave no result.
 ///
@@ -47,6 +47,11 @@ pub enum Error {
     MaxInputLengthOutOfRange {
         /// The limit the options ask for, in bytes.
         max_input_length: usize,
+    },
+    /// The clock skew of the call is beyond [`MAX_CLOCK_SKEW`].
+    ClockSkewOutOfRange {
+        /// The clock skew the options ask for, in seconds.
+        clock_skew: u32,
     },
     /// The options name no audience while the audience check is not skipped.
     MissingAudience,
@@ -82,6 +87,10 @@ impl fmt::Display for Error {
             Self::MaxInputLengthOutOfRange { max_input_length } => write!(
                 formatter,
                 "max_input_length must be from 0 to {LARGEST_MAX_INPUT_LENGTH}, and is {max_input_length}."
+            ),
+            Self::ClockSkewOutOfRange { clock_skew } => write!(
+                formatter,
+                "clock_skew must be from 0 to {MAX_CLOCK_SKEW}, and is {clock_skew}."
             ),
             Self::MissingAudience => {
                 formatter.write_str("audience must be set unless skip_audience_check is set.")

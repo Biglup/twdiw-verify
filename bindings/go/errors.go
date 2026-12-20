@@ -35,6 +35,10 @@ var (
 	// [LargestMaxInputLength]. The error is a [*MaxInputLengthError], which holds the limit.
 	ErrMaxInputLengthOutOfRange = errors.New("twdiwverify: MaxInputLength is out of range")
 
+	// ErrClockSkewOutOfRange reports a clock skew beyond [MaxClockSkew]. The error is a
+	// [*ClockSkewError], which holds the clock skew.
+	ErrClockSkewOutOfRange = errors.New("twdiwverify: ClockSkew is out of range")
+
 	// ErrMissingAudience reports options that name no audience while the audience check is
 	// not skipped.
 	ErrMissingAudience = errors.New("twdiwverify: Audience must be set unless SkipAudienceCheck is set")
@@ -92,6 +96,23 @@ func (e *MaxInputLengthError) Error() string {
 // Is reports whether target is [ErrMaxInputLengthOutOfRange].
 func (e *MaxInputLengthError) Is(target error) bool {
 	return target == ErrMaxInputLengthOutOfRange
+}
+
+// ClockSkewError is the error of a clock skew beyond [MaxClockSkew]. errors.Is finds
+// [ErrClockSkewOutOfRange] in it.
+type ClockSkewError struct {
+	// ClockSkew is the clock skew the options ask for, in seconds.
+	ClockSkew uint32
+}
+
+// Error gives the clock skew the options ask for and the largest one.
+func (e *ClockSkewError) Error() string {
+	return fmt.Sprintf("twdiwverify: ClockSkew must be from 0 to %d, and is %d", MaxClockSkew, e.ClockSkew)
+}
+
+// Is reports whether target is [ErrClockSkewOutOfRange].
+func (e *ClockSkewError) Is(target error) bool {
+	return target == ErrClockSkewOutOfRange
 }
 
 // OutOfMemoryError is the error of a call whose buffers could not be allocated. The call

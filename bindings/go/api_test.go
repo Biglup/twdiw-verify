@@ -487,9 +487,9 @@ func TestTakesTheTimeFromATimeOfPackageTime(t *testing.T) {
 	}
 }
 
-// TestTakesEveryClockSkewOf32Bits checks the smallest clock skew that makes a difference and
-// the largest one there is.
-func TestTakesEveryClockSkewOf32Bits(t *testing.T) {
+// TestTakesEveryClockSkewUpToOneDayAndNoOther checks the smallest clock skew that makes a
+// difference, the largest one the library takes and the first one it does not.
+func TestTakesEveryClockSkewUpToOneDayAndNoOther(t *testing.T) {
 	skews := []struct {
 		now      int64
 		skew     uint32
@@ -499,11 +499,12 @@ func TestTakesEveryClockSkewOf32Bits(t *testing.T) {
 		{1798761599, 1, "TWDIW_SUCCESS"},
 		{1798761609, 10, "TWDIW_ERROR_EXPIRED"},
 		{1798761608, 10, "TWDIW_SUCCESS"},
-		{1798761599 + math.MaxUint32 - 1, math.MaxUint32, "TWDIW_SUCCESS"},
-		{1798761599 + math.MaxUint32, math.MaxUint32, "TWDIW_ERROR_EXPIRED"},
+		{1798761599 + MaxClockSkew - 1, MaxClockSkew, "TWDIW_SUCCESS"},
+		{1798761599 + MaxClockSkew, MaxClockSkew, "TWDIW_ERROR_EXPIRED"},
 		{1767225599, 1, "TWDIW_SUCCESS"},
 		{1767225598, 1, "TWDIW_ERROR_NOT_YET_VALID"},
-		{0, math.MaxUint32, "TWDIW_SUCCESS"},
+		{1767225600 - MaxClockSkew, MaxClockSkew, "TWDIW_SUCCESS"},
+		{1767225600 - MaxClockSkew, MaxClockSkew - 1, "TWDIW_ERROR_NOT_YET_VALID"},
 	}
 
 	for _, with := range skews {
@@ -511,6 +512,30 @@ func TestTakesEveryClockSkewOf32Bits(t *testing.T) {
 
 		if err != nil || result.ErrorName() != with.expected {
 			t.Errorf("the time %d with the clock skew %d gave %v, %v", with.now, with.skew, result, err)
+		}
+	}
+
+	text := readFile(t, "inputs/credential.txt")
+
+	for _, skew := range []uint32{MaxClockSkew + 1, math.MaxUint32} {
+		var outOfRange *ClockSkewError
+
+		result, err := VerifyCredential(text, &CredentialOptions{Now: At(sampleNow), ClockSkew: skew})
+
+		if result != nil || !errors.Is(err, ErrClockSkewOutOfRange) || !errors.As(err, &outOfRange) || outOfRange.ClockSkew != skew {
+			t.Errorf("the clock skew %d gave %v, %v", skew, result, err)
+		}
+
+		_, err = VerifyPresentation(text, &PresentationOptions{SkipAudienceCheck: true, SkipNonceCheck: true, ClockSkew: skew})
+
+		if !errors.Is(err, ErrClockSkewOutOfRange) {
+			t.Errorf("the clock skew %d gave %v for a presentation", skew, err)
+		}
+
+		_, err = CheckStatusList(text, text, text, text, text, &StatusListOptions{ClockSkew: skew})
+
+		if !errors.Is(err, ErrClockSkewOutOfRange) {
+			t.Errorf("the clock skew %d gave %v for a status list", skew, err)
 		}
 	}
 }
@@ -1226,7 +1251,7 @@ func TestPrintsAResultWithoutWhatItDiscloses(t *testing.T) {
 // TestHasErrorsThatSayWhatTheyAreAndNothingOfTheInput checks that each error is found by
 // errors.Is and errors.As, is told from the others, and says what the documentation says.
 func TestHasErrorsThatSayWhatTheyAreAndNothingOfTheInput(t *testing.T) {
-	sentinels := []error{ErrInputTooLong, ErrMaxInputLengthOutOfRange, ErrMissingAudience, ErrMissingNonce, ErrOutOfMemory, ErrInternal}
+	sentinels := []error{ErrInputTooLong, ErrMaxInputLengthOutOfRange, ErrClockSkewOutOfRange, ErrMissingAudience, ErrMissingNonce, ErrOutOfMemory, ErrInternal}
 	typed := []struct {
 		err      error
 		sentinel error
@@ -1236,6 +1261,8 @@ func TestHasErrorsThatSayWhatTheyAreAndNothingOfTheInput(t *testing.T) {
 			"twdiwverify: key is longer than the limit of 5 bytes; set MaxInputLength to change the limit, up to 4194304"},
 		{&MaxInputLengthError{MaxInputLength: -3}, ErrMaxInputLengthOutOfRange,
 			"twdiwverify: MaxInputLength must be from 0, which means the default, to 4194304, and is -3"},
+		{&ClockSkewError{ClockSkew: 86401}, ErrClockSkewOutOfRange,
+			"twdiwverify: ClockSkew must be from 0 to 86400, and is 86401"},
 		{&OutOfMemoryError{Size: math.MaxUint64}, ErrOutOfMemory,
 			"twdiwverify: no memory for a buffer of 18446744073709551615 bytes, which is what the library asks for"},
 		{&InternalError{Code: 7}, ErrInternal,

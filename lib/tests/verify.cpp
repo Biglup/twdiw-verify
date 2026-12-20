@@ -892,8 +892,10 @@ TEST(twdiw_credential_verify, widensTheValidityPeriodByTheClockSkew)
   EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_EXPIRES_AT + 9, 10U), TWDIW_SUCCESS);
   EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_EXPIRES_AT + 10, 10U), TWDIW_ERROR_EXPIRED);
   EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_EXPIRES_AT, 1U), TWDIW_SUCCESS);
-  EXPECT_EQ(verify_credential(CREDENTIAL, 0, std::numeric_limits<uint32_t>::max()), TWDIW_SUCCESS);
-  EXPECT_EQ(verify_credential(CREDENTIAL, std::numeric_limits<int64_t>::max(), std::numeric_limits<uint32_t>::max()), TWDIW_ERROR_EXPIRED);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOT_BEFORE - TWDIW_MAX_CLOCK_SKEW, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOT_BEFORE - TWDIW_MAX_CLOCK_SKEW - 1, TWDIW_MAX_CLOCK_SKEW), TWDIW_ERROR_NOT_YET_VALID);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_EXPIRES_AT + TWDIW_MAX_CLOCK_SKEW - 1, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
+  EXPECT_EQ(verify_credential(CREDENTIAL, std::numeric_limits<int64_t>::max(), TWDIW_MAX_CLOCK_SKEW), TWDIW_ERROR_EXPIRED);
   EXPECT_EQ(verify_credential(credential_fixture("exp is the largest time"), std::numeric_limits<int64_t>::max() - 1), TWDIW_SUCCESS);
   EXPECT_EQ(verify_credential(credential_fixture("exp is the largest time"), std::numeric_limits<int64_t>::max()), TWDIW_ERROR_EXPIRED);
   EXPECT_EQ(verify_credential(credential_fixture("exp is the largest time"), std::numeric_limits<int64_t>::max(), 1U), TWDIW_SUCCESS);
@@ -905,7 +907,7 @@ TEST(twdiw_credential_verify, rejectsAValidityPeriodThatHoldsNoTimeWhateverTheCl
   const std::string equal  = credential_fixture("exp equal to nbf");
   const std::string after  = credential_fixture("exp one second after nbf");
 
-  for (const uint32_t clock_skew: { 0U, 9U, 10U, 11U, 100U, std::numeric_limits<uint32_t>::max() })
+  for (const uint32_t clock_skew: { 0U, 9U, 10U, 11U, 100U, TWDIW_MAX_CLOCK_SKEW })
   {
     SCOPED_TRACE(clock_skew);
 
@@ -924,6 +926,13 @@ TEST(twdiw_credential_verify, returnsErrorIfTheTimeIsNegative)
 {
   EXPECT_EQ(verify_credential(CREDENTIAL, -1), TWDIW_ERROR_INVALID_ARGUMENT);
   EXPECT_EQ(verify_credential(CREDENTIAL, std::numeric_limits<int64_t>::min()), TWDIW_ERROR_INVALID_ARGUMENT);
+}
+
+TEST(twdiw_credential_verify, returnsErrorIfTheClockSkewIsLargerThanOneDay)
+{
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOW, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOW, TWDIW_MAX_CLOCK_SKEW + 1U), TWDIW_ERROR_INVALID_ARGUMENT);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOW, std::numeric_limits<uint32_t>::max()), TWDIW_ERROR_INVALID_ARGUMENT);
 }
 
 TEST(twdiw_credential_verify, returnsErrorIfGivenANullPointer)
@@ -1160,7 +1169,8 @@ TEST(twdiw_presentation_verify, keepsEveryCredentialOfThePresentation)
   EXPECT_EQ(claim_name(credentials[1], 1U), FIXTURE_CLAIM_1_NAME);
   EXPECT_EQ(claim_name(credentials[1], 2U), FIXTURE_CLAIM_2_NAME);
   EXPECT_EQ(claim_value(credentials[1], 2U), FIXTURE_CLAIM_2_VALUE);
-  EXPECT_EQ(text_of(credentials[1].id), FIXTURE_CREDENTIAL_ID);
+  EXPECT_EQ(text_of(credentials[0].id), FIXTURE_CREDENTIAL_ID);
+  EXPECT_EQ(text_of(credentials[1].id), "https://issuer.example/api/credential/00000000-0000-4000-8000-000000000002");
 
   EXPECT_NE(credentials[0].disclosures, credentials[1].disclosures);
   expect_empty(credentials[2]);
@@ -1202,6 +1212,130 @@ TEST(twdiw_presentation_verify, returnsAResultThatDoesNotPointIntoThePresentatio
   EXPECT_EQ(std::string(credentials[1].disclosures[0].text, credentials[1].disclosures[0].text_length), first_disclosure);
 }
 
+TEST(twdiw_presentation_verify, returnsTheHolderTheIssuerSignedHoweverThePresentationWritesTheKey)
+{
+  const twdiw_presentation_options_t options = request_options();
+  Workspace                          workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+  twdiw_credential_t                 credentials[CREDENTIAL_CAPACITY];
+  twdiw_presentation_t               presentation;
+
+  for (const char* comment: { "sub and iss write the holder key with white space", "sub and iss write the members of the holder key in another order", "sub and iss write the holder key with a key id" })
+  {
+    SCOPED_TRACE(comment);
+
+    const std::string text = presentation_fixture(comment);
+
+    ASSERT_EQ(
+      twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+      TWDIW_SUCCESS);
+
+    EXPECT_EQ(text_of(presentation.holder), FIXTURE_HOLDER_DID);
+    EXPECT_EQ(text_of(presentation.holder), text_of(credentials[0].subject));
+    expect_holder_key(presentation.holder_public_key);
+  }
+}
+
+TEST(twdiw_presentation_verify, returnsTheHolderOfTheCredentialWhenItWritesTheKeyInAnotherWayThanThePresentation)
+{
+  const twdiw_presentation_options_t options = request_options();
+  const std::string                  text    = presentation_fixture("holder identifier with Android coordinates");
+  Workspace                          workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+  twdiw_credential_t                 credentials[CREDENTIAL_CAPACITY];
+  twdiw_presentation_t               presentation;
+
+  ASSERT_EQ(
+    twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+    TWDIW_SUCCESS);
+
+  EXPECT_NE(text_of(presentation.holder), FIXTURE_HOLDER_DID);
+  EXPECT_EQ(text_of(presentation.holder), text_of(credentials[0].subject));
+  expect_holder_key(presentation.holder_public_key);
+}
+
+TEST(twdiw_presentation_verify, rejectsCredentialsThatNameTheHolderByDifferentIdentifiers)
+{
+  const twdiw_presentation_options_t options = request_options();
+  const std::string                  text    = presentation_fixture("second credential names the holder key by another identifier");
+  Workspace                          workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+  twdiw_credential_t                 credentials[CREDENTIAL_CAPACITY];
+  twdiw_presentation_t               presentation;
+
+  EXPECT_EQ(
+    twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+    TWDIW_ERROR_HOLDER_MISMATCH);
+
+  expect_empty(presentation);
+}
+
+TEST(twdiw_presentation_verify, rejectsTheSameCredentialTwice)
+{
+  const twdiw_presentation_options_t options = request_options();
+
+  for (const char* comment: {
+         "the same credential twice",
+         "the same credential twice with other disclosures",
+         "the same credential twice with its disclosures in another order",
+         "the same credential twice with the other encoding of its signature",
+         "the same credential first and third",
+         "the same credential second and third",
+         "the same credential twice, the second with an escape sequence",
+         "the same credential twice, the first with an escape sequence" })
+  {
+    const std::string    text = presentation_fixture(comment);
+    Workspace            workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+    twdiw_credential_t   credentials[CREDENTIAL_CAPACITY];
+    twdiw_presentation_t presentation;
+
+    EXPECT_EQ(
+      twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+      TWDIW_ERROR_DECODING)
+      << comment;
+
+    expect_empty(presentation);
+  }
+}
+
+TEST(twdiw_presentation_verify, acceptsTwoCredentialsOfTheSameHolder)
+{
+  const twdiw_presentation_options_t options = request_options();
+
+  for (const char* comment: {
+         "two credentials",
+         "two credentials, the second with an escape sequence",
+         "two credentials, the encoded payload of one the start of that of the other" })
+  {
+    const std::string    text = presentation_fixture(comment);
+    Workspace            workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+    twdiw_credential_t   credentials[CREDENTIAL_CAPACITY];
+    twdiw_presentation_t presentation;
+
+    ASSERT_EQ(
+      twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+      TWDIW_SUCCESS)
+      << comment;
+
+    EXPECT_EQ(presentation.credential_count, 2U) << comment;
+  }
+}
+
+TEST(twdiw_presentation_verify, comparesTheHoldersOfTwoCredentialsAfterDecodingTheirEscapeSequences)
+{
+  const twdiw_presentation_options_t options = request_options();
+  const std::string                  text    = presentation_fixture("two credentials, the sub of the second with an escape sequence");
+  Workspace                          workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+  twdiw_credential_t                 credentials[CREDENTIAL_CAPACITY];
+  twdiw_presentation_t               presentation;
+
+  ASSERT_EQ(
+    twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+    TWDIW_SUCCESS);
+
+  EXPECT_EQ(presentation.credential_count, 2U);
+  EXPECT_EQ(text_of(credentials[1].subject), FIXTURE_HOLDER_DID);
+  EXPECT_EQ(text_of(presentation.holder), FIXTURE_HOLDER_DID);
+  expect_holder_key(presentation.holder_public_key);
+}
+
 TEST(twdiw_presentation_verify, reportsAnIdentifierItCannotReadWithTheCodeOfTheIdentifier)
 {
   EXPECT_EQ(verify_presentation(presentation_fixture("sub is a did:web")), TWDIW_ERROR_UNSUPPORTED);
@@ -1216,7 +1350,7 @@ TEST(twdiw_presentation_verify, rejectsAValidityPeriodThatHoldsNoTimeWhateverThe
   const std::string equal      = presentation_fixture("exp equal to nbf");
   const std::string credential = presentation_fixture("credential whose exp is before its nbf");
 
-  for (const uint32_t clock_skew: { 0U, 10U, 100U, std::numeric_limits<uint32_t>::max() })
+  for (const uint32_t clock_skew: { 0U, 10U, 100U, TWDIW_MAX_CLOCK_SKEW })
   {
     SCOPED_TRACE(clock_skew);
 
@@ -1448,6 +1582,30 @@ TEST(twdiw_presentation_verify, appliesEachClockSkewToItsOwnValidityPeriod)
 
   EXPECT_EQ(verify_presentation(presentation_fixture("credential expired"), options), TWDIW_SUCCESS);
   EXPECT_EQ(verify_presentation(presentation_fixture("nbf in the future"), options), TWDIW_ERROR_NOT_YET_VALID);
+}
+
+TEST(twdiw_presentation_verify, returnsErrorIfAClockSkewIsLargerThanOneDay)
+{
+  twdiw_presentation_options_t options = request_options();
+
+  options.clock_skew            = TWDIW_MAX_CLOCK_SKEW;
+  options.credential.clock_skew = TWDIW_MAX_CLOCK_SKEW;
+
+  EXPECT_EQ(verify_presentation(PRESENTATION, options), TWDIW_SUCCESS);
+
+  options.clock_skew = TWDIW_MAX_CLOCK_SKEW + 1U;
+
+  EXPECT_EQ(verify_presentation(PRESENTATION, options), TWDIW_ERROR_INVALID_ARGUMENT);
+
+  options.clock_skew            = TWDIW_MAX_CLOCK_SKEW;
+  options.credential.clock_skew = TWDIW_MAX_CLOCK_SKEW + 1U;
+
+  EXPECT_EQ(verify_presentation(PRESENTATION, options), TWDIW_ERROR_INVALID_ARGUMENT);
+
+  options.clock_skew            = std::numeric_limits<uint32_t>::max();
+  options.credential.clock_skew = std::numeric_limits<uint32_t>::max();
+
+  EXPECT_EQ(verify_presentation(PRESENTATION, options), TWDIW_ERROR_INVALID_ARGUMENT);
 }
 
 TEST(twdiw_presentation_verify, returnsErrorIfGivenANullPointer)

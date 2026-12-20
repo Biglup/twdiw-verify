@@ -318,24 +318,35 @@ public class TwdiwVerifierTests
     }
 
     /// <summary>
-    /// Checks that every clock skew of 32 bits reaches the library: the sample starts to be valid 1767225600
-    /// seconds after the time zero.
+    /// Checks that every clock skew up to one day reaches the library: the sample starts to be valid 86400
+    /// seconds after the time 1767139200.
     /// </summary>
     /// <param name="clockSkew">The clock skew.</param>
-    /// <param name="valid">Whether the sample is valid at the time zero with that clock skew.</param>
+    /// <param name="valid">Whether the sample is valid at the time 1767139200 with that clock skew.</param>
     [Theory]
     [InlineData(0u, false)]
-    [InlineData(1767225599u, false)]
-    [InlineData(1767225600u, true)]
-    [InlineData(2147483648u, true)]
-    [InlineData(uint.MaxValue, true)]
-    public void TakesEveryClockSkewOf32Bits(uint clockSkew, bool valid)
+    [InlineData(86399u, false)]
+    [InlineData(86400u, true)]
+    public void TakesEveryClockSkewUpToOneDay(uint clockSkew, bool valid)
     {
         CredentialResult result = TwdiwVerifier.VerifyCredential(
             TestData.ReadBytes("inputs/credential.txt"),
-            new CredentialOptions { Now = 0, ClockSkew = clockSkew });
+            new CredentialOptions { Now = 1767139200, ClockSkew = clockSkew });
 
         Assert.Equal(valid, result.Valid);
+    }
+
+    /// <summary>
+    /// Checks that a clock skew beyond one day is refused when the options are created.
+    /// </summary>
+    [Fact]
+    public void RefusesAClockSkewBeyondOneDay()
+    {
+        Assert.Equal(86400u, TwdiwVerifier.MaxClockSkew);
+        Assert.Equal(TwdiwVerifier.MaxClockSkew, new StatusListOptions { ClockSkew = TwdiwVerifier.MaxClockSkew }.ClockSkew);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CredentialOptions { ClockSkew = TwdiwVerifier.MaxClockSkew + 1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PresentationOptions { ClockSkew = TwdiwVerifier.MaxClockSkew + 1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StatusListOptions { ClockSkew = uint.MaxValue });
     }
 
     /// <summary>

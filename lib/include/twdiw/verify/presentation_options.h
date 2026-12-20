@@ -89,7 +89,8 @@ typedef struct
      *
      * A presentation is accepted this many seconds before its validity period starts and this
      * many seconds after it ends. The default is zero. The wallet verifier accepts a
-     * presentation up to 30 seconds before its start.
+     * presentation up to 30 seconds before its start. The largest value accepted is
+     * \ref TWDIW_MAX_CLOCK_SKEW.
      *
      * \remarks A presentation whose period ends at or before its start is refused regardless of
      *          this value.

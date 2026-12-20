@@ -35,13 +35,13 @@ public sealed class Presentation
     /// <summary>
     /// Creates a presentation.
     /// </summary>
-    /// <param name="holder">The identifier of the holder.</param>
+    /// <param name="holder">The identifier of the holder, from the credentials.</param>
     /// <param name="audience">The audience the presentation was made for.</param>
     /// <param name="nonce">The nonce the presentation carries.</param>
     /// <param name="id">The identifier of the presentation.</param>
     /// <param name="notBefore">The first second the presentation is valid at.</param>
     /// <param name="expiresAt">The last second the presentation is valid at.</param>
-    /// <param name="holderPublicKey">The public key of the holder.</param>
+    /// <param name="holderPublicKey">The key that signed the presentation and that every credential is bound to.</param>
     /// <param name="credentials">The credentials the presentation carries.</param>
     internal Presentation(
         string holder,
@@ -63,7 +63,10 @@ public sealed class Presentation
         Credentials = credentials;
     }
 
-    /// <summary>Gets the identifier of the holder, a <c>did:key</c>.</summary>
+    /// <summary>
+    /// Gets the identifier of the holder, a <c>did:key</c>: the <c>sub</c> the issuer signed into the credentials,
+    /// which all of them share. The presentation may write the same key in another way in its own <c>sub</c>.
+    /// </summary>
     public string Holder { get; }
 
     /// <summary>Gets the audience the presentation was made for.</summary>
@@ -81,7 +84,11 @@ public sealed class Presentation
     /// <summary>Gets the last second the presentation is valid at, in seconds since the Unix epoch.</summary>
     public long ExpiresAt { get; }
 
-    /// <summary>Gets the public key of the holder as 128 lowercase hexadecimal digits, X then Y.</summary>
+    /// <summary>
+    /// Gets the key that signed the presentation and that every credential is bound to, as 128 lowercase
+    /// hexadecimal digits, X then Y. It is the stable identity of the holder key: one key can be written as
+    /// more than one identifier, but it has one <c>HolderPublicKey</c>.
+    /// </summary>
     public string HolderPublicKey { get; }
 
     /// <summary>Gets the credentials the presentation carries, in its order. Each of them was verified.</summary>

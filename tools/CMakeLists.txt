@@ -158,8 +158,8 @@ IF (TESTING_ENABLED)
                 "credential.txt|--now|1798761608|--clock-skew|10")
   ADD_CLI_TEST (credential_after_validity_period_beyond_clock_skew 1 "RESULT: INVALID \\(Expired\\.\\)\n$"
                 "credential.txt|--now|1798761609|--clock-skew|10")
-  ADD_CLI_TEST (credential_with_largest_clock_skew 0 "\nClock skew allowed, in seconds: 4294967295\n.*${TWDIW_CLI_VALID}"
-                "credential.txt|--now|0|--clock-skew|4294967295")
+  ADD_CLI_TEST (credential_with_largest_clock_skew 0 "\nClock skew allowed, in seconds: 86400\n.*${TWDIW_CLI_VALID}"
+                "credential.txt|--now|1767139200|--clock-skew|86400")
   ADD_CLI_TEST (credential_named_as_presentation 1 "Input: presentation.*RESULT: INVALID \\(Invalid encoding\\.\\)\n$"
                 "--presentation|--skip-audience-check|--skip-nonce-check|credential.txt|--now|${TWDIW_CLI_NOW}")
   ADD_CLI_TEST (credential_with_presentation_options 2 "error: the input is a credential"
@@ -330,7 +330,9 @@ IF (TESTING_ENABLED)
                 "credential.txt|--clock-skew|-1" REJECT "${TWDIW_CLI_RESULT_LINE}")
   ADD_CLI_TEST (clock_skew_with_a_fraction 2 "error: --clock-skew needs a number of seconds"
                 "credential.txt|--clock-skew|1.5" REJECT "${TWDIW_CLI_RESULT_LINE}")
-  ADD_CLI_TEST (clock_skew_too_large 2 "error: --clock-skew needs a number of seconds"
+  ADD_CLI_TEST (clock_skew_too_large 2 "error: --clock-skew needs a number of seconds from 0 to 86400"
+                "credential.txt|--clock-skew|86401" REJECT "${TWDIW_CLI_RESULT_LINE}")
+  ADD_CLI_TEST (clock_skew_beyond_32_bits 2 "error: --clock-skew needs a number of seconds"
                 "credential.txt|--clock-skew|4294967296" REJECT "${TWDIW_CLI_RESULT_LINE}")
   ADD_CLI_TEST (clock_skew_far_too_large 2 "error: --clock-skew needs a number of seconds"
                 "credential.txt|--clock-skew|99999999999999999999" REJECT "${TWDIW_CLI_RESULT_LINE}")

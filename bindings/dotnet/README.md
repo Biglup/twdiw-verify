@@ -5,8 +5,6 @@ C# binding of [twdiw-verify](../../README.en.md), the C library for verifying Ta
 accepted from C is accepted here, and one that is refused is refused with the same result code. It is used
 the same way from F# and Visual Basic.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One package, `Biglup.TwdiwVerify`, with no dependency at run time. Its only test dependencies are xUnit and
   the test SDK of .NET.
 - The C sources are compiled by a script before the package is built. That needs the .NET SDK, bash and a C
@@ -311,6 +309,14 @@ nothing from a text the library refused is handed out. When `Valid` is true they
 - A `Presentation` has `Holder`, `Audience`, `Nonce`, `Id`, `NotBefore`, `ExpiresAt`, `HolderPublicKey` and
   `Credentials`, a list of credentials with the members above.
 
+**Holder.** `Holder` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`HolderPublicKey`, which is the stable identity of the holder key. A presentation in which two credentials
+have the same issuer-signed header and payload is refused with `TWDIW_ERROR_DECODING`, whatever their
+disclosures or the encoding of their signature.
+
 No list can be changed. The classes do not override `Equals` or `GetHashCode`.
 
 Every binding calls the name of the result code `errorName`, in the case of its language, and here it is the
@@ -382,12 +388,11 @@ list that is refused:
 |-----------|------|
 | `ArgumentNullException` | A string or the options of a presentation are null. `ParamName` is the name of the argument. |
 | `ArgumentException` | A text is longer than the [input limit](#input-limit), a `string` holds a surrogate without its pair, the options of a presentation name no audience or no nonce while the check is on, or a text of the options is set both as a string and as bytes. The ones about the texts of the options are thrown when the options are created, and the others by the call. |
-| `ArgumentOutOfRangeException` | `MaxInputLength` is negative or beyond the largest limit. It is thrown when the options are created. |
+| `ArgumentOutOfRangeException` | `MaxInputLength` is negative or beyond the largest limit, or `ClockSkew` is beyond `MaxClockSkew`. It is thrown when the options are created. |
 | `OutOfMemoryException` | There is no memory for the buffers of the call, see [Memory](#memory). |
 | `DllNotFoundException` | The native library could not be loaded, see [How the native library is found](#how-the-native-library-is-found). |
 
-A time and a clock skew cannot be out of range, because a `long` and a `uint` are exactly what the library
-takes.
+A time cannot be out of range, because a `long` is exactly what the library takes.
 
 **Defects.** `TwdiwInternalException` is apart from the others. It means the C library did what it never
 does: its one-time initialization failed, a call wrote no document, or the document is not one the library
@@ -412,7 +417,9 @@ library returned.
 - **Times in a result are `long`.** `NotBefore` and `ExpiresAt` are written in full by the library and read
   in full.
 - **`ClockSkew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet, as a `uint`. It is 0 when not set, which is what the wallet verifier applies.
+  wallet, as a `uint` from 0 to `TwdiwVerifier.MaxClockSkew`, 86400, which is one day. A larger one is
+  refused with an `ArgumentOutOfRangeException` when the options are created. It is 0 when not set, which is
+  what the wallet verifier applies.
 - **Texts are compared as bytes.** A `string` is encoded as UTF-8, and the lengths the library gets are
   numbers of bytes, not of characters. Nothing is normalized: an audience in another Unicode normalization
   form is another audience.
@@ -470,12 +477,13 @@ Options and results cannot be changed and can be shared between threads.
 
 ## What is checked and what is not
 
-The checks are the ones of the C library, see
-[What is checked and what is not](../../docs/integration.md#responsibilities). In short, for a credential:
-the issuer signature under the `did:key` of the issuer, the validity period, the holder binding and the
-digest of every disclosure. For a presentation: the holder signature, the audience, the nonce, the validity
-period and every credential it carries. For a status list: its signature under the key the caller gives, its
-validity period, its address and purpose, and the bit of the entry.
+The checks are the ones of the C library, see [What is checked and what is
+not](../../docs/integration.md#responsibilities). In short, for a credential: the issuer signature under the
+`did:key` of the issuer, the validity period, that `sub` and `cnf.jwk` name the same key, and the digest of
+every disclosure. A credential alone does not prove that its presenter holds that key: only a presentation
+does. For a presentation: the holder signature, the audience, the nonce, the validity period and every
+credential it carries. For a status list: its signature under the key the caller gives, its validity period,
+its address and purpose, and the bit of the entry.
 
 A valid result is not a decision to accept. These stay with the caller:
 
@@ -566,11 +574,10 @@ the folders can be named for.
 `dotnet test`, run in `bindings/dotnet` once the native library is built, runs these with xUnit:
 
 - Every case of the [shared test data](../../testdata/README.md) through the binding, comparing the bytes of
-  `GetJson()` with the expected document, once with the texts as bytes and once as strings: 126 cases, 252
-  comparisons. One of the cases has a status list whose compressed data ends early, which takes the inflater
-  through its `longjmp`.
+  `GetJson()` with the expected document, once with the texts as bytes and once as strings. One of the cases has a status list whose compressed data
+  ends early, which takes the inflater through its `longjmp`.
 - The typed interface: the members of the results, times beyond 32 bits and negative times, the time 0 and
-  no time, `At` before 1970 and beyond 2038, every clock skew of 32 bits, an audience and a nonce outside
+  no time, `At` before 1970 and beyond 2038, every clock skew up to one day, an audience and a nonce outside
   ASCII, bytes that are not UTF-8, strings with a surrogate without its pair in every place a string is
   taken, the value of a claim as text and as a `JsonElement` with `1e999`, an integer of 30 digits, a decimal
   fraction of 29 digits and repeated member names, the input limit and its override for every text of every

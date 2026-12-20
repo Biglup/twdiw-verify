@@ -45,8 +45,8 @@ export interface VerifyOptions {
 
   /**
    * Number of seconds the clock that gives the time may differ from the clock of the issuer
-   * and of the wallet, from 0 to 4294967295. It is 0 when left out, which is what the wallet
-   * verifier applies.
+   * and of the wallet, from 0 to 86400, which is one day. It is 0 when left out, which is what
+   * the wallet verifier applies.
    */
   clockSkew?: number | undefined;
 
@@ -242,7 +242,8 @@ export interface Credential {
  */
 export interface Presentation {
   /**
-   * The identifier of the holder that signed the presentation.
+   * The identifier of the holder: the `sub` the issuer signed into the credentials, which all of
+   * them share. The presentation may write the same key in another way in its own `sub`.
    */
   holder: string;
 
@@ -272,7 +273,9 @@ export interface Presentation {
   expiresAt: bigint;
 
   /**
-   * The public key of the holder: 128 lowercase hexadecimal digits, X then Y.
+   * The key that signed the presentation and that every credential is bound to: 128 lowercase
+   * hexadecimal digits, X then Y. It is the stable identity of the holder key: one key can be
+   * written as more than one identifier, but it has one `holderPublicKey`.
    */
   holderPublicKey: string;
 

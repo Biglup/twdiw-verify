@@ -55,8 +55,10 @@ reproduce and to read it:
   time in 32 bits gets wrong, and some have the time -1, which the library refuses with
   `TWDIW_ERROR_INVALID_ARGUMENT`. No time in the manifest is beyond 2^53, so a JSON reader that keeps numbers
   as doubles reads the manifest exactly. An expected output can hold a larger number: compare it as text.
-- **`clock_skew` is an unsigned 32 bit number**, and some cases have the largest one, 4294967295. The cases
-  with `clock_skew` in their name give another result when the clock skew is left at zero.
+- **`clock_skew` is a number from 0 to 86400**, which is `TWDIW_MAX_CLOCK_SKEW`, one day, and some cases have
+  the largest one. The library refuses a larger clock skew with `TWDIW_ERROR_INVALID_ARGUMENT`, and a binding
+  refuses it as misuse before calling the library, so no case has one. The cases with `clock_skew` in their
+  name give another result when the clock skew is left at zero.
 
 ## The manifest
 

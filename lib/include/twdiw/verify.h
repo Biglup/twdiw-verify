@@ -55,12 +55,14 @@ extern "C" {
 #endif /* __cplusplus */
 
 /**
- * \brief Verifies a wallet credential: the signature of its issuer, its validity period, its
- *        holder binding and its disclosures.
+ * \brief Verifies a wallet credential: the signature of its issuer, its validity period, that
+ *        its \c sub and \c cnf.jwk name the same key, and its disclosures.
  *
  * The credential is an SD-JWT signed with ES256 by the key its \c did:key issuer identifier
  * carries. On success, \p credential describes what the credential says. Success means the
  * credential is authentic and well formed; it does not mean the credential should be accepted.
+ * Checking a credential alone does not prove that its presenter holds the holder key: only
+ * \ref twdiw_presentation_verify does.
  *
  * \param[in] text The credential in SD-JWT compact form. It does not need a null terminator.
  * \param[in] length Number of characters in \p text.
@@ -74,9 +76,10 @@ extern "C" {
  * \return \ref TWDIW_SUCCESS only if every check passes.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p text, \p workspace or \p credential is NULL, or a
  *         required array of \p workspace is NULL.
- * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative, or the signed part of the credential
- *         (its header, a period and its payload) or one of its disclosures is 4 GiB or more,
- *         which exceeds what the hash accepts.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative, the clock skew of \p options is
+ *         larger than \ref TWDIW_MAX_CLOCK_SKEW, or the signed part of the credential (its
+ *         header, a period and its payload) or one of its disclosures is 4 GiB or more, which
+ *         exceeds what the hash accepts.
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE An array of \p workspace is too small.
  * \retval TWDIW_ERROR_DECODING The text is not an SD-JWT; a part is not valid base64url or not
  *         valid JSON; a claim checked below is missing, repeated, empty or of the wrong type;
@@ -270,16 +273,17 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *
  * \return \ref TWDIW_SUCCESS only if every check passes.
  * \retval TWDIW_ERROR_POINTER_IS_NULL A pointer, or a required array of \p workspace, is NULL.
- * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative; the options ask for the audience or
- *         the nonce to be checked and give none to compare with; or the signed part of the
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative; either clock skew of \p options is
+ *         larger than \ref TWDIW_MAX_CLOCK_SKEW; the options ask for the audience or the nonce
+ *         to be checked and give none to compare with; or the signed part of the
  *         presentation (its header, a period and its payload) is 4 GiB or more, which exceeds
  *         what the hash accepts.
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE An array of \p workspace is too small, or the
  *         presentation carries more credentials than \p credentials can hold.
  * \retval TWDIW_ERROR_DECODING The text is not a JWS; a part is not valid base64url or not valid
  *         JSON; a claim checked below is missing, repeated, empty or of the wrong type; \c sub
- *         or \c iss is not written as an identifier or its key does not decode; or \c exp is not
- *         after \c nbf.
+ *         or \c iss is not written as an identifier or its key does not decode; \c exp is not
+ *         after \c nbf; or two credentials have the same issuer-signed header and payload.
  * \retval TWDIW_ERROR_UNSUPPORTED \c sub or \c iss is an identifier of another method or with
  *         another kind of key than the wallet uses; the header exceeds the limits of
  *         \ref twdiw_jws_verify_es256, has a \c crit member, or announces no algorithm or one
@@ -289,8 +293,9 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *         options.
  * \retval TWDIW_ERROR_EXPIRED The current time is at or after \c exp, with the allowance of the
  *         options.
- * \retval TWDIW_ERROR_HOLDER_MISMATCH \c iss carries another key than \c sub, or a credential is
- *         bound to another key than the one that signed the presentation.
+ * \retval TWDIW_ERROR_HOLDER_MISMATCH \c iss carries another key than \c sub, a credential is
+ *         bound to another key than the one that signed the presentation, or two credentials
+ *         name their holder by different \c sub texts.
  * \retval TWDIW_ERROR_AUDIENCE_MISMATCH \c aud is not the expected audience.
  * \retval TWDIW_ERROR_NONCE_MISMATCH \c nonce is not the expected nonce.
  *
@@ -317,9 +322,14 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *          -# \c vp is an object, and \c vp.verifiableCredential is a nonempty array of no more
  *             elements than \p credentials can hold.
  *          -# Each credential, in the order of the presentation, is a string that passes every
- *             check of \ref twdiw_credential_verify, its issuer signature first, and is bound to
- *             the holder key by its \c cnf.jwk. An element is checked to be a string only after
- *             the credentials before it are verified.
+ *             check of \ref twdiw_credential_verify, its issuer signature first, does not
+ *             have the same issuer-signed header and payload as a credential before it, is
+ *             bound to the holder key by its \c cnf.jwk, and has the same \c sub as the first
+ *             credential, byte for byte. Two credentials with the same header and payload are
+ *             refused with \ref TWDIW_ERROR_DECODING whatever their disclosures or the encoding
+ *             of their signature, and they are compared after escape sequences are decoded. An
+ *             element is checked to be a string only after the credentials before it are
+ *             verified.
  *          -# \c aud equals the expected audience, byte for byte, unless the options skip the
  *             check.
  *          -# \c nonce equals the expected nonce, byte for byte, unless the options skip the
@@ -327,6 +337,13 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *
  * \remarks Key source: the key that verifies the presentation is the one its \c sub identifier
  *          carries. The \c jwk member of the header is not read.
+ *
+ * \remarks Holder identity: the \c holder of the result is the \c sub of the credentials, which
+ *          the issuer signed, and not the \c sub of the presentation, which the wallet writes.
+ *          The \c sub and \c iss of the presentation are compared with the credentials by the
+ *          key they carry, not by their text, so the same key can be written in more than one
+ *          way there. \c holder_public_key is the stable identity of the holder key: use it, not
+ *          an identifier, to recognize the same holder across presentations.
  *
  * \remarks Presentations without a request: the wallet can also make a presentation with no
  *          request from a verifier, which it uses to hand a credential over NFC. Such a

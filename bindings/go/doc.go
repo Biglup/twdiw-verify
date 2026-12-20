@@ -48,12 +48,12 @@
 // closed.
 //
 // An error means the call was misused or there was no memory for its buffers:
-// [ErrInputTooLong], [ErrMaxInputLengthOutOfRange], [ErrMissingAudience], [ErrMissingNonce]
-// and [ErrOutOfMemory], each of which errors.Is finds. One error is apart from those:
-// [ErrInternal], with the type [*InternalError], reports a defect of the C library or of the
-// package, which no input is meant to cause. It is an error and not a panic, and it carries
-// nothing from the input. The package never panics because of something the C library
-// returned.
+// [ErrInputTooLong], [ErrMaxInputLengthOutOfRange], [ErrClockSkewOutOfRange],
+// [ErrMissingAudience], [ErrMissingNonce] and [ErrOutOfMemory], each of which errors.Is finds.
+// One error is apart from those: [ErrInternal], with the type [*InternalError], reports a
+// defect of the C library or of the package, which no input is meant to cause. It is an error
+// and not a panic, and it carries nothing from the input. The package never panics because of
+// something the C library returned.
 //
 // # Logging
 //

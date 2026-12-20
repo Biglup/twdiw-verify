@@ -52,6 +52,9 @@ public static class TwdiwVerifier
     /// <summary>The largest input limit the options take: 4 MiB.</summary>
     public const int LargestMaxInputLength = 4194304;
 
+    /// <summary>The largest clock skew the options take, in seconds: 86400, which is one day.</summary>
+    public const uint MaxClockSkew = 86400;
+
     /// <summary>The options of a call that gives none.</summary>
     private static readonly CredentialOptions DefaultCredentialOptions = new();
 
@@ -71,8 +74,9 @@ public static class TwdiwVerifier
     /// <param name="text">The credential in SD-JWT compact form, as it was received.</param>
     /// <param name="options">The time, the clock skew and the input limit, or null for the defaults.</param>
     /// <returns>
-    /// The result. It is valid when the issuer signature, the validity period, the holder binding and the
-    /// digest of every disclosure hold. Issuer trust, revocation, suspension and the schema are not checked.
+    /// The result. It is valid when the issuer signature, the validity period and the digest of every
+    /// disclosure hold, and <c>sub</c> and <c>cnf.jwk</c> name the same key. Only a presentation proves that
+    /// the presenter holds that key. Issuer trust, revocation, suspension and the schema are not checked.
     /// </returns>
     /// <exception cref="ArgumentException">The text is longer than the input limit.</exception>
     /// <exception cref="OutOfMemoryException">There is no memory for the buffers of the call.</exception>

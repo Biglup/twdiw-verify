@@ -4,8 +4,6 @@ Rust binding of [twdiw-verify](../../README.en.md), the C library for verifying 
 (數位憑證皮夾) credentials. It carries the C library compiled in, so a credential that is accepted from C is
 accepted here, and one that is refused is refused with the same result code.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One crate, `twdiw-verify`, with no dependency at run time. Its only build dependency is
   [cc](https://crates.io/crates/cc), which runs the C compiler.
 - The C sources are compiled when the crate is built. That needs a C compiler and nothing else: no CMake and
@@ -276,6 +274,14 @@ nothing from a text the library refused is handed out. When `valid()` is true th
 - A `Presentation` has `holder()`, `audience()`, `nonce()`, `id()`, `not_before()`, `expires_at()`,
   `holder_public_key()` and `credentials()`, a slice of credentials with the methods above.
 
+**Holder.** `holder()` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`holder_public_key()`, which is the stable identity of the holder key. A presentation in which two credentials
+have the same issuer-signed header and payload is refused with `TWDIW_ERROR_DECODING`, whatever their
+disclosures or the encoding of their signature.
+
 `credential()` and `presentation()` lend what was verified. `into_credential()` and `into_presentation()`
 take it out of the result instead, as an `Option<Credential>` and an `Option<Presentation>`, so a caller that
 keeps the verified data does not clone it. The rest of the result, the document included, is dropped with
@@ -326,8 +332,9 @@ needed exactly.
 
 **Errors.** A function gives an `Error` for misuse and when memory runs out: `Error::InputTooLong` for a text
 longer than the [input limit](#input-limit), `Error::MaxInputLengthOutOfRange` for a limit beyond the largest
-one, `Error::MissingAudience` and `Error::MissingNonce` for a presentation whose options name none while the
-check is on, and `Error::OutOfMemory` when there is no memory for the buffers of a call. `Error` implements
+one, `Error::ClockSkewOutOfRange` for a clock skew beyond `MAX_CLOCK_SKEW`, `Error::MissingAudience` and
+`Error::MissingNonce` for a presentation whose options name none while the check is on, and
+`Error::OutOfMemory` when there is no memory for the buffers of a call. `Error` implements
 `std::error::Error`, and it may get more variants, so a `match` on it needs a wildcard arm. A time cannot be
 out of range, because an `i64` is exactly what the library takes.
 
@@ -371,7 +378,8 @@ the C library is not UTF-8.
 - **Times in a result are `i64`.** `not_before()` and `expires_at()` are written in full by the library and
   read in full.
 - **`clock_skew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet, as a `u32`. It is 0 when not set, which is what the wallet verifier applies.
+  wallet, as a `u32` from 0 to `MAX_CLOCK_SKEW`, 86400, which is one day. A larger one is refused with
+  `Error::ClockSkewOutOfRange`. It is 0 when not set, which is what the wallet verifier applies.
 - **Texts are compared as bytes.** The lengths the library gets are numbers of bytes, not of characters.
   Nothing is normalized: an audience in another Unicode normalization form is another audience.
 - **A `str` is always well-formed.** Rust does not let a `str` hold a surrogate or anything else UTF-8 does
@@ -449,12 +457,13 @@ several threads run in parallel.
 
 ## What is checked and what is not
 
-The checks are the ones of the C library, see
-[What is checked and what is not](../../docs/integration.md#responsibilities). In short, for a credential:
-the issuer signature under the `did:key` of the issuer, the validity period, the holder binding and the
-digest of every disclosure. For a presentation: the holder signature, the audience, the nonce, the validity
-period and every credential it carries. For a status list: its signature under the key the caller gives, its
-validity period, its address and purpose, and the bit of the entry.
+The checks are the ones of the C library, see [What is checked and what is
+not](../../docs/integration.md#responsibilities). In short, for a credential: the issuer signature under the
+`did:key` of the issuer, the validity period, that `sub` and `cnf.jwk` name the same key, and the digest of
+every disclosure. A credential alone does not prove that its presenter holds that key: only a presentation
+does. For a presentation: the holder signature, the audience, the nonce, the validity period and every
+credential it carries. For a status list: its signature under the key the caller gives, its validity period,
+its address and purpose, and the bit of the entry.
 
 A valid result is not a decision to accept. These stay with the caller:
 

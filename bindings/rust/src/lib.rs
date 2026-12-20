@@ -136,7 +136,7 @@ pub use api::{check_status_list, verify_credential, verify_presentation, version
 pub use error::Error;
 pub use options::{
     CredentialOptions, PresentationOptions, StatusListOptions, DEFAULT_MAX_INPUT_LENGTH,
-    LARGEST_MAX_INPUT_LENGTH,
+    LARGEST_MAX_INPUT_LENGTH, MAX_CLOCK_SKEW,
 };
 pub use types::{
     Claim, Credential, CredentialResult, Presentation, PresentationResult, StatusEntry,

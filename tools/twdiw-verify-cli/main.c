@@ -445,7 +445,7 @@ print_usage(void)
     "  --clock-skew <seconds>  How far the clock that gives the time may be from the clock of the\n"
     "                          issuer or of the wallet. A validity period starts this many\n"
     "                          seconds earlier and ends this many seconds later. The default\n"
-    "                          is 0.\n"
+    "                          is 0 and the largest value is 86400, one day.\n"
     "  --audience <text>       The audience a presentation must be made for: the client_id of the\n"
     "                          request it answers.\n"
     "  --nonce <text>          The nonce a presentation must carry: the nonce of that request.\n"
@@ -550,8 +550,8 @@ parse_time(const char* text, int64_t* seconds)
  * \param[in] text The digits, with a null terminator.
  * \param[out] seconds Receives the clock skew. It is zero on failure.
  *
- * \return true if \p text is one or more digits and the number fits an unsigned 32 bit value,
- *         which is what the library takes.
+ * \return true if \p text is one or more digits and the number is at most
+ *         \ref TWDIW_MAX_CLOCK_SKEW, the largest clock skew the library takes.
  */
 static bool
 parse_clock_skew(const char* text, uint32_t* seconds)
@@ -560,7 +560,7 @@ parse_clock_skew(const char* text, uint32_t* seconds)
 
   *seconds = 0U;
 
-  if (!parse_time(text, &value) || (value > (int64_t)UINT32_MAX))
+  if (!parse_time(text, &value) || (value > (int64_t)TWDIW_MAX_CLOCK_SKEW))
   {
     return false;
   }
@@ -759,7 +759,7 @@ parse_arguments(const int argc, char** argv, arguments_t* arguments)
       {
         if (!parse_clock_skew(argv[i], &arguments->clock_skew))
         {
-          (void)fputs("error: --clock-skew needs a number of seconds from 0 to 4294967295, written with digits only\n", stderr);
+          (void)fputs("error: --clock-skew needs a number of seconds from 0 to 86400, written with digits only\n", stderr);
           return false;
         }
       }

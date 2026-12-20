@@ -248,7 +248,8 @@ pub struct Presentation {
 }
 
 impl Presentation {
-    /// The identifier of the holder that signed the presentation.
+    /// The identifier of the holder: the `sub` the issuer signed into the credentials, which all
+    /// of them share. The presentation may write the same key in another way in its own `sub`.
     pub fn holder(&self) -> &str {
         &self.holder
     }
@@ -278,7 +279,9 @@ impl Presentation {
         self.expires_at
     }
 
-    /// The public key of the holder: 128 lowercase hexadecimal digits, X then Y.
+    /// The key that signed the presentation and that every credential is bound to: 128 lowercase
+    /// hexadecimal digits, X then Y. It is the stable identity of the holder key: one key can be
+    /// written as more than one identifier, but it has one `holder_public_key`.
     pub fn holder_public_key(&self) -> &str {
         &self.holder_public_key
     }

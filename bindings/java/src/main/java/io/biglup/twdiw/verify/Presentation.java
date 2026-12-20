@@ -30,7 +30,7 @@ import java.util.List;
  * <p>A presentation cannot be changed and can be shared between threads.
  */
 public final class Presentation {
-    /** The identifier of the holder that signed the presentation. */
+    /** The identifier of the holder, from the credentials. */
     private final String holder;
 
     /** The audience the presentation was made for. */
@@ -48,7 +48,7 @@ public final class Presentation {
     /** The time the presentation expires. */
     private final long expiresAt;
 
-    /** The public key of the holder. */
+    /** The key that signed the presentation and that every credential is bound to. */
     private final String holderPublicKey;
 
     /** The credentials the presentation carries. */
@@ -57,13 +57,13 @@ public final class Presentation {
     /**
      * Creates a presentation. The list is copied.
      *
-     * @param holder the identifier of the holder that signed the presentation
+     * @param holder the identifier of the holder, from the credentials
      * @param audience the audience the presentation was made for
      * @param nonce the nonce the presentation carries
      * @param id the identifier of the presentation
      * @param notBefore the time the presentation becomes valid
      * @param expiresAt the time the presentation expires
-     * @param holderPublicKey the public key of the holder
+     * @param holderPublicKey the key that signed the presentation and that every credential is bound to
      * @param credentials the credentials the presentation carries
      */
     Presentation(
@@ -86,7 +86,9 @@ public final class Presentation {
     }
 
     /**
-     * Gets the identifier of the holder that signed the presentation.
+     * Gets the identifier of the holder: the {@code sub} the issuer signed into the credentials, which
+     * all of them share. The presentation may write the same key in another way in its own
+     * {@code sub}.
      *
      * @return the identifier, never null
      */
@@ -140,7 +142,9 @@ public final class Presentation {
     }
 
     /**
-     * Gets the public key of the holder.
+     * Gets the key that signed the presentation and that every credential is bound to. It is the
+     * stable identity of the holder key: one key can be written as more than one identifier, but it
+     * has one {@code holderPublicKey}.
      *
      * @return 128 lowercase hexadecimal digits, X then Y. Never null.
      */

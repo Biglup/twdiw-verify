@@ -110,7 +110,7 @@ func TestManifestCoversWhatBindingsGetWrong(t *testing.T) {
 		refused = refused || c.Result != "TWDIW_SUCCESS"
 		beyond32Bits = beyond32Bits || c.Now > math.MaxUint32
 		negative = negative || c.Now < 0
-		largestSkew = largestSkew || c.ClockSkew == math.MaxUint32
+		largestSkew = largestSkew || c.ClockSkew == MaxClockSkew
 	}
 
 	if !accepted || !refused || !beyond32Bits || !negative || !largestSkew {

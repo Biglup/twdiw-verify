@@ -96,7 +96,9 @@ type Credential struct {
 // key of the holder, the audience, the nonce and every credential with its claims. Only a
 // result is safe to log, see [PresentationResult].
 type Presentation struct {
-	// Holder is the identifier of the holder that signed the presentation.
+	// Holder is the identifier of the holder: the sub the issuer signed into the credentials,
+	// which all of them share. The presentation may write the same key in another way in its
+	// own sub.
 	Holder string
 	// Audience is the audience the presentation was made for.
 	Audience string
@@ -108,8 +110,10 @@ type Presentation struct {
 	NotBefore int64
 	// ExpiresAt is the time the presentation expires, in seconds since the Unix epoch.
 	ExpiresAt int64
-	// HolderPublicKey is the public key of the holder: 128 lowercase hexadecimal digits, X
-	// then Y.
+	// HolderPublicKey is the key that signed the presentation and that every credential is
+	// bound to: 128 lowercase hexadecimal digits, X then Y. It is the stable identity of the
+	// holder key: one key can be written as more than one identifier, but it has one
+	// HolderPublicKey.
 	HolderPublicKey string
 	// Credentials holds the credentials the presentation carries, in its order. Each of them
 	// was verified.

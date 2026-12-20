@@ -1377,6 +1377,28 @@ TEST(twdiw_simple, appliesTheClockSkewToEveryValidityPeriod)
   }
 }
 
+TEST(twdiw_simple, refusesAClockSkewLargerThanOneDay)
+{
+  for (const char* name: { "credential_valid", "presentation_valid", "status_list_clear" })
+  {
+    Case item = find_case(name);
+
+    item.clock_skew = TWDIW_MAX_CLOCK_SKEW;
+
+    EXPECT_EQ(run(call_of(item)).result, TWDIW_SUCCESS) << name;
+
+    for (const uint32_t clock_skew: { TWDIW_MAX_CLOCK_SKEW + 1U, UINT32_MAX })
+    {
+      item.clock_skew = clock_skew;
+
+      const Outcome outcome = run(call_of(item));
+
+      EXPECT_EQ(outcome.result, TWDIW_ERROR_INVALID_ARGUMENT) << name << " " << clock_skew;
+      EXPECT_EQ(outcome.json, failure(TWDIW_ERROR_INVALID_ARGUMENT, item.operation == "status_list")) << name << " " << clock_skew;
+    }
+  }
+}
+
 TEST(twdiw_simple_presentation_verify, givesTheExpectedResultForEveryFixture)
 {
   for (const presentation_fixture_t& fixture: PRESENTATION_FIXTURES)

@@ -37,6 +37,7 @@
 #include <twdiw/error.h>
 #include <twdiw/export.h>
 #include <twdiw/typedefs.h>
+#include <twdiw/verify/credential_options.h>
 
 /** \addtogroup binding
  *  \{ */
@@ -201,7 +202,8 @@ TWDIW_EXPORT size_t twdiw_simple_credential_get_json_size(size_t length);
  * \param[in] length Number of bytes in \p text.
  * \param[in] now The current time in seconds since the Unix epoch. The library has no clock.
  * \param[in] clock_skew Number of seconds the clock that gives \p now may differ from the clock
- *            of the issuer. Zero is what the wallet verifier applies.
+ *            of the issuer, at most \ref TWDIW_MAX_CLOCK_SKEW. Zero is what the wallet verifier
+ *            applies.
  * \param[out] work The work buffer, of at least \ref twdiw_simple_credential_get_work_size
  *             bytes for \p length.
  * \param[in] work_size Size of \p work in bytes.
@@ -219,7 +221,8 @@ TWDIW_EXPORT size_t twdiw_simple_credential_get_json_size(size_t length);
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE No document: \p json is too small for the
  *         document. In a document: \p work is smaller than
  *         \ref twdiw_simple_credential_get_work_size.
- * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative, or \p clock_skew is larger than
+ *         \ref TWDIW_MAX_CLOCK_SKEW.
  * \retval TWDIW_ERROR_UNSUPPORTED Any reason \ref twdiw_credential_verify documents, or the
  *         value of a claim is nested deeper than \ref TWDIW_SIMPLE_MAX_CLAIM_DEPTH.
  *
@@ -398,7 +401,7 @@ TWDIW_EXPORT size_t twdiw_simple_presentation_get_json_size(size_t length);
  *            \ref TWDIW_SIMPLE_SKIP_NONCE_CHECK.
  * \param[in] now The current time in seconds since the Unix epoch. The library has no clock.
  * \param[in] clock_skew Number of seconds the clock that gives \p now may differ from the clock
- *            of the wallet and of the issuers.
+ *            of the wallet and of the issuers, at most \ref TWDIW_MAX_CLOCK_SKEW.
  * \param[out] work The work buffer, of at least \ref twdiw_simple_presentation_get_work_size
  *             bytes for \p length.
  * \param[in] work_size Size of \p work in bytes.
@@ -415,8 +418,9 @@ TWDIW_EXPORT size_t twdiw_simple_presentation_get_json_size(size_t length);
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE No document: \p json is too small for the
  *         document. In a document: \p work is smaller than
  *         \ref twdiw_simple_presentation_get_work_size.
- * \retval TWDIW_ERROR_INVALID_ARGUMENT \p flags has an unknown bit, \p now is negative, or a
- *         check that is not skipped has no audience or nonce to compare with.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p flags has an unknown bit, \p now is negative,
+ *         \p clock_skew is larger than \ref TWDIW_MAX_CLOCK_SKEW, or a check that is not
+ *         skipped has no audience or nonce to compare with.
  * \retval TWDIW_ERROR_UNSUPPORTED Any reason \ref twdiw_presentation_verify documents; the
  *         presentation carries more than \ref TWDIW_SIMPLE_MAX_CREDENTIALS credentials; or the
  *         value of a claim of one of them is nested deeper than
@@ -426,9 +430,13 @@ TWDIW_EXPORT size_t twdiw_simple_presentation_get_json_size(size_t length);
  *
  * \remarks Document format: when \c valid is \c true, the members of \ref twdiw_presentation_t
  *          follow the first four:
- *          - \c holder, \c audience, \c nonce and \c id: strings.
+ *          - \c holder, \c audience, \c nonce and \c id: strings. \c holder is the \c sub
+ *            the issuer signed into the credentials, which all of them share, not the \c sub
+ *            the wallet wrote into the presentation.
  *          - \c not_before and \c expires_at: numbers, in seconds since the Unix epoch.
- *          - \c holder_public_key: a string of 128 lowercase hexadecimal digits, X then Y.
+ *          - \c holder_public_key: a string of 128 lowercase hexadecimal digits, X then Y. It
+ *            is the stable identity of the holder key: one key can be written as more than one
+ *            identifier, but it has one \c holder_public_key.
  *          - \c credentials: an array of objects, one for each credential in the order of the
  *            presentation. Each holds the members \ref twdiw_simple_credential_verify writes
  *            after its first four, from \c issuer to \c claims.
@@ -565,7 +573,8 @@ TWDIW_EXPORT size_t twdiw_simple_status_list_get_json_size(void);
  * \param[in] status_purpose_length Number of bytes in \p status_purpose.
  * \param[in] now The current time in seconds since the Unix epoch. The library has no clock.
  * \param[in] clock_skew Number of seconds the clock that gives \p now may differ from the clock
- *            of the issuer, see \ref twdiw_status_list_options_t.
+ *            of the issuer, at most \ref TWDIW_MAX_CLOCK_SKEW. See
+ *            \ref twdiw_status_list_options_t.
  * \param[out] work The work buffer, of at least \ref twdiw_simple_status_list_get_work_size
  *             bytes for \p list_length and \p key_length.
  * \param[in] work_size Size of \p work in bytes.

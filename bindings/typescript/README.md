@@ -4,8 +4,6 @@ TypeScript and JavaScript binding of [twdiw-verify](../../README.en.md), the C l
 Identity Wallet (數位憑證皮夾) credentials. It runs the C library as WebAssembly, so a credential that is accepted
 from C is accepted here, and one that is refused is refused with the same result code.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One ES module with type declarations and no runtime dependencies.
 - The WebAssembly module is embedded in the JavaScript, so nothing is fetched and no file is read at run
   time. There is nothing to compile on the side of the user of the package.
@@ -26,7 +24,8 @@ A page with a content security policy has to allow WebAssembly, which is what `'
 
 ## Installing
 
-The package is on npm, published from CI with provenance:
+The package is on npm. A release published by the release workflow carries provenance. Version 0.1.0 does
+not: it was published by hand.
 
 ```bash
 npm install @biglup/twdiw-verify
@@ -178,8 +177,19 @@ Nothing from a text the library refused is handed out. What was verified is plai
 - A `Presentation` has `holder`, `audience`, `nonce`, `id`, `notBefore`, `expiresAt`, `holderPublicKey` and
   `credentials`, an array of credentials with the members above.
 
+**Holder.** `holder` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`holderPublicKey`, which is the stable identity of the holder key. A presentation in which two credentials
+have the same issuer-signed header and payload is refused with `TWDIW_ERROR_DECODING`, whatever their
+disclosures or the encoding of their signature.
+
 The types are exported: `CredentialResult`, `PresentationResult`, `StatusListResult` and the ones they are
-made of. The result classes are exported as types only: a result is made by the binding, and it is frozen.
+made of. The result classes are exported as types only: a result is made by the binding, and it is
+frozen. So is what `credential()` and `presentation()` give, down to each credential, claim and parsed `value`:
+every call gives the same object, and changing any part of it throws a `TypeError` in strict mode code and has
+no effect otherwise.
 
 **Claims.** `claims` keeps the order of the disclosures in the credential. Each claim has `name`, `value` and
 `rawValue`. `rawValue` is the JSON text of the value as the issuer wrote it, but for the white space outside
@@ -252,7 +262,7 @@ writes it as `error`, the name the document of the library uses.
 - **Times in a result are `bigint`.** `notBefore` and `expiresAt` are written in full by the library, and an
   issuer may set one beyond 2^53.
 - **`clockSkew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet, from 0 to 4294967295. It is 0 when left out, which is what the wallet verifier applies.
+  wallet, from 0 to 86400, which is one day. It is 0 when left out, which is what the wallet verifier applies.
 - **Texts are compared as UTF-8, byte for byte.** A string is encoded as UTF-8 before it is handed to the
   library, and the lengths the library gets are numbers of bytes, not of UTF-16 units. Nothing is
   normalized: an audience in another Unicode normalization form is another audience.
@@ -287,12 +297,13 @@ takes texts from outside does well to lower the limit. The limit exists because 
 
 ## What is checked and what is not
 
-The checks are the ones of the C library, see
-[What is checked and what is not](../../docs/integration.md#responsibilities). In short, for a credential:
-the issuer signature under the `did:key` of the issuer, the validity period, the holder binding and the
-digest of every disclosure. For a presentation: the holder signature, the audience, the nonce, the validity
-period and every credential it carries. For a status list: its signature under the key the caller gives, its
-validity period, its address and purpose, and the bit of the entry.
+The checks are the ones of the C library, see [What is checked and what is
+not](../../docs/integration.md#responsibilities). In short, for a credential: the issuer signature under the
+`did:key` of the issuer, the validity period, that `sub` and `cnf.jwk` name the same key, and the digest of
+every disclosure. A credential alone does not prove that its presenter holds that key: only a presentation
+does. For a presentation: the holder signature, the audience, the nonce, the validity period and every
+credential it carries. For a status list: its signature under the key the caller gives, its validity period,
+its address and purpose, and the bit of the entry.
 
 A valid result is not a decision to accept. These stay with the caller:
 

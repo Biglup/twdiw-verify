@@ -133,11 +133,11 @@ defer C.free(work)
 - **Do.** Carry `now` as a signed 64 bit integer from the public interface to the C call, with no 32 bit
   integer and no floating point number in between. Hand a negative time to the library, which refuses it.
   Zero is a time: keep "no time given" apart from it, and read the clock in whole seconds only then.
-  `clock_skew` takes the full unsigned 32 bit range.
+  `clock_skew` takes 0 to 86400 (`TWDIW_MAX_CLOCK_SKEW`, one day), and any other value is misuse.
 - **Copy from.** TypeScript takes a `number` or a `bigint` and passes a `bigint` (`toTime`). Go keeps the time
   as a `*int64` that `At` makes, so that the zero value of the options means no time.
 - **Done when.** The manifest cases with a time of 2^32 or more, with the time -1 and with the clock skew
-  4294967295 pass.
+  86400 pass, and a clock skew of 86401 is refused as misuse.
 
 ### 3.6 Apply the input limits
 
@@ -202,7 +202,7 @@ Python. Test the design with the tools of the language (4.5) before building on 
 | Condition | What the caller gets |
 |-----------|----------------------|
 | The credential, presentation or status list is refused. | A result that says why. Never an error or an exception. |
-| Misuse: wrong type, ill-formed string, text beyond the limit, limit out of range, missing audience or nonce while its check is on. | The ordinary error mechanism of the language. |
+| Misuse: wrong type, ill-formed string, text beyond the limit, limit or clock skew out of range, missing audience or nonce while its check is on. | The ordinary error mechanism of the language. |
 | No memory for the buffers. | The out of memory error of the language, with nothing left behind. |
 | Anything unexpected from the C layer: initialization fails, no document, a document the library never writes. | A catchable internal error with the result code and nothing from the input. |
 
@@ -244,7 +244,7 @@ time and the largest clock skew.
   a text that is refused.
 - A claim value as exact text and as a parsed value.
 - A time beyond 32 bits handed over unchanged, a negative time refused by the library, a time beyond 2^53
-  read in full, the time 0 against no time, and every clock skew of 32 bits.
+  read in full, the time 0 against no time, and every clock skew up to one day and none beyond it.
 - An audience and a nonce outside ASCII compared byte for byte, the two skip switches, and a missing audience
   or nonce.
 - A status entry that is set and one that is not, the key id given or taken from the list, and fail closed:

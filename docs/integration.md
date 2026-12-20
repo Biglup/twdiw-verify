@@ -50,9 +50,10 @@ See [command-line.md](command-line.md).
 | The library does | Your application must |
 |------------------|-----------------------|
 | Verify the issuer signature with the key in the issuer's `did:key` | Look the issuer DID up in the trust registry and accept only status 1 (effective) |
-| Check `nbf` and `exp` against the time you pass | Pass an accurate current time, and choose a clock skew |
+| Check `nbf` and `exp` against the time you pass | Pass an accurate current time, and choose a clock skew of at most one day |
 | Check every disclosed claim against the signed digests | Decide which claims the use case requires, and refuse otherwise |
 | Check the presentation is signed by the credential's holder key | Generate an unpredictable nonce per request and accept it once |
+| Check every credential of a presentation names the same holder, refuse two credentials with the same issuer-signed header and payload whatever their disclosures or signature encoding, and return that `sub` as the holder | Recognize a returning holder by the holder public key, not by the holder identifier |
 | Compare audience and nonce with the values you expect | Pass the audience and nonce of the request this answer belongs to |
 | Verify a status list with the key you supply and read the bit | Download the status list and its key set, and trust the key |
 | Return the schema identifier | Validate claims against the schema if your use case needs it |
@@ -66,6 +67,23 @@ See [command-line.md](command-line.md).
 - [ ] Every status entry of every accepted credential is checked against a fresh status list.
 - [ ] The status list key comes from the issuer's published key set over HTTPS.
 - [ ] Only the claims you need are requested, stored and logged.
+- [ ] A limit per holder, or a check for a repeat, goes by the holder public key, which is the stable identity
+      of the holder key. One key can be written as more than one `did:key`.
+- [ ] Presentations, not bare credentials, are accepted wherever you need to know who presents a credential. A
+      credential alone shows only that its `sub` and `cnf.jwk` name the same key; only a presentation proves
+      the presenter holds that key.
+- [ ] The nonce, not the presentation text or its hash, is the replay key. An ES256 signature has more than
+      one valid encoding, because RFC 7518 does not require a low S, so the same presentation can be written
+      as different texts.
+- [ ] The key set given for a status list holds only keys of the issuer you trust. A status list is also
+      checked for its period, its `typ`, its `vc.type` and its `statusPurpose`, and its `jti` must equal the
+      `statusListCredential` address in the status entry of the credential, not the address you downloaded it
+      from. Its `iss` is never read, so a list signed by any key of the set is accepted. The C core takes one
+      public key; the simple layer and the bindings take a key set and pick the key by `kid`.
+- [ ] Code that reads a disclosure value does not assume member names are unique. A value can repeat a member
+      name; the bindings differ in what they keep, so check the README of your binding. The raw value
+      (`rawValue`, `raw_value`, `RawValue` or `rawValue()`, by binding) keeps the issuer's text apart from
+      white space outside its strings: read it when the exact value matters.
 - [ ] Verification results, not credentials, are what you log. Results are safe to log in every binding.
 - [ ] Input size limits are enforced before calling the library.
 - [ ] Multithreaded C programs call `twdiw_gzip_initialize` once at start-up; bindings do this for you.

@@ -31,6 +31,7 @@
 /* INCLUDES ******************************************************************/
 
 #include <twdiw/typedefs.h>
+#include <twdiw/verify/credential_options.h>
 
 /** \addtogroup status
  *  \{ */
@@ -55,7 +56,7 @@ typedef struct
      *
      * A status list is accepted this many seconds before its validity period starts and this
      * many seconds after it ends. The default is zero, which is what the wallet verifier
-     * applies to status lists.
+     * applies to status lists. The largest value accepted is \ref TWDIW_MAX_CLOCK_SKEW.
      *
      * \remarks The issuer gives a list a validity period of one day, so a large value keeps a
      *          list in use long after a newer one is published. A list whose period ends at or

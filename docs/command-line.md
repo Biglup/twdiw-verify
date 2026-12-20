@@ -36,7 +36,7 @@ RESULT: INVALID (Invalid signature.)
 | Option | Meaning |
 |--------|---------|
 | `--now <seconds>` | The time to verify at, in seconds since the Unix epoch. The default is the system clock. The `Verified at` line says which of the two was used. |
-| `--clock-skew <seconds>` | How far the clock that gives the time may be from the clock of the issuer or of the wallet. A credential or a presentation is accepted this many seconds before its validity period starts and this many seconds after it ends. The default is 0, as in the library, and the `Clock skew allowed` line shows the value used. A presentation made on a phone whose clock is a little ahead is `Not yet valid` without it. |
+| `--clock-skew <seconds>` | How far the clock that gives the time may be from the clock of the issuer or of the wallet. A credential or a presentation is accepted this many seconds before its validity period starts and this many seconds after it ends. The default is 0, as in the library, and the largest value is 86400, one day. The `Clock skew allowed` line shows the value used. A presentation made on a phone whose clock is a little ahead is `Not yet valid` without it. |
 | `--credential`, `--presentation` | Say what the input is. Without either, an input with a `~`, or whose header has the `typ` `vc+sd-jwt`, is a credential, and any other JWS in compact serialization is a presentation. An input that is neither is refused. |
 | `--audience <text>`, `--nonce <text>` | The audience and the nonce a presentation must carry. Both are required for a presentation. |
 | `--skip-audience-check`, `--skip-nonce-check` | Accept a presentation made for any audience, or with any nonce. Only for a presentation the wallet makes with no request, as it does over NFC. |

@@ -4,8 +4,6 @@ Go binding of [twdiw-verify](../../README.en.md), the C library for verifying Ta
 (數位憑證皮夾) credentials. It carries the C library compiled in, so a credential that is accepted from C is
 accepted here, and one that is refused is refused with the same result code.
 
-**Unofficial.** This library is not affiliated with or endorsed by the Ministry of Digital Affairs.
-
 - One package, `twdiwverify`, with no dependency outside the standard library.
 - The C sources are compiled by cgo when the package is built. That needs Go and a C compiler and nothing
   else: no CMake and no library installed beforehand.
@@ -245,6 +243,14 @@ the text says, as plain structs with exported fields:
 - A `Presentation` has `Holder`, `Audience`, `Nonce`, `ID`, `NotBefore`, `ExpiresAt`, `HolderPublicKey` and
   `Credentials`, a slice of credentials with the fields above.
 
+**Holder.** `Holder` is the `sub` the issuer signed into the credentials. Every credential of a presentation
+must have the same one, byte for byte: a presentation whose credentials name the holder by two different
+identifiers is refused with `TWDIW_ERROR_HOLDER_MISMATCH`. One key can be written as more than one `did:key`,
+so to recognize the same holder across presentations, for a limit per person or to find a repeat, compare
+`HolderPublicKey`, which is the stable identity of the holder key. A presentation in which two credentials
+have the same issuer-signed header and payload is refused with `TWDIW_ERROR_DECODING`, whatever their
+disclosures or the encoding of their signature.
+
 Every call of `Credential()` or `Presentation()` gives the same pointer, to the data the result holds, so do
 not change what it points to while the result is shared.
 
@@ -304,6 +310,7 @@ finds what happened and `errors.As` gives the details:
 |-------------|-------------|---------|
 | `ErrInputTooLong` | `*InputTooLongError`, with `Name` and `Limit` | A text is longer than the [input limit](#input-limit). |
 | `ErrMaxInputLengthOutOfRange` | `*MaxInputLengthError`, with `MaxInputLength` | The limit is negative or beyond the largest one. |
+| `ErrClockSkewOutOfRange` | `*ClockSkewError`, with `ClockSkew` | The clock skew is beyond `MaxClockSkew`, one day. |
 | `ErrMissingAudience`, `ErrMissingNonce` | | The options of a presentation name none while the check is on. |
 | `ErrOutOfMemory` | `*OutOfMemoryError`, with `Size` | There is no memory for a buffer of the call. |
 | `ErrInternal` | `*InternalError`, with `Code` | A defect, see below. |
@@ -333,7 +340,8 @@ own.
 - **Times in a result are `int64`.** `NotBefore` and `ExpiresAt` are written in full by the library and read
   in full.
 - **`ClockSkew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet, as a `uint32`. Zero is what the wallet verifier applies.
+  wallet, as a `uint32` from 0 to `MaxClockSkew`, 86400, which is one day. A larger one is refused with
+  `ErrClockSkewOutOfRange`. Zero is what the wallet verifier applies.
 - **Texts are compared as bytes.** The lengths the library gets are numbers of bytes, not of characters.
   Nothing is normalized: an audience in another Unicode normalization form is another audience.
 - **Bytes are handed over unchanged.** The bytes of a `[]byte` reach the library as they are. This is the way
@@ -398,12 +406,13 @@ and goroutines that only read it can share it.
 
 ## What is checked and what is not
 
-The checks are the ones of the C library, see
-[What is checked and what is not](../../docs/integration.md#responsibilities). In short, for a credential:
-the issuer signature under the `did:key` of the issuer, the validity period, the holder binding and the
-digest of every disclosure. For a presentation: the holder signature, the audience, the nonce, the validity
-period and every credential it carries. For a status list: its signature under the key the caller gives, its
-validity period, its address and purpose, and the bit of the entry.
+The checks are the ones of the C library, see [What is checked and what is
+not](../../docs/integration.md#responsibilities). In short, for a credential: the issuer signature under the
+`did:key` of the issuer, the validity period, that `sub` and `cnf.jwk` name the same key, and the digest of
+every disclosure. A credential alone does not prove that its presenter holds that key: only a presentation
+does. For a presentation: the holder signature, the audience, the nonce, the validity period and every
+credential it carries. For a status list: its signature under the key the caller gives, its validity period,
+its address and purpose, and the bit of the entry.
 
 A valid result is not a decision to accept. These stay with the caller:
 
@@ -487,7 +496,7 @@ run.
   `JSON()` with the expected document, once with the texts as slices and once as strings. One of the cases has a
   status list whose compressed data ends early, which takes the inflater through its `longjmp`.
 - The typed interface: the shape of the results, times beyond 32 bits and negative times, the time 0 and no
-  time, every clock skew of 32 bits, an audience and a nonce outside ASCII, bytes and strings that are not
+  time, every clock skew up to one day, an audience and a nonce outside ASCII, bytes and strings that are not
   UTF-8, the value of a claim as text and as a value, the input limit and its override, misuse, the errors,
   `AtTime` before 1970 and beyond 2038, the zero values of the results, and that `JSON()` gives a copy.
 - That a result discloses nothing: each of the three kinds of result is held in 22 ways, which are a value, a

@@ -12,7 +12,7 @@ jobs:
   static_code_analysis:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Dependencies
         run: |
@@ -42,7 +42,7 @@ jobs:
       - name: Generate MISRA Compliance Report
         if: always()
         id: misra-compliance-report
-        uses: Biglup/misra-compliance-github-action@v0.5
+        uses: Biglup/misra-compliance-github-action@4eddc3a3a4286abed074a8eac20bb797496793bb # v0.5
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           project: 'twdiw-verify'

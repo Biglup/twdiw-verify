@@ -114,9 +114,10 @@ TWDIW_EXPORT twdiw_error_t twdiw_status_list_get_token(
  * \return \ref TWDIW_SUCCESS only if every check passes, whatever the value of the bit.
  * \retval TWDIW_ERROR_POINTER_IS_NULL A pointer, an array of \p workspace or a text of \p status
  *         is NULL.
- * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative, \p public_key_size is wrong, the
- *         address or the purpose of \p status is empty, its index is not one or more decimal
- *         digits, or the signed part of the token is 4 GiB or more.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative, the clock skew of \p options is
+ *         larger than \ref TWDIW_MAX_CLOCK_SKEW, \p public_key_size is wrong, the address or the
+ *         purpose of \p status is empty, its index is not one or more decimal digits, or the
+ *         signed part of the token is 4 GiB or more.
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE An array of \p workspace is too small.
  * \retval TWDIW_ERROR_DECODING The token is not a JWS; a part is not valid base64url or not
  *         valid JSON; the header has more than one \c alg or \c crit member; a member checked

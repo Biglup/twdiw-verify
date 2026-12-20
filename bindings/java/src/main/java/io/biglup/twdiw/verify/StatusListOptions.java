@@ -94,7 +94,7 @@ public final class StatusListOptions {
     /**
      * Gets the number of seconds the clock that gives the time may differ from the clock of the issuer.
      *
-     * @return the clock skew, from 0 to 4294967295
+     * @return the clock skew, from 0 to 86400
      */
     public long clockSkew() {
         return clockSkew;
@@ -194,7 +194,7 @@ public final class StatusListOptions {
          * Sets the number of seconds the clock that gives the time may differ from the clock of the issuer. It
          * is 0 when not set.
          *
-         * @param clockSkew the clock skew in seconds, from 0 to 4294967295
+         * @param clockSkew the clock skew in seconds, from 0 to 86400
          * @return this builder
          * @throws IllegalArgumentException when the clock skew is out of that range
          */

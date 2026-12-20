@@ -654,16 +654,16 @@ twdiw_status_list_check(
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
 
-  size_t     index    = 0U;
-  const bool is_index = parse_index(&status->index, &index);
+  size_t         index      = 0U;
+  const bool     is_index   = parse_index(&status->index, &index);
+  const uint32_t clock_skew = (options == NULL) ? 0U : options->clock_skew;
 
-  if ((now < 0) || (public_key_size != TWDIW_ES256_PUBLIC_KEY_SIZE) || (status->list.length == 0U) || (status->purpose.length == 0U) || !is_index)
+  if ((now < 0) || (clock_skew > TWDIW_MAX_CLOCK_SKEW) || (public_key_size != TWDIW_ES256_PUBLIC_KEY_SIZE) || (status->list.length == 0U) || (status->purpose.length == 0U) || !is_index)
   {
     return TWDIW_ERROR_INVALID_ARGUMENT;
   }
 
-  const uint32_t clock_skew = (options == NULL) ? 0U : options->clock_skew;
-  bool           is_bit_set = true;
+  bool is_bit_set = true;
 
   const twdiw_error_t result = check_list(token, token_length, public_key, status, index, now, clock_skew, workspace, &is_bit_set);
 

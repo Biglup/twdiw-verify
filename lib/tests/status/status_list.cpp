@@ -474,9 +474,10 @@ TEST(twdiw_status_list_check, widensTheValidityPeriodByTheClockSkew)
   EXPECT_EQ(check(token, entry, is_set, FIXTURE_STATUS_LIST_NOT_BEFORE - 10, 9U), TWDIW_ERROR_NOT_YET_VALID);
   EXPECT_EQ(check(token, entry, is_set, FIXTURE_STATUS_LIST_EXPIRES_AT + 9, 10U), TWDIW_SUCCESS);
   EXPECT_EQ(check(token, entry, is_set, FIXTURE_STATUS_LIST_EXPIRES_AT + 10, 10U), TWDIW_ERROR_EXPIRED);
-  EXPECT_EQ(check(token, entry, is_set, 0, UINT32_MAX), TWDIW_SUCCESS);
-  EXPECT_EQ(check(find("exp before nbf"), entry, is_set, FIXTURE_STATUS_LIST_NOW, UINT32_MAX), TWDIW_ERROR_DECODING);
-  EXPECT_EQ(check(find("exp equal to nbf"), entry, is_set, FIXTURE_STATUS_LIST_NOW, UINT32_MAX), TWDIW_ERROR_DECODING);
+  EXPECT_EQ(check(token, entry, is_set, FIXTURE_STATUS_LIST_NOT_BEFORE - TWDIW_MAX_CLOCK_SKEW, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
+  EXPECT_EQ(check(token, entry, is_set, FIXTURE_STATUS_LIST_EXPIRES_AT + TWDIW_MAX_CLOCK_SKEW - 1, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
+  EXPECT_EQ(check(find("exp before nbf"), entry, is_set, FIXTURE_STATUS_LIST_NOW, TWDIW_MAX_CLOCK_SKEW), TWDIW_ERROR_DECODING);
+  EXPECT_EQ(check(find("exp equal to nbf"), entry, is_set, FIXTURE_STATUS_LIST_NOW, TWDIW_MAX_CLOCK_SKEW), TWDIW_ERROR_DECODING);
   EXPECT_TRUE(is_set);
 }
 
@@ -600,6 +601,16 @@ TEST(twdiw_status_list_check, returnsErrorIfArgumentIsInvalid)
 
   EXPECT_EQ(twdiw_status_list_check(token.data(), token.size(), FIXTURE_STATUS_PUBLIC_KEY, 64U, &status, -1, nullptr, workspace.get(), &is_set), TWDIW_ERROR_INVALID_ARGUMENT);
   EXPECT_TRUE(is_set);
+
+  for (const uint32_t clock_skew: { TWDIW_MAX_CLOCK_SKEW + 1U, UINT32_MAX })
+  {
+    is_set = false;
+
+    EXPECT_EQ(check(token, entry, is_set, FIXTURE_STATUS_LIST_NOW, clock_skew), TWDIW_ERROR_INVALID_ARGUMENT) << clock_skew;
+    EXPECT_TRUE(is_set);
+  }
+
+  EXPECT_EQ(check(token, entry, is_set, FIXTURE_STATUS_LIST_NOW, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
 
   for (const size_t size: { static_cast<size_t>(0U), static_cast<size_t>(32U), static_cast<size_t>(63U), static_cast<size_t>(65U) })
   {

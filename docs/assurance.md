@@ -1,7 +1,13 @@
 # Assurance
 
 How twdiw-verify is checked, what each check covers, and how to run it yourself. Every check below runs in
-continuous integration on each change.
+continuous integration, with one exception: fuzzing runs on pull requests only, for 60 seconds per target, and
+not on a push to `main`. The workflow of a binding runs when that binding, `lib/`, the shared test data or its
+own workflow file change. The workflows of the Python, Rust, Java, Go and .NET bindings also run when
+`VERSION` changes, and the one of Go also when `go.mod` changes. The other workflows run on every pull request
+and every push to `main`, except three. The Git Checks workflow runs on pull requests only. The examples
+workflow runs only when the files it uses change. The release workflow runs on every version tag, on a pull
+request or a push to a release branch that changes the files it uses, and when it is started by hand.
 
 ## At a glance
 
@@ -10,13 +16,13 @@ continuous integration on each change.
 | Coding standard | [MISRA C:2012](https://misra.org.uk/) via the cppcheck MISRA addon | Every source in `lib/src` | Static Code Analysis |
 | Bounded proofs | [CBMC](https://www.cprover.org/cbmc/) | Nine harnesses over the parsers and decoders | Formal Verification |
 | Verified cryptography | [HACL\*](https://github.com/hacl-star/hacl-star) | ES256 (P-256 ECDSA) and SHA-256 | Vendored, unmodified |
-| Unit tests | [GoogleTest](https://github.com/google/googletest) | 663 test cases across the library and tool | Build and Unit Tests |
+| Unit tests | [GoogleTest](https://github.com/google/googletest) | The library and the command line tool | Build and Unit Tests |
 | Memory safety | [AddressSanitizer](https://clang.llvm.org/docs/AddressSanitizer.html), [UBSan](https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html) | The whole test suite, gcc and clang | Build and Unit Tests |
 | Memory errors and leaks | [Valgrind](https://valgrind.org/) | The whole test suite | Memory Leak Detection |
 | Fuzzing | [libFuzzer](https://llvm.org/docs/LibFuzzer.html) | Nine fuzz targets, each reaching success from an empty corpus | Fuzzing |
 | Static analysis | cppcheck, [clang-tidy](https://clang.llvm.org/extra/clang-tidy/) | Library sources, warnings as errors | Static Code Analysis, Build and Unit Tests |
 | Formatting | clang-format 15 | All C sources | Static Code Analysis |
-| Cross-language equivalence | Shared test data | 126 cases reproduced byte for byte by all six bindings | One workflow per binding |
+| Cross-language equivalence | Shared test data | Every case of the shared test data, reproduced byte for byte by all six bindings | One workflow per binding |
 
 ## MISRA C:2012
 
@@ -67,7 +73,7 @@ every input within them:
 - `json_parse_harness.c`: the JSON parser is free of out of bounds access, overflow and undefined shifts for all
   texts of up to 8 characters and all token arrays of up to 3 tokens. When it accepts a text, every token lies
   inside the text and links only to tokens of the document. When it rejects one, the document holds no tokens.
-- `json_object_get_harness.c`: the object lookup, the array lookup, the string comparison and the string copy are
+- `json_object_get_harness.c`: the object lookup, the array lookup, the string comparisons and the string copy are
   free of the same errors for all documents of up to 5 tokens over a text of up to 12 characters, with names of up
   to 4 characters and output buffers of up to 6 characters. The tokens are arbitrary, so the proof covers documents
   the parser would never produce, with offsets, lengths and links that point anywhere. A value that is found is a
@@ -114,7 +120,7 @@ then run each binary in `build/fuzz/fuzz/`.
 Each binding has its own workflow, with a matrix of the minimum and current language versions. Every binding
 must:
 
-- reproduce all 126 cases of the [shared test data](../testdata/) byte for byte;
+- reproduce every case of the [shared test data](../testdata/) byte for byte;
 - pass concurrency, repeated-call memory and API tests;
 - prove that a result cannot leak what a credential discloses, over a table of result kinds, ways of holding a
   result and ways of rendering it, with a control that shows the search finds a leak when there is one.

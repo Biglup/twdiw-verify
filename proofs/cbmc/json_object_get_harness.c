@@ -111,6 +111,12 @@ main(void)
     assert(tokens[index].type == TWDIW_JSON_TYPE_STRING);
   }
 
+  if (twdiw_json_string_starts_with(&json, index, name, name_length))
+  {
+    assert(index < json.count);
+    assert(tokens[index].type == TWDIW_JSON_TYPE_STRING);
+  }
+
   size_t output_length = nondet_size();
 
   result = twdiw_json_string_copy(&json, index, output, output_size, &output_length);

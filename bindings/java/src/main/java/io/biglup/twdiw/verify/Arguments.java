@@ -27,8 +27,8 @@ import java.nio.charset.StandardCharsets;
  * texts.
  */
 final class Arguments {
-    /** The largest clock skew the library takes, which is the largest unsigned number of 32 bits. */
-    static final long MAX_CLOCK_SKEW = 4294967295L;
+    /** The largest clock skew the library takes, which is one day: {@code TWDIW_MAX_CLOCK_SKEW}. */
+    static final long MAX_CLOCK_SKEW = 86400L;
 
     /** The number of milliseconds in a second, for reading the clock in whole seconds. */
     private static final long MILLISECONDS_IN_A_SECOND = 1000L;

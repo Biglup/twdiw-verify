@@ -27,6 +27,24 @@ import type { Credential, Presentation } from "./types.js";
 const INSPECT = Symbol.for("nodejs.util.inspect.custom");
 
 /**
+ * Freezes a value and everything it holds, so that nothing a result hands out can be changed.
+ *
+ * @param value The value: an object, an array or a primitive.
+ * @returns The same value, frozen.
+ */
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+
+    for (const member of Object.values(value)) {
+      deepFreeze(member);
+    }
+  }
+
+  return value;
+}
+
+/**
  * What a result gives a serializer: its kind and its result code, with the names the document
  * of the library gives them. It is not that document, which json() and jsonText() give.
  */
@@ -63,10 +81,11 @@ export interface ResultSummary {
  * reach, and are handed out by methods only: json(), jsonText() and the method of each kind of
  * result that gives the verified data. What those methods give is not safe to print.
  *
- * A result is frozen. The methods that hand out the document and the verified data need the
- * result itself: a copy made by spreading, by Object.assign or by structuredClone has the
- * properties and no document, and those methods throw a TypeError when they are called
- * through a Proxy of a result.
+ * A result is frozen. So is what credential() and presentation() give, down to each claim and parsed
+ * value, but json() gives a copy that the caller may change. The methods that hand out the document
+ * and the verified data need the result itself: a copy made by spreading, by Object.assign or by
+ * structuredClone has the properties and no document, and those methods throw a TypeError when they
+ * are called through a Proxy of a result.
  */
 export abstract class VerificationResult {
   /**
@@ -203,7 +222,7 @@ export class CredentialResult extends VerificationResult {
   constructor(json: string, valid: boolean, errorName: string, errorCode: number, message: string, credential: Credential | null) {
     super("CredentialResult", json, valid, errorName, errorCode, message);
 
-    this.#credential = credential;
+    this.#credential = deepFreeze(credential);
 
     Object.freeze(this);
   }
@@ -258,7 +277,7 @@ export class PresentationResult extends VerificationResult {
   ) {
     super("PresentationResult", json, valid, errorName, errorCode, message);
 
-    this.#presentation = presentation;
+    this.#presentation = deepFreeze(presentation);
 
     Object.freeze(this);
   }

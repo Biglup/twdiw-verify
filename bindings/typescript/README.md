@@ -177,7 +177,10 @@ Nothing from a text the library refused is handed out. What was verified is plai
   `credentials`, an array of credentials with the members above.
 
 The types are exported: `CredentialResult`, `PresentationResult`, `StatusListResult` and the ones they are
-made of. The result classes are exported as types only: a result is made by the binding, and it is frozen.
+made of. The result classes are exported as types only: a result is made by the binding, and it is
+frozen. So is what `credential()` and `presentation()` give, down to each credential, claim and parsed `value`:
+every call gives the same object, and changing any part of it throws a `TypeError` in strict mode code and has
+no effect otherwise.
 
 **Claims.** `claims` keeps the order of the disclosures in the credential. Each claim has `name`, `value` and
 `rawValue`. `rawValue` is the JSON text of the value as the issuer wrote it, but for the white space outside

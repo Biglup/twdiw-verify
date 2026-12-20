@@ -933,3 +933,103 @@ describe("a text given as bytes", () => {
     assert.equal(checkStatusList({ ...args, keyId: asBytes("key-2") }).valid, true);
   });
 });
+
+describe("immutability of what a result gives", () => {
+  /**
+   * Checks that every part of a value is frozen and that changing it throws.
+   *
+   * @param value The value.
+   * @param path Where the value is, for the message of a failure.
+   */
+  function assertFrozen(value: unknown, path: string): void {
+    if (typeof value !== "object" || value === null) {
+      return;
+    }
+
+    assert.equal(Object.isFrozen(value), true, `${path} is frozen`);
+    assert.throws(() => {
+      (value as Record<string, unknown>)["added"] = 1;
+    }, TypeError);
+
+    for (const [name, member] of Object.entries(value)) {
+      assert.throws(() => {
+        (value as Record<string, unknown>)[name] = 1;
+      }, TypeError);
+      assertFrozen(member, `${path}.${name}`);
+    }
+  }
+
+  it("freezes a credential with its claims and their values", () => {
+    const result = verifyCredential(readValue("inputs/credential.txt"), { now: NOW });
+    const credential = result.credential();
+
+    assert.ok(credential !== null);
+    assert.ok(credential.claims.length > 0);
+
+    const issuer = credential.issuer;
+    const rawValue = credential.claims[0]?.rawValue;
+
+    assertFrozen(credential, "credential");
+    assert.throws(() => {
+      credential.issuer = "changed";
+    }, TypeError);
+    assert.throws(() => {
+      credential.claims.push({ name: "added", value: null, rawValue: "null" });
+    }, TypeError);
+    assert.equal(result.credential(), credential);
+    assert.equal(result.credential()?.issuer, issuer);
+    assert.equal(result.credential()?.claims[0]?.rawValue, rawValue);
+  });
+
+  it("freezes the object and array values of the claims of a credential", () => {
+    const result = verifyCredential(readValue("inputs/credential-claim-values.txt"), { now: NOW });
+    const credential = result.credential();
+
+    assert.ok(credential !== null);
+
+    const containers = credential.claims.filter((claim) => typeof claim.value === "object" && claim.value !== null);
+
+    assert.ok(containers.some((claim) => Array.isArray(claim.value)));
+    assert.ok(containers.some((claim) => !Array.isArray(claim.value)));
+    assertFrozen(credential, "credential");
+
+    for (const claim of containers) {
+      const value = claim.value as Record<string, unknown>;
+      const [name] = Object.keys(value);
+
+      assert.ok(name !== undefined);
+      assert.throws(() => {
+        value[name] = "changed";
+      }, TypeError);
+    }
+
+    const again = result.credential();
+
+    assert.equal(again, credential);
+    assert.deepEqual(
+      again?.claims.map((claim) => claim.rawValue),
+      credential.claims.map((claim) => claim.rawValue)
+    );
+  });
+
+  it("freezes a presentation with its credentials", () => {
+    const result = verifyPresentation(readValue("inputs/presentation.txt"), presentationOptions());
+    const presentation = result.presentation();
+
+    assert.ok(presentation !== null);
+    assert.ok(presentation.credentials.length > 0);
+
+    const holder = presentation.holder;
+    const issuer = presentation.credentials[0]?.issuer;
+
+    assertFrozen(presentation, "presentation");
+    assert.throws(() => {
+      presentation.holder = "changed";
+    }, TypeError);
+    assert.throws(() => {
+      presentation.credentials.pop();
+    }, TypeError);
+    assert.equal(result.presentation()?.holder, holder);
+    assert.equal(result.presentation()?.credentials[0]?.issuer, issuer);
+  });
+});

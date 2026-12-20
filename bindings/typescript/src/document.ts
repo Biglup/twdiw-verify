@@ -32,11 +32,17 @@ type Members = Map<string, string>;
  * @param text The document.
  * @param start Position of the quotation mark that opens the string.
  * @returns The position after the quotation mark that closes it.
+ * @throws Error when the text ends before the string does, which a document of the library
+ *         never does.
  */
 function skipString(text: string, start: number): number {
   let position = start + 1;
 
   while (text[position] !== '"') {
+    if (position >= text.length) {
+      throw new Error("The document of the library has a string that does not end.");
+    }
+
     position += text[position] === "\\" ? 2 : 1;
   }
 
@@ -50,12 +56,18 @@ function skipString(text: string, start: number): number {
  * @param text The document.
  * @param start Position of the first character of the value.
  * @returns The position after the last character of the value.
+ * @throws Error when the text ends inside the value, which a document of the library never
+ *         does.
  */
 function skipValue(text: string, start: number): number {
   let position = start;
   let depth = 0;
 
   do {
+    if (position >= text.length) {
+      throw new Error("The document of the library has a value that does not end.");
+    }
+
     const character = text[position];
 
     if (character === '"') {
@@ -89,6 +101,10 @@ function readElements(text: string): string[] {
   let position = 1;
 
   while (text[position] !== "]") {
+    if (position >= text.length) {
+      throw new Error("The document of the library has an array that does not end.");
+    }
+
     const end = skipValue(text, position);
 
     elements.push(text.slice(position, end));
@@ -109,6 +125,10 @@ function readMembers(text: string): Members {
   let position = 1;
 
   while (text[position] !== "}") {
+    if (position >= text.length) {
+      throw new Error("The document of the library has an object that does not end.");
+    }
+
     const nameEnd = skipString(text, position);
     const valueEnd = skipValue(text, nameEnd + 1);
 

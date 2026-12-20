@@ -1318,6 +1318,24 @@ TEST(twdiw_presentation_verify, acceptsTwoCredentialsOfTheSameHolder)
   }
 }
 
+TEST(twdiw_presentation_verify, comparesTheHoldersOfTwoCredentialsAfterDecodingTheirEscapeSequences)
+{
+  const twdiw_presentation_options_t options = request_options();
+  const std::string                  text    = presentation_fixture("two credentials, the sub of the second with an escape sequence");
+  Workspace                          workspace(TEXT_SIZE, TOKENS_SIZE, DISCLOSURES_SIZE);
+  twdiw_credential_t                 credentials[CREDENTIAL_CAPACITY];
+  twdiw_presentation_t               presentation;
+
+  ASSERT_EQ(
+    twdiw_presentation_verify(text.data(), text.size(), FIXTURE_NOW, &options, workspace.get(), credentials, CREDENTIAL_CAPACITY, &presentation),
+    TWDIW_SUCCESS);
+
+  EXPECT_EQ(presentation.credential_count, 2U);
+  EXPECT_EQ(text_of(credentials[1].subject), FIXTURE_HOLDER_DID);
+  EXPECT_EQ(text_of(presentation.holder), FIXTURE_HOLDER_DID);
+  expect_holder_key(presentation.holder_public_key);
+}
+
 TEST(twdiw_presentation_verify, reportsAnIdentifierItCannotReadWithTheCodeOfTheIdentifier)
 {
   EXPECT_EQ(verify_presentation(presentation_fixture("sub is a did:web")), TWDIW_ERROR_UNSUPPORTED);

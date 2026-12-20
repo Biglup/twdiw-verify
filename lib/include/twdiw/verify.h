@@ -74,9 +74,10 @@ extern "C" {
  * \return \ref TWDIW_SUCCESS only if every check passes.
  * \retval TWDIW_ERROR_POINTER_IS_NULL \p text, \p workspace or \p credential is NULL, or a
  *         required array of \p workspace is NULL.
- * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative, or the signed part of the credential
- *         (its header, a period and its payload) or one of its disclosures is 4 GiB or more,
- *         which exceeds what the hash accepts.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative, the clock skew of \p options is
+ *         larger than \ref TWDIW_MAX_CLOCK_SKEW, or the signed part of the credential (its
+ *         header, a period and its payload) or one of its disclosures is 4 GiB or more, which
+ *         exceeds what the hash accepts.
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE An array of \p workspace is too small.
  * \retval TWDIW_ERROR_DECODING The text is not an SD-JWT; a part is not valid base64url or not
  *         valid JSON; a claim checked below is missing, repeated, empty or of the wrong type;
@@ -270,8 +271,9 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *
  * \return \ref TWDIW_SUCCESS only if every check passes.
  * \retval TWDIW_ERROR_POINTER_IS_NULL A pointer, or a required array of \p workspace, is NULL.
- * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative; the options ask for the audience or
- *         the nonce to be checked and give none to compare with; or the signed part of the
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p now is negative; either clock skew of \p options is
+ *         larger than \ref TWDIW_MAX_CLOCK_SKEW; the options ask for the audience or the nonce
+ *         to be checked and give none to compare with; or the signed part of the
  *         presentation (its header, a period and its payload) is 4 GiB or more, which exceeds
  *         what the hash accepts.
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE An array of \p workspace is too small, or the

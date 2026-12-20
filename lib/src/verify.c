@@ -1455,14 +1455,15 @@ twdiw_credential_verify(
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
 
-  if (now < 0)
+  const uint32_t clock_skew = (options == NULL) ? 0U : options->clock_skew;
+
+  if ((now < 0) || (clock_skew > TWDIW_MAX_CLOCK_SKEW))
   {
     return TWDIW_ERROR_INVALID_ARGUMENT;
   }
 
-  const uint32_t clock_skew    = (options == NULL) ? 0U : options->clock_skew;
-  size_t         text_used     = 0U;
-  size_t         signed_length = 0U;
+  size_t text_used     = 0U;
+  size_t signed_length = 0U;
 
   const twdiw_error_t result =
     verify_credential(text, length, now, clock_skew, workspace, credential, &text_used, &signed_length);
@@ -1534,10 +1535,11 @@ twdiw_presentation_verify(
     return TWDIW_ERROR_POINTER_IS_NULL;
   }
 
-  const bool has_audience = options->skip_audience_check || ((options->audience != NULL) && (options->audience_length > 0U));
-  const bool has_nonce    = options->skip_nonce_check || ((options->nonce != NULL) && (options->nonce_length > 0U));
+  const bool has_audience   = options->skip_audience_check || ((options->audience != NULL) && (options->audience_length > 0U));
+  const bool has_nonce      = options->skip_nonce_check || ((options->nonce != NULL) && (options->nonce_length > 0U));
+  const bool has_clock_skew = (options->clock_skew <= TWDIW_MAX_CLOCK_SKEW) && (options->credential.clock_skew <= TWDIW_MAX_CLOCK_SKEW);
 
-  if ((now < 0) || !has_audience || !has_nonce)
+  if ((now < 0) || !has_audience || !has_nonce || !has_clock_skew)
   {
     return TWDIW_ERROR_INVALID_ARGUMENT;
   }

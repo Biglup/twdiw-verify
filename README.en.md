@@ -88,7 +88,7 @@ Integration patterns and a checklist of what your application must still do:
 | Checked by the library | Left to your application |
 |------------------------|--------------------------|
 | Issuer signature (ES256), key taken from the issuer's `did:key` | Whether the issuer is trusted (registry lookup) |
-| Validity period, with a clock skew you choose | Supplying the current time |
+| Validity period, with a clock skew you choose, up to one day | Supplying the current time |
 | Every disclosed claim matches a digest the issuer signed | Which claims your use case requires |
 | Holder binding: the presentation is signed by the credential's holder key | Generating and storing the nonce |
 | One holder per presentation: every credential has the same `sub`, which is returned as the holder, and no two credentials have the same issuer-signed header and payload, whatever their disclosures or signature encoding | Recognizing a returning holder by the holder key (`holderPublicKey`), not by the `did:key` text |

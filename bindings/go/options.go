@@ -30,6 +30,10 @@ const DefaultMaxInputLength = 1048576
 // for the time it runs.
 const LargestMaxInputLength = 4194304
 
+// MaxClockSkew is the largest value ClockSkew takes: 86400 seconds, which is one day. A larger
+// clock skew would keep expired credentials, presentations and status lists in use.
+const MaxClockSkew = 86400
+
 // At gives the current time of a call as the options take it: a pointer to a number of
 // seconds since the Unix epoch.
 //
@@ -61,7 +65,7 @@ type CredentialOptions struct {
 	// to the library, which refuses it. The clock of the platform is read only when Now is nil.
 	Now *int64
 	// ClockSkew is the number of seconds the clock that gives the time may differ from the
-	// clock of the issuer. Zero is what the wallet verifier applies.
+	// clock of the issuer, up to [MaxClockSkew]. Zero is what the wallet verifier applies.
 	ClockSkew uint32
 	// MaxInputLength is the largest number of bytes the text may have, up to
 	// [LargestMaxInputLength]. Zero means [DefaultMaxInputLength]. A longer text is refused
@@ -97,7 +101,7 @@ type PresentationOptions struct {
 	// Now is the current time, in seconds since the Unix epoch, see [CredentialOptions].
 	Now *int64
 	// ClockSkew is the number of seconds the clock that gives the time may differ from the
-	// clock of the wallet and of the issuers.
+	// clock of the wallet and of the issuers, up to [MaxClockSkew].
 	ClockSkew uint32
 	// MaxInputLength is the largest number of bytes each text may have, up to
 	// [LargestMaxInputLength]: the presentation, the audience and the nonce. Zero means
@@ -119,7 +123,7 @@ type StatusListOptions struct {
 	// Now is the current time, in seconds since the Unix epoch, see [CredentialOptions].
 	Now *int64
 	// ClockSkew is the number of seconds the clock that gives the time may differ from the
-	// clock of the issuer.
+	// clock of the issuer, up to [MaxClockSkew].
 	ClockSkew uint32
 	// MaxInputLength is the largest number of bytes each text may have, up to
 	// [LargestMaxInputLength]: the status list, the key, the key id and the members of the

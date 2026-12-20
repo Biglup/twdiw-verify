@@ -45,8 +45,8 @@ export interface VerifyOptions {
 
   /**
    * Number of seconds the clock that gives the time may differ from the clock of the issuer
-   * and of the wallet, from 0 to 4294967295. It is 0 when left out, which is what the wallet
-   * verifier applies.
+   * and of the wallet, from 0 to 86400, which is one day. It is 0 when left out, which is what
+   * the wallet verifier applies.
    */
   clockSkew?: number | undefined;
 

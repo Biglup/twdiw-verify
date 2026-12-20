@@ -313,12 +313,13 @@ class VerifyCredential(unittest.TestCase):
             self.assertIs(result.valid, False)
             self.assertEqual(result.error_name, "TWDIW_ERROR_INVALID_ARGUMENT")
 
-    def test_takes_every_clock_skew_of_32_bits(self) -> None:
-        """Takes every clock skew of 32 bits."""
+    def test_takes_every_clock_skew_up_to_one_day(self) -> None:
+        """Takes every clock skew up to one day."""
         text = read_value("inputs/credential.txt")
 
-        self.assertIs(verify_credential(text, now=0, clock_skew=4294967295).valid, True)
-        self.assertIs(verify_credential(text, now=0, clock_skew=2147483648).valid, True)
+        self.assertIs(verify_credential(text, now=1767139200, clock_skew=86400).valid, True)
+        self.assertEqual(verify_credential(text, now=1767139200, clock_skew=86399).error_name, "TWDIW_ERROR_NOT_YET_VALID")
+        self.assertIs(verify_credential(text, now=1798847998, clock_skew=86400).valid, True)
         self.assertEqual(verify_credential(text, now=0, clock_skew=1).error_name, "TWDIW_ERROR_NOT_YET_VALID")
         self.assertIs(verify_credential(text, now=1798761599, clock_skew=1).valid, True)
 
@@ -362,6 +363,7 @@ class VerifyCredential(unittest.TestCase):
             lambda: verify_credential(text, now=-(2**63) - 1),
             lambda: verify_credential(text, now=NOW + 2**64),
             lambda: verify_credential(text, now=NOW, clock_skew=-1),
+            lambda: verify_credential(text, now=NOW, clock_skew=86401),
             lambda: verify_credential(text, now=NOW, clock_skew=4294967296),
         )
 
@@ -546,6 +548,7 @@ class VerifyPresentation(unittest.TestCase):
 
         self.assertRaises(ValueError, lambda: verify(text, now=2**64))
         self.assertRaises(ValueError, lambda: verify(text, clock_skew=-1))
+        self.assertRaises(ValueError, lambda: verify(text, clock_skew=86401))
 
 
 class CheckStatusList(unittest.TestCase):
@@ -622,6 +625,7 @@ class CheckStatusList(unittest.TestCase):
         for call in wrong_type:
             self.assertRaises(TypeError, call)
 
+        self.assertRaises(ValueError, lambda: check(clock_skew=86401))
         self.assertRaises(ValueError, lambda: check(clock_skew=2**32))
         self.assertRaises(ValueError, lambda: check(now=2**63))
 

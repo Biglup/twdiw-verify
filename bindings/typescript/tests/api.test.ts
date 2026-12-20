@@ -462,11 +462,12 @@ describe("verifyCredential", () => {
     }
   });
 
-  it("takes every clock skew of 32 bits", () => {
+  it("takes every clock skew up to one day", () => {
     const text = readValue("inputs/credential.txt");
 
-    assert.equal(verifyCredential(text, { now: 0, clockSkew: 4294967295 }).valid, true);
-    assert.equal(verifyCredential(text, { now: 0, clockSkew: 2147483648 }).valid, true);
+    assert.equal(verifyCredential(text, { now: 1767139200, clockSkew: 86400 }).valid, true);
+    assert.equal(verifyCredential(text, { now: 1767139200, clockSkew: 86399 }).errorName, "TWDIW_ERROR_NOT_YET_VALID");
+    assert.equal(verifyCredential(text, { now: 1798847998, clockSkew: 86400 }).valid, true);
     assert.equal(verifyCredential(text, { now: 0, clockSkew: 1 }).errorName, "TWDIW_ERROR_NOT_YET_VALID");
     assert.equal(verifyCredential(text, { now: 1798761599, clockSkew: 1 }).valid, true);
   });
@@ -502,6 +503,7 @@ describe("verifyCredential", () => {
     assert.throws(() => verifyCredential(text, { now: NOW, clockSkew: untyped<number>(1n) }), TypeError);
     assert.throws(() => verifyCredential(text, { now: NOW, clockSkew: -1 }), RangeError);
     assert.throws(() => verifyCredential(text, { now: NOW, clockSkew: 0.5 }), RangeError);
+    assert.throws(() => verifyCredential(text, { now: NOW, clockSkew: 86401 }), RangeError);
     assert.throws(() => verifyCredential(text, { now: NOW, clockSkew: 4294967296 }), RangeError);
   });
 });
@@ -616,6 +618,7 @@ describe("verifyPresentation", () => {
     assert.throws(() => verifyPresentation(text, { ...options, now: untyped<number>("now") }), TypeError);
     assert.throws(() => verifyPresentation(text, { ...options, now: 2n ** 64n }), RangeError);
     assert.throws(() => verifyPresentation(text, { ...options, clockSkew: -1 }), RangeError);
+    assert.throws(() => verifyPresentation(text, { ...options, clockSkew: 86401 }), RangeError);
   });
 });
 
@@ -683,6 +686,7 @@ describe("checkStatusList", () => {
     assert.throws(() => checkStatusList({ ...args, statusIndex: untyped<string>(7) }), TypeError);
     assert.throws(() => checkStatusList({ ...args, statusPurpose: untyped<string>(null) }), TypeError);
     assert.throws(() => checkStatusList({ ...args, now: 0.25 }), RangeError);
+    assert.throws(() => checkStatusList({ ...args, clockSkew: 86401 }), RangeError);
     assert.throws(() => checkStatusList({ ...args, clockSkew: 2 ** 32 }), RangeError);
   });
 });

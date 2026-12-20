@@ -28,6 +28,7 @@ use crate::error::Error;
 use crate::ffi;
 use crate::options::{
     CredentialOptions, PresentationOptions, StatusListOptions, LARGEST_MAX_INPUT_LENGTH,
+    MAX_CLOCK_SKEW,
 };
 use crate::types::{CredentialResult, PresentationResult, StatusListResult};
 
@@ -38,6 +39,15 @@ fn check_limit(max_input_length: usize) -> Result<usize, Error> {
     }
 
     Ok(max_input_length)
+}
+
+/// Checks the clock skew of a call.
+fn check_clock_skew(clock_skew: u32) -> Result<u32, Error> {
+    if clock_skew > MAX_CLOCK_SKEW {
+        return Err(Error::ClockSkewOutOfRange { clock_skew });
+    }
+
+    Ok(clock_skew)
 }
 
 /// Checks that a text is not longer than the input limit of a call.
@@ -129,17 +139,19 @@ pub fn version() -> &'static str {
 ///
 /// # Errors
 ///
-/// Fails when the input limit is beyond [`LARGEST_MAX_INPUT_LENGTH`], when the text is longer
-/// than the input limit, and when there is no memory for the buffers of the call. Gives
-/// [`Error::Internal`] when the library has a defect, which no input is meant to cause.
+/// Fails when the input limit is beyond [`LARGEST_MAX_INPUT_LENGTH`], when the clock skew is
+/// beyond [`MAX_CLOCK_SKEW`], when the text is longer than the input limit, and when there is
+/// no memory for the buffers of the call. Gives [`Error::Internal`] when the library has a
+/// defect, which no input is meant to cause.
 pub fn verify_credential(
     text: impl AsRef<[u8]>,
     options: &CredentialOptions,
 ) -> Result<CredentialResult, Error> {
     let limit = check_limit(options.max_input_length)?;
+    let clock_skew = check_clock_skew(options.clock_skew)?;
     let text = check_text(text.as_ref(), "text", limit)?;
 
-    let document = ffi::credential_verify(text, to_time(options.now), options.clock_skew)?;
+    let document = ffi::credential_verify(text, to_time(options.now), clock_skew)?;
 
     read_document(document, read_credential_document)
 }
@@ -175,15 +187,17 @@ pub fn verify_credential(
 ///
 /// # Errors
 ///
-/// Fails when the input limit is beyond [`LARGEST_MAX_INPUT_LENGTH`], when a text is longer
-/// than the input limit, when the audience or the nonce is not set while its check is not
-/// skipped, and when there is no memory for the buffers of the call. Gives
-/// [`Error::Internal`] when the library has a defect, which no input is meant to cause.
+/// Fails when the input limit is beyond [`LARGEST_MAX_INPUT_LENGTH`], when the clock skew is
+/// beyond [`MAX_CLOCK_SKEW`], when a text is longer than the input limit, when the audience or
+/// the nonce is not set while its check is not skipped, and when there is no memory for the
+/// buffers of the call. Gives [`Error::Internal`] when the library has a defect, which no
+/// input is meant to cause.
 pub fn verify_presentation(
     text: impl AsRef<[u8]>,
     options: &PresentationOptions<'_>,
 ) -> Result<PresentationResult, Error> {
     let limit = check_limit(options.max_input_length)?;
+    let clock_skew = check_clock_skew(options.clock_skew)?;
     let text = check_text(text.as_ref(), "text", limit)?;
     let audience = check_optional_text(options.audience, "audience", limit)?;
     let nonce = check_optional_text(options.nonce, "nonce", limit)?;
@@ -207,7 +221,7 @@ pub fn verify_presentation(
         nonce,
         flags,
         now: to_time(options.now),
-        clock_skew: options.clock_skew,
+        clock_skew,
     })?;
 
     read_document(document, read_presentation_document)
@@ -248,9 +262,10 @@ pub fn verify_presentation(
 ///
 /// # Errors
 ///
-/// Fails when the input limit is beyond [`LARGEST_MAX_INPUT_LENGTH`], when a text is longer
-/// than the input limit, and when there is no memory for the buffers of the call. Gives
-/// [`Error::Internal`] when the library has a defect, which no input is meant to cause.
+/// Fails when the input limit is beyond [`LARGEST_MAX_INPUT_LENGTH`], when the clock skew is
+/// beyond [`MAX_CLOCK_SKEW`], when a text is longer than the input limit, and when there is no
+/// memory for the buffers of the call. Gives [`Error::Internal`] when the library has a
+/// defect, which no input is meant to cause.
 pub fn check_status_list(
     text: impl AsRef<[u8]>,
     key: impl AsRef<[u8]>,
@@ -260,6 +275,7 @@ pub fn check_status_list(
     options: &StatusListOptions<'_>,
 ) -> Result<StatusListResult, Error> {
     let limit = check_limit(options.max_input_length)?;
+    let clock_skew = check_clock_skew(options.clock_skew)?;
     let list = check_text(text.as_ref(), "text", limit)?;
     let key = check_text(key.as_ref(), "key", limit)?;
     let key_id = check_optional_text(options.key_id, "key_id", limit)?;
@@ -275,7 +291,7 @@ pub fn check_status_list(
         status_index,
         status_purpose,
         now: to_time(options.now),
-        clock_skew: options.clock_skew,
+        clock_skew,
     })?;
 
     read_document(document, read_status_list_document)

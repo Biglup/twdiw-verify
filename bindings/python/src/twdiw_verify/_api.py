@@ -45,8 +45,8 @@ _MIN_TIME = -(2**63)
 _MAX_TIME = 2**63 - 1
 """Largest time the library takes, which is the largest number of 64 bits with a sign."""
 
-_MAX_CLOCK_SKEW = 4294967295
-"""Largest clock skew the library takes, which is the largest number of 32 bits without a sign."""
+_MAX_CLOCK_SKEW = 86400
+"""Largest clock skew the library takes, which is one day: TWDIW_MAX_CLOCK_SKEW."""
 
 _NANOSECONDS_IN_A_SECOND = 1000000000
 """Number of nanoseconds in a second, for reading the clock in whole seconds."""
@@ -252,7 +252,7 @@ def _to_clock_skew(clock_skew: object) -> int:
 
     Raises:
         TypeError: When the clock skew is not an int.
-        ValueError: When the clock skew is not from 0 to 4294967295.
+        ValueError: When the clock skew is not from 0 to 86400.
     """
     seconds = _require_integer(clock_skew, "clock_skew", "seconds")
 
@@ -352,7 +352,7 @@ def verify_credential(
             full 64 bit number. The clock of the platform is read when it is None. A negative
             time is handed to the library, which refuses it.
         clock_skew: Number of seconds the clock that gives the time may differ from the clock
-            of the issuer, from 0 to 4294967295. Zero is what the wallet verifier applies.
+            of the issuer, from 0 to 86400. Zero is what the wallet verifier applies.
         max_input_length: The largest number of UTF-8 bytes the text may have, from 0 to
             LARGEST_MAX_INPUT_LENGTH.
 
@@ -423,7 +423,7 @@ def verify_presentation(
             skip_nonce_check True.
         now: The current time in seconds since the Unix epoch, see verify_credential.
         clock_skew: Number of seconds the clock that gives the time may differ from the clock
-            of the wallet and of the issuers, from 0 to 4294967295.
+            of the wallet and of the issuers, from 0 to 86400.
         skip_audience_check: True accepts a presentation made for any audience. Without the
             check a presentation made for one verifier is accepted by another, so skipping it
             has to be a deliberate choice.
@@ -521,7 +521,7 @@ def check_status_list(
             names is used. It must be None when the key is one JSON Web Key.
         now: The current time in seconds since the Unix epoch, see verify_credential.
         clock_skew: Number of seconds the clock that gives the time may differ from the clock
-            of the issuer, from 0 to 4294967295.
+            of the issuer, from 0 to 86400.
         max_input_length: The largest number of UTF-8 bytes each text may have, from 0 to
             LARGEST_MAX_INPUT_LENGTH.
 

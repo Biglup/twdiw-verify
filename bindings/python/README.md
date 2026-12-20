@@ -294,7 +294,7 @@ Two results are equal only when they are the same object, and a result can be th
 - **Times in a result are `int`.** `not_before` and `expires_at` are written in full by the library and read
   in full: an `int` has no limit.
 - **`clock_skew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet, from 0 to 4294967295. It is 0 when left out, which is what the wallet verifier applies.
+  wallet, from 0 to 86400, which is one day. It is 0 when left out, which is what the wallet verifier applies.
 - **A number is an `int`.** A `float`, also a whole one, and a `bool` are refused with a `TypeError`.
 - **Texts are compared as UTF-8, byte for byte.** A `str` is encoded as UTF-8 before it is handed to the
   library, and the lengths the library gets are numbers of bytes, not of characters. Nothing is normalized:

@@ -457,9 +457,8 @@ every later call throws the same exception.
 - **Times in a result are `long`.** `notBefore()` and `expiresAt()` are written in full by the library and
   read in full.
 - **`clockSkew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet. The library takes an unsigned number of 32 bits, which Java does not have, so the option is a
-  `long` from 0 to 4294967295 and any other value is refused by the builder. It is 0 when not set, which is
-  what the wallet verifier applies.
+  wallet. The option is a `long` from 0 to 86400, which is one day, and any other value is refused by the
+  builder. It is 0 when not set, which is what the wallet verifier applies.
 - **Texts are compared as bytes.** A `String` is encoded as UTF-8, and the lengths the library gets are
   numbers of bytes, not of characters. Nothing is normalized: an audience in another Unicode normalization
   form is another audience.
@@ -599,7 +598,7 @@ started with `-Xcheck:jni`, which makes it check every use the shim makes of the
   `json()` with the expected document, once with the texts as strings and once as bytes. One of the cases has
   a status list whose compressed data ends early, which takes the inflater through its `longjmp`.
 - The typed interface: the shape of the results, times beyond 32 bits and negative times, every clock skew
-  of 32 bits, an audience and a nonce outside ASCII, bytes that are not UTF-8, strings with a surrogate
+  up to one day, an audience and a nonce outside ASCII, bytes that are not UTF-8, strings with a surrogate
   without its pair, the value of a claim as text and as a `ClaimValue`, the input limit, null arguments,
   the copies that keep options and results from being changed, and that `toString()` of a valid result holds
   no claim, no identifier and no key.

@@ -35,6 +35,18 @@
 /** \addtogroup verification
  *  \{ */
 
+/* CONSTANTS *****************************************************************/
+
+/**
+ * \brief Largest clock skew, in seconds, the library accepts: one day.
+ *
+ * A credential, presentation or status list check given a larger clock skew is refused with
+ * \ref TWDIW_ERROR_INVALID_ARGUMENT. A larger allowance would keep expired documents in use.
+ *
+ * \see twdiw_credential_options_t, twdiw_presentation_options_t, twdiw_status_list_options_t
+ */
+#define TWDIW_MAX_CLOCK_SKEW 86400U
+
 /* DECLARATIONS **************************************************************/
 
 #ifdef __cplusplus
@@ -55,7 +67,7 @@ typedef struct
      *
      * A credential is accepted this many seconds before its validity period starts and this
      * many seconds after it ends. The default is zero, which is what the wallet verifier
-     * applies to credentials.
+     * applies to credentials. The largest value accepted is \ref TWDIW_MAX_CLOCK_SKEW.
      *
      * \remarks A credential whose period ends at or before its start is refused regardless of
      *          this value.

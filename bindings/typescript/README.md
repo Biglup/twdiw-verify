@@ -261,7 +261,7 @@ writes it as `error`, the name the document of the library uses.
 - **Times in a result are `bigint`.** `notBefore` and `expiresAt` are written in full by the library, and an
   issuer may set one beyond 2^53.
 - **`clockSkew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet, from 0 to 4294967295. It is 0 when left out, which is what the wallet verifier applies.
+  wallet, from 0 to 86400, which is one day. It is 0 when left out, which is what the wallet verifier applies.
 - **Texts are compared as UTF-8, byte for byte.** A string is encoded as UTF-8 before it is handed to the
   library, and the lengths the library gets are numbers of bytes, not of UTF-16 units. Nothing is
   normalized: an audience in another Unicode normalization form is another audience.

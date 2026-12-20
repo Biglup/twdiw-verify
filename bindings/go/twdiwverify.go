@@ -38,6 +38,15 @@ func checkLimit(maxInputLength int) (int, error) {
 	return maxInputLength, nil
 }
 
+// checkClockSkew refuses a clock skew beyond [MaxClockSkew].
+func checkClockSkew(clockSkew uint32) error {
+	if clockSkew > MaxClockSkew {
+		return &ClockSkewError{ClockSkew: clockSkew}
+	}
+
+	return nil
+}
+
 // checkText checks that a text is not longer than the input limit of a call.
 func checkText(text native.Text, name string, limit int) error {
 	if text.Len() > limit {
@@ -105,11 +114,12 @@ func Version() string {
 // verified. That holds for every text a function takes as a []byte and for the texts of the
 // options. opts may be nil, which means the zero value of the options.
 //
-// A credential that does not verify is a result with Valid false and a nil error. The error
-// is not nil when the input limit is out of range ([ErrMaxInputLengthOutOfRange]), when the
-// text is longer than the input limit ([ErrInputTooLong]), when there is no memory for the
-// buffers of the call ([ErrOutOfMemory]) and when the library has a defect, which no input is
-// meant to cause ([ErrInternal]). The result is then nil.
+// A credential that does not verify is a result with Valid false and a nil error. The error is
+// not nil when the input limit is out of range ([ErrMaxInputLengthOutOfRange]), when the clock
+// skew is beyond [MaxClockSkew] ([ErrClockSkewOutOfRange]), when the text is longer than the
+// input limit ([ErrInputTooLong]), when there is no memory for the buffers of the call
+// ([ErrOutOfMemory]) and when the library has a defect, which no input is meant to cause
+// ([ErrInternal]). The result is then nil.
 func VerifyCredential(text []byte, opts *CredentialOptions) (*CredentialResult, error) {
 	return verifyCredential(native.Bytes(text), opts)
 }
@@ -129,6 +139,10 @@ func verifyCredential(text native.Text, opts *CredentialOptions) (*CredentialRes
 	limit, err := checkLimit(opts.MaxInputLength)
 
 	if err != nil {
+		return nil, err
+	}
+
+	if err := checkClockSkew(opts.ClockSkew); err != nil {
 		return nil, err
 	}
 
@@ -173,6 +187,10 @@ func verifyPresentation(text native.Text, opts *PresentationOptions) (*Presentat
 	limit, err := checkLimit(opts.MaxInputLength)
 
 	if err != nil {
+		return nil, err
+	}
+
+	if err := checkClockSkew(opts.ClockSkew); err != nil {
 		return nil, err
 	}
 
@@ -262,6 +280,10 @@ func checkStatusList(arguments *native.StatusListArguments, opts *StatusListOpti
 	limit, err := checkLimit(opts.MaxInputLength)
 
 	if err != nil {
+		return nil, err
+	}
+
+	if err := checkClockSkew(opts.ClockSkew); err != nil {
 		return nil, err
 	}
 

@@ -29,6 +29,10 @@ pub const DEFAULT_MAX_INPUT_LENGTH: usize = 1_048_576;
 /// runs.
 pub const LARGEST_MAX_INPUT_LENGTH: usize = 4_194_304;
 
+/// The largest value `clock_skew` takes: 86400 seconds, which is one day. A larger clock skew
+/// would keep expired credentials, presentations and status lists in use.
+pub const MAX_CLOCK_SKEW: u32 = 86_400;
+
 /// The time, the clock skew and the input limit [`verify_credential`](crate::verify_credential)
 /// takes.
 ///
@@ -67,7 +71,8 @@ impl CredentialOptions {
     }
 
     /// Sets the number of seconds the clock that gives the time may differ from the clock of
-    /// the issuer. It is 0 when not set, which is what the wallet verifier applies.
+    /// the issuer, from 0 to [`MAX_CLOCK_SKEW`]. It is 0 when not set, which is what the wallet
+    /// verifier applies.
     pub fn clock_skew(mut self, clock_skew: u32) -> Self {
         self.clock_skew = clock_skew;
         self
@@ -170,7 +175,7 @@ impl<'a> PresentationOptions<'a> {
     }
 
     /// Sets the number of seconds the clock that gives the time may differ from the clock of
-    /// the wallet and of the issuers. It is 0 when not set.
+    /// the wallet and of the issuers, from 0 to [`MAX_CLOCK_SKEW`]. It is 0 when not set.
     pub fn clock_skew(mut self, clock_skew: u32) -> Self {
         self.clock_skew = clock_skew;
         self
@@ -235,7 +240,7 @@ impl<'a> StatusListOptions<'a> {
     }
 
     /// Sets the number of seconds the clock that gives the time may differ from the clock of
-    /// the issuer. It is 0 when not set.
+    /// the issuer, from 0 to [`MAX_CLOCK_SKEW`]. It is 0 when not set.
     pub fn clock_skew(mut self, clock_skew: u32) -> Self {
         self.clock_skew = clock_skew;
         self

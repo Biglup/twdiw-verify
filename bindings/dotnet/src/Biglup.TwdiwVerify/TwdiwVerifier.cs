@@ -52,6 +52,9 @@ public static class TwdiwVerifier
     /// <summary>The largest input limit the options take: 4 MiB.</summary>
     public const int LargestMaxInputLength = 4194304;
 
+    /// <summary>The largest clock skew the options take, in seconds: 86400, which is one day.</summary>
+    public const uint MaxClockSkew = 86400;
+
     /// <summary>The options of a call that gives none.</summary>
     private static readonly CredentialOptions DefaultCredentialOptions = new();
 

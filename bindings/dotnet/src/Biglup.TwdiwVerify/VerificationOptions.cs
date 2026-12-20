@@ -35,6 +35,9 @@ public abstract class VerificationOptions
     /// <summary>The input limit in bytes.</summary>
     private readonly int _maxInputLength = TwdiwVerifier.DefaultMaxInputLength;
 
+    /// <summary>The clock skew in seconds.</summary>
+    private readonly uint _clockSkew;
+
     /// <summary>
     /// Creates options with the defaults.
     /// </summary>
@@ -56,8 +59,28 @@ public abstract class VerificationOptions
     /// Gets the number of seconds the clock that gives the time may differ from the clock of the issuer and of
     /// the wallet.
     /// </summary>
-    /// <value>The clock skew in seconds. It is 0 when not set, which is what the wallet verifier applies.</value>
-    public uint ClockSkew { get; init; }
+    /// <value>
+    /// The clock skew in seconds, from 0 to <see cref="TwdiwVerifier.MaxClockSkew"/>. It is 0 when not set, which
+    /// is what the wallet verifier applies.
+    /// </value>
+    /// <exception cref="ArgumentOutOfRangeException">The clock skew is beyond the largest one.</exception>
+    public uint ClockSkew
+    {
+        get => _clockSkew;
+        init
+        {
+            if (value > TwdiwVerifier.MaxClockSkew)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "ClockSkew must be from 0 to " +
+                    TwdiwVerifier.MaxClockSkew.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            _clockSkew = value;
+        }
+    }
 
     /// <summary>
     /// Gets the largest number of UTF-8 bytes each text of a call may have.

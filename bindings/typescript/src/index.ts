@@ -82,9 +82,9 @@ const SKIP_AUDIENCE_CHECK = 1;
 const SKIP_NONCE_CHECK = 2;
 
 /**
- * Largest clock skew the library takes, which is the largest number of 32 bits without a sign.
+ * Largest clock skew the library takes, which is one day: TWDIW_MAX_CLOCK_SKEW.
  */
-const MAX_CLOCK_SKEW = 4294967295;
+const MAX_CLOCK_SKEW = 86400;
 
 /**
  * Size in bytes of the number the library writes the length of a document to.
@@ -293,7 +293,7 @@ function toTime(now: unknown): bigint {
  * @param clockSkew The clock skew in seconds, or undefined for none.
  * @returns The clock skew.
  * @throws TypeError when the clock skew is not a number.
- * @throws RangeError when the clock skew is not a whole number from 0 to 4294967295.
+ * @throws RangeError when the clock skew is not a whole number from 0 to 86400.
  */
 function toClockSkew(clockSkew: unknown): number {
   if (clockSkew === undefined) {
@@ -305,7 +305,7 @@ function toClockSkew(clockSkew: unknown): number {
   }
 
   if (!Number.isInteger(clockSkew) || clockSkew < 0 || clockSkew > MAX_CLOCK_SKEW) {
-    throw new RangeError("clockSkew must be a whole number from 0 to 4294967295.");
+    throw new RangeError("clockSkew must be a whole number from 0 to 86400.");
   }
 
   return clockSkew;

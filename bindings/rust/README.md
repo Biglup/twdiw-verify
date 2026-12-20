@@ -332,8 +332,9 @@ needed exactly.
 
 **Errors.** A function gives an `Error` for misuse and when memory runs out: `Error::InputTooLong` for a text
 longer than the [input limit](#input-limit), `Error::MaxInputLengthOutOfRange` for a limit beyond the largest
-one, `Error::MissingAudience` and `Error::MissingNonce` for a presentation whose options name none while the
-check is on, and `Error::OutOfMemory` when there is no memory for the buffers of a call. `Error` implements
+one, `Error::ClockSkewOutOfRange` for a clock skew beyond `MAX_CLOCK_SKEW`, `Error::MissingAudience` and
+`Error::MissingNonce` for a presentation whose options name none while the check is on, and
+`Error::OutOfMemory` when there is no memory for the buffers of a call. `Error` implements
 `std::error::Error`, and it may get more variants, so a `match` on it needs a wildcard arm. A time cannot be
 out of range, because an `i64` is exactly what the library takes.
 
@@ -377,7 +378,8 @@ the C library is not UTF-8.
 - **Times in a result are `i64`.** `not_before()` and `expires_at()` are written in full by the library and
   read in full.
 - **`clock_skew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet, as a `u32`. It is 0 when not set, which is what the wallet verifier applies.
+  wallet, as a `u32` from 0 to `MAX_CLOCK_SKEW`, 86400, which is one day. A larger one is refused with
+  `Error::ClockSkewOutOfRange`. It is 0 when not set, which is what the wallet verifier applies.
 - **Texts are compared as bytes.** The lengths the library gets are numbers of bytes, not of characters.
   Nothing is normalized: an audience in another Unicode normalization form is another audience.
 - **A `str` is always well-formed.** Rust does not let a `str` hold a surrogate or anything else UTF-8 does

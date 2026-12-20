@@ -344,23 +344,27 @@ class TwdiwVerifyTest {
         }
     }
 
-    /** Every clock skew of 32 bits without a sign reaches the library, and no other is taken. */
+    /** Every clock skew up to one day reaches the library, and no other is taken. */
     @Test
-    void takesEveryClockSkewOf32BitsAndNoOther() {
+    void takesEveryClockSkewUpToOneDayAndNoOther() {
         String text = readText("inputs/credential.txt");
 
-        assertTrue(verifyWithClockSkew(text, 0, 4294967295L).valid());
-        assertTrue(verifyWithClockSkew(text, 0, 2147483648L).valid());
+        assertTrue(verifyWithClockSkew(text, 1767139200L, 86400).valid());
+        assertEquals("TWDIW_ERROR_NOT_YET_VALID", verifyWithClockSkew(text, 1767139200L, 86399).errorName());
+        assertTrue(verifyWithClockSkew(text, 1798847998L, 86400).valid());
         assertEquals("TWDIW_ERROR_NOT_YET_VALID", verifyWithClockSkew(text, 0, 1).errorName());
-        assertEquals("TWDIW_ERROR_NOT_YET_VALID", verifyWithClockSkew(text, 0, 1767225599L).errorName());
-        assertTrue(verifyWithClockSkew(text, 0, 1767225600L).valid());
         assertTrue(verifyWithClockSkew(text, 1798761599L, 1).valid());
         assertEquals(
-            "clockSkew must be from 0 to 4294967295, and is 4294967296.",
+            "clockSkew must be from 0 to 86400, and is 86401.",
+            misuse(() -> CredentialOptions.builder().clockSkew(86401)));
+        assertEquals(
+            "clockSkew must be from 0 to 86400, and is 4294967296.",
             misuse(() -> CredentialOptions.builder().clockSkew(4294967296L)));
         assertEquals(
-            "clockSkew must be from 0 to 4294967295, and is -1.",
+            "clockSkew must be from 0 to 86400, and is -1.",
             misuse(() -> PresentationOptions.builder().clockSkew(-1)));
+        misuse(() -> PresentationOptions.builder().clockSkew(86401));
+        misuse(() -> StatusListOptions.builder().clockSkew(86401));
         misuse(() -> StatusListOptions.builder().clockSkew(Long.MAX_VALUE));
         misuse(() -> StatusListOptions.builder().clockSkew(Long.MIN_VALUE));
     }
@@ -1082,7 +1086,7 @@ class TwdiwVerifyTest {
     @Test
     void givesTheOptionsAsTheyWereBuilt() {
         CredentialOptions credentialOptions =
-            CredentialOptions.builder().now(-5).clockSkew(4294967295L).maxInputLength(0).build();
+            CredentialOptions.builder().now(-5).clockSkew(86400).maxInputLength(0).build();
         PresentationOptions presentationOptions = PresentationOptions.builder()
             .audience("é")
             .nonce(new byte[] {1, 2})
@@ -1096,7 +1100,7 @@ class TwdiwVerifyTest {
         StatusListOptions statusListOptions = StatusListOptions.builder().build();
 
         assertEquals(OptionalLong.of(-5), credentialOptions.now());
-        assertEquals(4294967295L, credentialOptions.clockSkew());
+        assertEquals(86400L, credentialOptions.clockSkew());
         assertEquals(0, credentialOptions.maxInputLength());
         assertEquals(0L, CredentialOptions.builder().build().clockSkew());
         assertArrayEquals(new byte[] {(byte) 0xc3, (byte) 0xa9}, presentationOptions.audience().orElseThrow());

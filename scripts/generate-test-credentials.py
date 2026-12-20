@@ -86,6 +86,7 @@ NORMALIZATION_TEXT = "café Ångström 한글"
 FAR_NOT_BEFORE = 2**32
 FAR_EXPIRES_AT = 2**40
 MAX_CLAIM_DEPTH = 32
+MAX_CLOCK_SKEW = 86400
 
 ISSUER_BASE = "https://issuer.example/"
 CREDENTIAL_TYPE = "ExampleMemberCredential"
@@ -1749,7 +1750,7 @@ def test_data():
     add_credential("early_beyond_clock_skew", "credential.txt", credential(), "TWDIW_ERROR_NOT_YET_VALID", now=NOT_BEFORE - 10, clock_skew=9)
     add_credential("late_within_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=EXPIRES_AT + 9, clock_skew=10)
     add_credential("late_beyond_clock_skew", "credential.txt", credential(), "TWDIW_ERROR_EXPIRED", now=EXPIRES_AT + 10, clock_skew=10)
-    add_credential("largest_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=0, clock_skew=4294967295)
+    add_credential("largest_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=NOT_BEFORE - MAX_CLOCK_SKEW, clock_skew=MAX_CLOCK_SKEW)
     add_credential("not_yet_valid_but_for_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=NOT_BEFORE - 1, clock_skew=1)
     add_credential("expired_but_for_clock_skew", "credential.txt", credential(), "TWDIW_SUCCESS", now=EXPIRES_AT, clock_skew=1)
     add_credential("negative_time", "credential.txt", credential(), "TWDIW_ERROR_INVALID_ARGUMENT", now=-1)
@@ -1758,8 +1759,8 @@ def test_data():
     add_credential("far_future_not_yet_valid", "credential-far-future.txt", far_future, "TWDIW_ERROR_NOT_YET_VALID", now=FAR_NOT_BEFORE - 1)
     add_credential("far_future_at_last_second_of_validity", "credential-far-future.txt", far_future, "TWDIW_SUCCESS", now=FAR_EXPIRES_AT - 1)
     add_credential("far_future_expired", "credential-far-future.txt", far_future, "TWDIW_ERROR_EXPIRED", now=FAR_EXPIRES_AT)
-    add_credential("far_future_expired_but_for_clock_skew", "credential-far-future.txt", far_future, "TWDIW_SUCCESS", now=FAR_EXPIRES_AT + 4294967294, clock_skew=4294967295)
-    add_credential("far_future_expired_beyond_clock_skew", "credential-far-future.txt", far_future, "TWDIW_ERROR_EXPIRED", now=FAR_EXPIRES_AT + 4294967295, clock_skew=4294967295)
+    add_credential("far_future_expired_but_for_clock_skew", "credential-far-future.txt", far_future, "TWDIW_SUCCESS", now=FAR_EXPIRES_AT + MAX_CLOCK_SKEW - 1, clock_skew=MAX_CLOCK_SKEW)
+    add_credential("far_future_expired_beyond_clock_skew", "credential-far-future.txt", far_future, "TWDIW_ERROR_EXPIRED", now=FAR_EXPIRES_AT + MAX_CLOCK_SKEW, clock_skew=MAX_CLOCK_SKEW)
     add_credential("claim_white_space", "credential-claim-white-space.txt", white_space_claims(), "TWDIW_SUCCESS")
     add_credential("claim_normalization_forms", "credential-claim-normalization-forms.txt", normalization_form_claims(), "TWDIW_SUCCESS")
     add_credential("claim_depth_at_limit", "credential-claim-depth-limit.txt", depth_claims(MAX_CLAIM_DEPTH), "TWDIW_SUCCESS")

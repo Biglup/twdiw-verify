@@ -27,7 +27,7 @@ use twdiw_verify::{
     check_status_list, verify_credential, verify_presentation, version, Claim, Credential,
     CredentialOptions, CredentialResult, Error, Presentation, PresentationOptions,
     PresentationResult, StatusEntry, StatusListOptions, StatusListResult, Value,
-    DEFAULT_MAX_INPUT_LENGTH, LARGEST_MAX_INPUT_LENGTH,
+    DEFAULT_MAX_INPUT_LENGTH, LARGEST_MAX_INPUT_LENGTH, MAX_CLOCK_SKEW,
 };
 
 /// The numbers of the claim of the shared test data that a JSON reader does not keep.
@@ -488,16 +488,49 @@ fn hands_a_negative_time_to_the_library_which_refuses_it() {
 }
 
 #[test]
-fn takes_every_clock_skew_of_32_bits() {
+fn takes_every_clock_skew_up_to_one_day_and_no_other() {
     let text = read_text("inputs/credential.txt");
     let verify = |now: i64, clock_skew: u32| {
         verify_credential(&text, &at(now).clock_skew(clock_skew)).unwrap()
     };
+    let out_of_range = Error::ClockSkewOutOfRange {
+        clock_skew: MAX_CLOCK_SKEW + 1,
+    };
 
-    assert!(verify(0, 4294967295).valid());
-    assert!(verify(0, 2147483648).valid());
+    assert_eq!(MAX_CLOCK_SKEW, 86400);
+    assert!(verify(1767139200, 86400).valid());
+    assert_eq!(
+        verify(1767139200, 86399).error_name(),
+        "TWDIW_ERROR_NOT_YET_VALID"
+    );
+    assert!(verify(1798847998, 86400).valid());
     assert_eq!(verify(0, 1).error_name(), "TWDIW_ERROR_NOT_YET_VALID");
     assert!(verify(1798761599, 1).valid());
+    assert_eq!(
+        verify_credential(&text, &at(NOW).clock_skew(MAX_CLOCK_SKEW + 1)),
+        Err(out_of_range.clone())
+    );
+    assert_eq!(
+        verify_presentation("", &presentation_options().clock_skew(MAX_CLOCK_SKEW + 1)),
+        Err(out_of_range.clone())
+    );
+    assert_eq!(
+        check_status_list(
+            "",
+            "",
+            "",
+            "",
+            "",
+            &StatusListOptions::new().clock_skew(u32::MAX)
+        ),
+        Err(Error::ClockSkewOutOfRange {
+            clock_skew: u32::MAX
+        })
+    );
+    assert_eq!(
+        out_of_range.to_string(),
+        "clock_skew must be from 0 to 86400, and is 86401."
+    );
 }
 
 #[test]

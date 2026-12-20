@@ -892,8 +892,10 @@ TEST(twdiw_credential_verify, widensTheValidityPeriodByTheClockSkew)
   EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_EXPIRES_AT + 9, 10U), TWDIW_SUCCESS);
   EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_EXPIRES_AT + 10, 10U), TWDIW_ERROR_EXPIRED);
   EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_EXPIRES_AT, 1U), TWDIW_SUCCESS);
-  EXPECT_EQ(verify_credential(CREDENTIAL, 0, std::numeric_limits<uint32_t>::max()), TWDIW_SUCCESS);
-  EXPECT_EQ(verify_credential(CREDENTIAL, std::numeric_limits<int64_t>::max(), std::numeric_limits<uint32_t>::max()), TWDIW_ERROR_EXPIRED);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOT_BEFORE - TWDIW_MAX_CLOCK_SKEW, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOT_BEFORE - TWDIW_MAX_CLOCK_SKEW - 1, TWDIW_MAX_CLOCK_SKEW), TWDIW_ERROR_NOT_YET_VALID);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_EXPIRES_AT + TWDIW_MAX_CLOCK_SKEW - 1, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
+  EXPECT_EQ(verify_credential(CREDENTIAL, std::numeric_limits<int64_t>::max(), TWDIW_MAX_CLOCK_SKEW), TWDIW_ERROR_EXPIRED);
   EXPECT_EQ(verify_credential(credential_fixture("exp is the largest time"), std::numeric_limits<int64_t>::max() - 1), TWDIW_SUCCESS);
   EXPECT_EQ(verify_credential(credential_fixture("exp is the largest time"), std::numeric_limits<int64_t>::max()), TWDIW_ERROR_EXPIRED);
   EXPECT_EQ(verify_credential(credential_fixture("exp is the largest time"), std::numeric_limits<int64_t>::max(), 1U), TWDIW_SUCCESS);
@@ -905,7 +907,7 @@ TEST(twdiw_credential_verify, rejectsAValidityPeriodThatHoldsNoTimeWhateverTheCl
   const std::string equal  = credential_fixture("exp equal to nbf");
   const std::string after  = credential_fixture("exp one second after nbf");
 
-  for (const uint32_t clock_skew: { 0U, 9U, 10U, 11U, 100U, std::numeric_limits<uint32_t>::max() })
+  for (const uint32_t clock_skew: { 0U, 9U, 10U, 11U, 100U, TWDIW_MAX_CLOCK_SKEW })
   {
     SCOPED_TRACE(clock_skew);
 
@@ -924,6 +926,13 @@ TEST(twdiw_credential_verify, returnsErrorIfTheTimeIsNegative)
 {
   EXPECT_EQ(verify_credential(CREDENTIAL, -1), TWDIW_ERROR_INVALID_ARGUMENT);
   EXPECT_EQ(verify_credential(CREDENTIAL, std::numeric_limits<int64_t>::min()), TWDIW_ERROR_INVALID_ARGUMENT);
+}
+
+TEST(twdiw_credential_verify, returnsErrorIfTheClockSkewIsLargerThanOneDay)
+{
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOW, TWDIW_MAX_CLOCK_SKEW), TWDIW_SUCCESS);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOW, TWDIW_MAX_CLOCK_SKEW + 1U), TWDIW_ERROR_INVALID_ARGUMENT);
+  EXPECT_EQ(verify_credential(CREDENTIAL, FIXTURE_NOW, std::numeric_limits<uint32_t>::max()), TWDIW_ERROR_INVALID_ARGUMENT);
 }
 
 TEST(twdiw_credential_verify, returnsErrorIfGivenANullPointer)
@@ -1323,7 +1332,7 @@ TEST(twdiw_presentation_verify, rejectsAValidityPeriodThatHoldsNoTimeWhateverThe
   const std::string equal      = presentation_fixture("exp equal to nbf");
   const std::string credential = presentation_fixture("credential whose exp is before its nbf");
 
-  for (const uint32_t clock_skew: { 0U, 10U, 100U, std::numeric_limits<uint32_t>::max() })
+  for (const uint32_t clock_skew: { 0U, 10U, 100U, TWDIW_MAX_CLOCK_SKEW })
   {
     SCOPED_TRACE(clock_skew);
 
@@ -1555,6 +1564,30 @@ TEST(twdiw_presentation_verify, appliesEachClockSkewToItsOwnValidityPeriod)
 
   EXPECT_EQ(verify_presentation(presentation_fixture("credential expired"), options), TWDIW_SUCCESS);
   EXPECT_EQ(verify_presentation(presentation_fixture("nbf in the future"), options), TWDIW_ERROR_NOT_YET_VALID);
+}
+
+TEST(twdiw_presentation_verify, returnsErrorIfAClockSkewIsLargerThanOneDay)
+{
+  twdiw_presentation_options_t options = request_options();
+
+  options.clock_skew            = TWDIW_MAX_CLOCK_SKEW;
+  options.credential.clock_skew = TWDIW_MAX_CLOCK_SKEW;
+
+  EXPECT_EQ(verify_presentation(PRESENTATION, options), TWDIW_SUCCESS);
+
+  options.clock_skew = TWDIW_MAX_CLOCK_SKEW + 1U;
+
+  EXPECT_EQ(verify_presentation(PRESENTATION, options), TWDIW_ERROR_INVALID_ARGUMENT);
+
+  options.clock_skew            = TWDIW_MAX_CLOCK_SKEW;
+  options.credential.clock_skew = TWDIW_MAX_CLOCK_SKEW + 1U;
+
+  EXPECT_EQ(verify_presentation(PRESENTATION, options), TWDIW_ERROR_INVALID_ARGUMENT);
+
+  options.clock_skew            = std::numeric_limits<uint32_t>::max();
+  options.credential.clock_skew = std::numeric_limits<uint32_t>::max();
+
+  EXPECT_EQ(verify_presentation(PRESENTATION, options), TWDIW_ERROR_INVALID_ARGUMENT);
 }
 
 TEST(twdiw_presentation_verify, returnsErrorIfGivenANullPointer)

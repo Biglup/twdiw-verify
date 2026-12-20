@@ -310,6 +310,7 @@ finds what happened and `errors.As` gives the details:
 |-------------|-------------|---------|
 | `ErrInputTooLong` | `*InputTooLongError`, with `Name` and `Limit` | A text is longer than the [input limit](#input-limit). |
 | `ErrMaxInputLengthOutOfRange` | `*MaxInputLengthError`, with `MaxInputLength` | The limit is negative or beyond the largest one. |
+| `ErrClockSkewOutOfRange` | `*ClockSkewError`, with `ClockSkew` | The clock skew is beyond `MaxClockSkew`, one day. |
 | `ErrMissingAudience`, `ErrMissingNonce` | | The options of a presentation name none while the check is on. |
 | `ErrOutOfMemory` | `*OutOfMemoryError`, with `Size` | There is no memory for a buffer of the call. |
 | `ErrInternal` | `*InternalError`, with `Code` | A defect, see below. |
@@ -339,7 +340,8 @@ own.
 - **Times in a result are `int64`.** `NotBefore` and `ExpiresAt` are written in full by the library and read
   in full.
 - **`ClockSkew`** is the number of seconds the clock may differ from the clock of the issuer and of the
-  wallet, as a `uint32`. Zero is what the wallet verifier applies.
+  wallet, as a `uint32` from 0 to `MaxClockSkew`, 86400, which is one day. A larger one is refused with
+  `ErrClockSkewOutOfRange`. Zero is what the wallet verifier applies.
 - **Texts are compared as bytes.** The lengths the library gets are numbers of bytes, not of characters.
   Nothing is normalized: an audience in another Unicode normalization form is another audience.
 - **Bytes are handed over unchanged.** The bytes of a `[]byte` reach the library as they are. This is the way
@@ -493,7 +495,7 @@ run.
   `JSON()` with the expected document, once with the texts as slices and once as strings. One of the cases has a
   status list whose compressed data ends early, which takes the inflater through its `longjmp`.
 - The typed interface: the shape of the results, times beyond 32 bits and negative times, the time 0 and no
-  time, every clock skew of 32 bits, an audience and a nonce outside ASCII, bytes and strings that are not
+  time, every clock skew up to one day, an audience and a nonce outside ASCII, bytes and strings that are not
   UTF-8, the value of a claim as text and as a value, the input limit and its override, misuse, the errors,
   `AtTime` before 1970 and beyond 2038, the zero values of the results, and that `JSON()` gives a copy.
 - That a result discloses nothing: each of the three kinds of result is held in 22 ways, which are a value, a

@@ -21,6 +21,7 @@
 mod common;
 
 use common::{get_case, read_bytes, read_cases, run_case};
+use twdiw_verify::MAX_CLOCK_SKEW;
 
 /// The operations a case can name.
 const OPERATIONS: [&str; 3] = ["credential", "presentation", "status_list"];
@@ -72,7 +73,7 @@ fn has_cases_with_unique_names_that_are_refused_as_well_as_accepted() {
     assert!(cases.iter().any(|case| case.result != "TWDIW_SUCCESS"));
     assert!(cases.iter().any(|case| case.now > i64::from(u32::MAX)));
     assert!(cases.iter().any(|case| case.now < 0));
-    assert!(cases.iter().any(|case| case.clock_skew == u32::MAX));
+    assert!(cases.iter().any(|case| case.clock_skew == MAX_CLOCK_SKEW));
 }
 
 /// The same text in two normalization forms stays the different bytes it is.

@@ -27,7 +27,8 @@ only deviation from a required rule and applies to one line. There are no deviat
 - The library does not allocate memory. Every function writes into buffers supplied by the caller.
 - The library does not perform input or output.
 - The cryptography is not written here. SHA-256 and ECDSA P-256 come from HACL*, a formally verified library
-  vendored under `lib/external`. Vendored code is third-party code and is outside the scope of the check.
+  vendored under `lib/external`. The optional ML-DSA-65 verification comes from mldsa-native, vendored in the
+  same place. Vendored code is third-party code and is outside the scope of the check.
 - The inflate that decompresses the bit string of a status list is not written here either. It is puff, from
   the contrib folder of zlib, vendored unmodified under `lib/external`. It uses `setjmp` and `longjmp`, which
   rule 21.4 does not allow in the sources of the library, and the wrapper in `lib/src/encoding/gzip.c` calls

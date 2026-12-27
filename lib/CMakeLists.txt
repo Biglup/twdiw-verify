@@ -66,6 +66,10 @@ IF (NOT MSVC)
   SET_SOURCE_FILES_PROPERTIES (src/crypto/sha256.c PROPERTIES COMPILE_OPTIONS -Wno-cast-qual)
 ENDIF ()
 
+IF (TWDIW_ML_DSA_ENABLED)
+  INCLUDE (cmake/ml-dsa.cmake)
+ENDIF ()
+
 # The sources take the version from include/twdiw/version.h, so that they know it when they are
 # built without CMake. That header and the VERSION file must say the same.
 SET_PROPERTY (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/VERSION ${CMAKE_CURRENT_SOURCE_DIR}/include/twdiw/version.h)
@@ -136,6 +140,10 @@ IF (TESTING_ENABLED)
     tests/sdjwt/sd_jwt.cpp
     tests/simple/simple.cpp
     tests/status/status_list.cpp)
+
+  IF (TWDIW_ML_DSA_ENABLED)
+    TARGET_SOURCES (twdiw-verify-tests PRIVATE tests/crypto/ml_dsa_65.cpp)
+  ENDIF ()
 
   # The C source checks that the umbrella header alone compiles as strict C99.
   IF (NOT MSVC)

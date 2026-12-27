@@ -126,6 +126,9 @@
 /**
  * \defgroup crypto Cryptography
  * \brief Verifies ES256 signatures and computes SHA-256 digests with HACL*.
+ *
+ * A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also verifies ML-DSA-65
+ * signatures with mldsa-native. That part is experimental and off by default.
  */
 
 /**
@@ -146,6 +149,7 @@
 /* INCLUDES ******************************************************************/
 
 #include <twdiw/crypto/es256.h>
+#include <twdiw/crypto/ml_dsa_65.h>
 #include <twdiw/crypto/sha256.h>
 #include <twdiw/did/did_key.h>
 #include <twdiw/encoding/base58.h>

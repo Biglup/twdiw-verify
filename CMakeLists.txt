@@ -11,6 +11,7 @@ OPTION (COVERAGE_ENABLED "Instrument the library for code coverage." OFF)
 OPTION (SANITIZERS_ENABLED "Build with AddressSanitizer and UndefinedBehaviorSanitizer." OFF)
 OPTION (CLANG_TIDY_ENABLED "Run clang-tidy on the library and command line tool sources while building." OFF)
 OPTION (TOOLS_ENABLED "Build the command line tool. With TESTING_ENABLED its tests are added to CTest." OFF)
+OPTION (TWDIW_ML_DSA_ENABLED "Add the experimental verification of ML-DSA-65 issuer signatures (RFC 9964)." OFF)
 
 # COMPILER SETTINGS **********************************************************
 

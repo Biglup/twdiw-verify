@@ -190,6 +190,20 @@ IF (TESTING_ENABLED)
   ADD_CLI_TEST (presentation_without_nonce 2 "error: the input is a presentation, which needs --nonce"
                 "presentation.txt|--now|${TWDIW_CLI_NOW}|--audience|${TWDIW_CLI_AUDIENCE}" REJECT "${TWDIW_CLI_RESULT_LINE}")
 
+  # An issuer that signs with ML-DSA-65 is accepted only by a library built with that option. The
+  # presentation carries an ES256 credential and an ML-DSA-65 one.
+  IF (TWDIW_ML_DSA_ENABLED)
+    ADD_CLI_TEST (credential_of_ml_dsa_65_issuer 0 "Input: credential.*Disclosed claims: 3.*\"memberId\": \"A000000001\".*${TWDIW_CLI_VALID}"
+                  "credential-ml-dsa-65.txt|--now|${TWDIW_CLI_NOW}")
+    ADD_CLI_TEST (presentation_with_ml_dsa_65_issuer 0 "Credential 1 of 2\n.*Credential 2 of 2\n.*${TWDIW_CLI_VALID}"
+                  "presentation-ml-dsa-65.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REQUEST}")
+  ELSE ()
+    ADD_CLI_TEST (credential_of_ml_dsa_65_issuer 1 "RESULT: INVALID \\(Unsupported algorithm or feature\\.\\)\n$"
+                  "credential-ml-dsa-65.txt|--now|${TWDIW_CLI_NOW}" REJECT "Issuer DID: ")
+    ADD_CLI_TEST (presentation_with_ml_dsa_65_issuer 1 "RESULT: INVALID \\(Unsupported algorithm or feature\\.\\)\n$"
+                  "presentation-ml-dsa-65.txt|--now|${TWDIW_CLI_NOW}|${TWDIW_CLI_REQUEST}" REJECT "Issuer DID: ")
+  ENDIF ()
+
   # The status lists of the fixtures are valid for one day, which ends inside the validity period
   # of the credentials. The key set holds the issuer key as key-1 and the status list key as key-2.
   MATH (EXPR TWDIW_CLI_STATUS_LIST_LAST_SECOND "${TWDIW_CLI_STATUS_LIST_EXPIRES_AT} - 1")

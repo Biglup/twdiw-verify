@@ -127,6 +127,7 @@ IF (TESTING_ENABLED)
     tests/twdiw.cpp
     tests/twdiw_c.c
     tests/verify.cpp
+    tests/verify_ml_dsa.cpp
     tests/crypto/es256.cpp
     tests/crypto/sha256.cpp
     tests/did/did_key.cpp

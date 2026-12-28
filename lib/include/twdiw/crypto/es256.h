@@ -80,8 +80,11 @@ extern "C" {
  *
  * \remarks Nothing is allocated. HACL* keeps the working storage of the curve arithmetic on the
  *          stack, which makes this function the deepest part of every verification the library
- *          performs. Including the functions it calls, it was measured at 4.7 to 5.3 KB of
- *          stack with optimization and about 8 KB without, where the hash takes most of it.
+ *          performs with ES256. Including the functions it calls, it was measured at 4.7 to
+ *          5.3 KB of stack with optimization and about 8 KB without, where the hash takes most
+ *          of it. A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also verifies
+ *          credentials signed with ML-DSA-65, whose deepest part is the larger
+ *          \ref twdiw_ml_dsa_65_verify.
  *
  * \remarks Measurement method for every stack figure in this library: x86-64 Linux, gcc 11 and
  *          clang 14, at \c -O2, \c -O3 and \c -Os for the optimized figures, by filling the

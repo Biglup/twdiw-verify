@@ -31,6 +31,26 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/* CONSTANTS *****************************************************************/
+
+/**
+ * \brief Keeps the compiler from merging a function into its caller.
+ *
+ * A function that is merged adds its arrays to the stack of its caller, which then needs them on
+ * every call and not only when it takes the branch that uses them.
+ */
+#if defined(__GNUC__) || defined(__clang__)
+#define NOT_INLINED __attribute__((noinline))
+#elif defined(_MSC_VER)
+#define NOT_INLINED __declspec(noinline)
+#else
+#define NOT_INLINED
+#endif
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 /* TYPES *********************************************************************/
 
 /**
@@ -914,6 +934,40 @@ read_credential(
   return result;
 }
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Verifies the signature of a credential whose issuer identifier carries an ML-DSA-65
+ *        key.
+ *
+ * The key is large, so it lives in the frame of this function. A credential signed with ES256
+ * never needs that space.
+ *
+ * \param[in] jws The JWT of the credential.
+ * \param[in] issuer The issuer identifier, from the payload of \p jws.
+ *
+ * \return \ref TWDIW_SUCCESS only if the key can be read and the signature is valid under it.
+ *         Otherwise the code of \ref twdiw_did_key_to_ml_dsa_65_public_key or
+ *         \ref twdiw_jws_verify_ml_dsa_65, whichever fails first.
+ */
+static NOT_INLINED twdiw_error_t
+verify_ml_dsa_65_issuer(const twdiw_jws_t* jws, const twdiw_slice_t* issuer)
+{
+  byte_t issuer_key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE] = { 0 };
+
+  const twdiw_error_t key_result =
+    twdiw_did_key_to_ml_dsa_65_public_key(issuer->text, issuer->length, issuer_key, sizeof(issuer_key));
+
+  if (key_result != TWDIW_SUCCESS)
+  {
+    return key_result;
+  }
+
+  return twdiw_jws_verify_ml_dsa_65(jws, issuer_key, sizeof(issuer_key));
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 /**
  * \brief Verifies a credential in a workspace and tells how much of the workspace it keeps.
  *
@@ -982,12 +1036,26 @@ verify_credential(
   const twdiw_error_t key_result =
     twdiw_did_key_to_es256_public_key(issuer.text, issuer.length, issuer_key, sizeof(issuer_key));
 
+#ifdef TWDIW_ML_DSA_ENABLED
+  twdiw_error_t signature_result = key_result;
+
+  if (key_result == TWDIW_SUCCESS)
+  {
+    signature_result = twdiw_jws_verify_es256(&sd_jwt.jws, issuer_key, sizeof(issuer_key));
+  }
+
+  if (key_result == TWDIW_ERROR_UNSUPPORTED)
+  {
+    signature_result = verify_ml_dsa_65_issuer(&sd_jwt.jws, &issuer);
+  }
+#else
   if (key_result != TWDIW_SUCCESS)
   {
     return key_result;
   }
 
   const twdiw_error_t signature_result = twdiw_jws_verify_es256(&sd_jwt.jws, issuer_key, sizeof(issuer_key));
+#endif /* TWDIW_ML_DSA_ENABLED */
 
   if (signature_result != TWDIW_SUCCESS)
   {

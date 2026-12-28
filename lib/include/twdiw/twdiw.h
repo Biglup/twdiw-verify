@@ -93,6 +93,9 @@
  *
  * The main entry points of the C interface, the options they take, the workspace they use and
  * the results they return.
+ *
+ * A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also accepts credentials whose
+ * issuer signed with ML-DSA-65. That part is experimental and off by default.
  */
 
 /**

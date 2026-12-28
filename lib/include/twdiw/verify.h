@@ -7,6 +7,9 @@
  * signatures, validity periods, holder binding and disclosures without network access or
  * allocation.
  *
+ * A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also accepts credentials whose
+ * issuer signed with ML-DSA-65. That part is experimental and off by default.
+ *
  * \ingroup verification
  *
  * \author angel.castillo
@@ -139,6 +142,28 @@ extern "C" {
  *          \c did:key the library can read is refused with the code
  *          \ref twdiw_did_key_to_es256_public_key returns for it.
  *
+ * \remarks ML-DSA-65 issuers: experimental. A library built with the CMake option
+ *          \c TWDIW_ML_DSA_ENABLED also accepts a credential whose issuer signed with ML-DSA-65
+ *          (RFC 9964). The wallet does not issue such credentials. The type of the key inside
+ *          \c iss selects the algorithm, and the header must announce that one: neither the
+ *          header nor the signature can choose another. Every other check above is the same, and
+ *          the holder key is still a P-256 key: an ML-DSA-65 key in \c sub or \c cnf.jwk is
+ *          refused with \ref TWDIW_ERROR_UNSUPPORTED. These results differ from those of a
+ *          library built without the option:
+ *          - An \c iss with an ML-DSA-65 key is no longer refused with
+ *            \ref TWDIW_ERROR_UNSUPPORTED. The key is read as
+ *            \ref twdiw_did_key_to_ml_dsa_65_public_key describes and the header and the
+ *            signature are checked as \ref twdiw_jws_verify_ml_dsa_65 describes. A failure has
+ *            the code those functions document, and a success is followed by the checks after
+ *            the signature.
+ *          - An \c iss with a JWK larger than \ref TWDIW_DID_KEY_MAX_JWK_SIZE is read up to
+ *            \ref TWDIW_DID_KEY_MAX_ML_DSA_65_JWK_SIZE, whatever its key type. Its size alone
+ *            is refused with \ref TWDIW_ERROR_UNSUPPORTED without the option. With it, such an
+ *            \c iss is refused with \ref TWDIW_ERROR_DECODING when its base58 text is not valid
+ *            or its JWK is not a valid JSON object or repeats its \c kty member.
+ *          - The signed part of a credential with an ML-DSA-65 issuer may be 4 GiB or more. Its
+ *            disclosures may not.
+ *
  * \remarks Members that are not required: the verifier of the ministry refuses a credential
  *          that lacks any of the members below. This library accepts it, because none of them
  *          takes part in its cryptographic checks:
@@ -158,14 +183,22 @@ extern "C" {
  *          \ref twdiw_jws_verify_es256 for the header and the signature check, which is the
  *          deepest. Including the functions it calls, the function was measured with a wallet
  *          credential at 5.5 to 7.5 KB with optimization and about 9 KB without. See
- *          \ref twdiw_es256_verify for the measurement method and its limits.
+ *          \ref twdiw_es256_verify for the measurement method and its limits. A credential with
+ *          an ML-DSA-65 issuer needs more, most of it in \ref twdiw_jws_verify_ml_dsa_65. It was
+ *          measured at 17.8 to 18.1 KB with optimization and about 18.8 KB without. A
+ *          credential signed with ES256 needs none of that extra stack, with or without the
+ *          option.
  *
  * \warning Not checked: three checks need the network and are left to the caller.
  *          - Issuer trust. The key that verifies the signature comes from the issuer identifier
  *            inside the credential, so anyone can issue a credential that verifies. Look up the
  *            \c issuer of the result in the trust registry of the wallet and accept it only
  *            when its status is 1, effective. The other values are 0, not yet on chain;
- *            2, revoked; and 3, failed qualification.
+ *            2, revoked; and 3, failed qualification. This holds whatever the algorithm of the
+ *            signature is: a valid ML-DSA-65 signature does not make an issuer trusted. An
+ *            issuer that moves to an ML-DSA-65 key has a new identifier, which must be trusted
+ *            on its own, and credentials of its old identifier verify for as long as the caller
+ *            trusts that one.
  *          - Revocation and suspension. Fetch every status list named in the \c status entries
  *            of the result and the key that signs it, and pass each entry with its list to
  *            \ref twdiw_status_list_check, which verifies the list and tests the bit at the
@@ -338,6 +371,13 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  * \remarks Key source: the key that verifies the presentation is the one its \c sub identifier
  *          carries. The \c jwk member of the header is not read.
  *
+ * \remarks ML-DSA-65 issuers: experimental. A library built with the CMake option
+ *          \c TWDIW_ML_DSA_ENABLED accepts credentials of such issuers here too, next to ES256
+ *          ones in the same presentation, see \ref twdiw_credential_verify. The holder signs
+ *          with a P-256 key in every case: a presentation whose \c sub or \c iss carries an
+ *          ML-DSA-65 key, or whose header announces that algorithm, is refused with
+ *          \ref TWDIW_ERROR_UNSUPPORTED.
+ *
  * \remarks Holder identity: the \c holder of the result is the \c sub of the credentials, which
  *          the issuer signed, and not the \c sub of the presentation, which the wallet writes.
  *          The \c sub and \c iss of the presentation are compared with the credentials by the
@@ -357,7 +397,9 @@ twdiw_credential_get_claim(const twdiw_credential_t* credential, size_t index, t
  *          because each credential is verified from inside this function. Including the
  *          functions it calls, the function was measured with a wallet presentation of one
  *          credential at 6 to 8 KB with optimization and about 9.6 KB without. See
- *          \ref twdiw_es256_verify for the measurement method and its limits.
+ *          \ref twdiw_es256_verify for the measurement method and its limits. With one
+ *          credential of an ML-DSA-65 issuer it was measured at 18.3 to 18.6 KB with
+ *          optimization and about 19.4 KB without.
  *
  * \warning Not checked: issuer trust, revocation, suspension and the schema need the network and
  *          are left to the caller for every credential of the result, as for

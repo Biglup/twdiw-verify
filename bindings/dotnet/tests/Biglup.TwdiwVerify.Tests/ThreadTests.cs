@@ -125,6 +125,5 @@ public class ThreadTests
         Assert.Empty(exceptions);
         Assert.Empty(failures);
         Assert.Equal(((ThreadCount * RoundsOfAThread) + (TaskCount * RoundsOfATask)) * TestData.Cases.Count, calls);
-        Assert.Equal(16128, calls);
     }
 }

@@ -31,7 +31,7 @@ namespace Biglup.TwdiwVerify.Tests;
 public class ManifestTests
 {
     /// <summary>The number of cases the manifest has. A case that is added or lost is noticed here.</summary>
-    private const int CaseCount = 126;
+    private const int CaseCount = 140;
 
     /// <summary>
     /// Gets the names of the cases, each once with its texts as bytes and once as strings.

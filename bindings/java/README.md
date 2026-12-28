@@ -620,9 +620,8 @@ started with `-Xcheck:jni`, which makes it check every use the shim makes of the
   member or have one too many, a value nested deeper than the library allows, and valid documents cut at
   every character and with every character replaced. Each is read or reported as a
   `TwdiwInternalException`, and nothing else is thrown.
-- Threads: 16 threads run every case 6 times at the same moment, 12096 calls of which 3552 are status list
-  checks, and each document is compared.
-- Memory: every case runs 250 more times after a warm-up, 32000 calls with some misuse among them, and the
+- Threads: 16 threads run every case 6 times at the same moment, and each document is compared.
+- Memory: every case runs 250 more times after a warm-up, with some misuse among the calls, and the
   resident set size the system reports may grow by 48 MiB. Another test starts a second Java virtual machine
   with its address space limited to about 954 MiB and must get an `OutOfMemoryError` for the largest
   presentation, and a working library afterwards. Both run on Linux only, and the second is skipped where the

@@ -24,6 +24,10 @@
 #include <twdiw/jose/jwk.h>
 #include <twdiw/jose/jws.h>
 
+#ifdef TWDIW_ML_DSA_ENABLED
+#include "fixtures/ml_dsa_65_key.h"
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -49,6 +53,28 @@
  * \brief Number of fixed headers a token is built with.
  */
 #define FIXED_HEADER_COUNT 2U
+
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Size of the buffer the payload of the ML-DSA-65 example is decoded into: its 56 bytes
+ *        and a null terminator, rounded up.
+ */
+#define EXAMPLE_PAYLOAD_SIZE 64U
+
+/**
+ * \brief Size of the buffer the ML-DSA-65 example is built again in: its 4584 characters and a
+ *        null terminator, rounded up.
+ */
+#define EXAMPLE_TOKEN_SIZE 4608U
+
+/**
+ * \brief Number of bytes at the start of the input that choose where the ML-DSA-65 example
+ *        changes.
+ */
+#define POSITION_SIZE 2U
+
+#endif /* TWDIW_ML_DSA_ENABLED */
 
 /**
  * \brief Encoded headers that announce ES256: one with nothing else, and one that carries the
@@ -168,11 +194,211 @@ check_layout(const twdiw_jws_t* jws, const char* token, const size_t size)
   require(token[jws->signing_input_length] == '.');
 }
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Reads the ML-DSA-65 example key of RFC 9964 appendix A.1.
+ *
+ * \param[out] key Receives the \ref TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE bytes of the key.
+ */
+static void
+read_example_key(byte_t* key)
+{
+  size_t length = 0U;
+
+  require(
+    twdiw_base64url_decode(ML_DSA_65_KEY_PUB, strlen(ML_DSA_65_KEY_PUB), key, TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, &length) ==
+    TWDIW_SUCCESS);
+  require(length == TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE);
+}
+
+/**
+ * \brief Tells whether a result says that the header was refused or that a part is malformed.
+ *
+ * \param[in] result The result of verifying a token.
+ *
+ * \return true if the token was refused before its signature was looked at, false otherwise.
+ */
+static bool
+is_refused_early(const twdiw_error_t result)
+{
+  return (result == TWDIW_ERROR_UNSUPPORTED) || (result == TWDIW_ERROR_DECODING);
+}
+
+/**
+ * \brief Reads the ML-DSA-65 key of a JWK and verifies the token with it.
+ *
+ * A key that cannot be read must leave a key of zeros.
+ *
+ * \param[in] jws The token.
+ * \param[in] json The decoded header.
+ * \param[in] jwk Index of the JWK in \p json.
+ *
+ * \return true if the JWK is a key that could be read, false otherwise.
+ */
+static bool
+verify_with_ml_dsa_65_jwk(const twdiw_jws_t* jws, const twdiw_json_t* json, const size_t jwk)
+{
+  byte_t key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE];
+
+  memset(key, 0xa5, sizeof(key));
+
+  const bool has_key = twdiw_jwk_to_ml_dsa_65_public_key(json, jwk, key, sizeof(key)) == TWDIW_SUCCESS;
+
+  if (has_key)
+  {
+    const twdiw_error_t result = twdiw_jws_verify_ml_dsa_65(jws, key, sizeof(key));
+
+    require(result != TWDIW_ERROR_POINTER_IS_NULL);
+    require(result != TWDIW_ERROR_INVALID_ARGUMENT);
+  }
+  else
+  {
+    for (size_t i = 0U; i < sizeof(key); ++i)
+    {
+      require(key[i] == 0U);
+    }
+  }
+
+  return has_key;
+}
+
+/**
+ * \brief Verifies a token as ML-DSA-65 and compares the answer with the one it got as ES256.
+ *
+ * A header announces one algorithm, so at least one of the two functions must refuse the token
+ * before it looks at the signature. A token that verifies must have a header and a payload that
+ * decode and a header that fits the limits, and one whose header does not decode must be
+ * refused.
+ *
+ * \param[in] jws The token.
+ * \param[in] es256_result The answer of \ref twdiw_jws_verify_es256 for the token.
+ * \param[in] header_result The answer of \ref twdiw_jws_decode_header for the token.
+ * \param[in] payload_result The answer of \ref twdiw_jws_decode_payload for the token.
+ */
+static void
+check_ml_dsa_65_answer(
+  const twdiw_jws_t*  jws,
+  const twdiw_error_t es256_result,
+  const twdiw_error_t header_result,
+  const twdiw_error_t payload_result)
+{
+  byte_t key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE];
+
+  read_example_key(key);
+
+  const twdiw_error_t result = twdiw_jws_verify_ml_dsa_65(jws, key, sizeof(key));
+
+  require(result != TWDIW_ERROR_POINTER_IS_NULL);
+  require(result != TWDIW_ERROR_INVALID_ARGUMENT);
+  require(is_refused_early(result) || is_refused_early(es256_result));
+
+  if (result == TWDIW_SUCCESS)
+  {
+    require(header_result == TWDIW_SUCCESS);
+    require(payload_result == TWDIW_SUCCESS);
+    require(twdiw_base64url_get_decoded_length(jws->header_length) <= TWDIW_JWS_MAX_HEADER_SIZE);
+  }
+
+  if (header_result != TWDIW_SUCCESS)
+  {
+    require(is_refused_early(result));
+  }
+}
+
+/**
+ * \brief Verifies the ML-DSA-65 example of RFC 9964 appendix A.1 with the input written over a
+ *        part of it.
+ *
+ * The library cannot sign, so this is what reaches the signature check with a signature that is
+ * well formed. The payload and the signature are taken as one run of bytes. The first bytes of
+ * the input choose a position in it and the rest is written there. The token is then built
+ * again around the header of the example. It must verify when nothing changed, which is the case
+ * for an input of up to \ref POSITION_SIZE bytes, and its signature must be refused otherwise.
+ * It must never be accepted as ES256.
+ *
+ * \param[in] data The input.
+ * \param[in] size Number of bytes in \p data.
+ */
+static void
+check_changed_example(const uint8_t* data, const size_t size)
+{
+  twdiw_jws_t jws              = { NULL, 0U, NULL, 0U, NULL, 0U, 0U };
+  size_t      payload_length   = 0U;
+  size_t      signature_length = 0U;
+  char        payload[EXAMPLE_PAYLOAD_SIZE];
+  byte_t      example[EXAMPLE_PAYLOAD_SIZE + TWDIW_ML_DSA_65_SIGNATURE_SIZE];
+  byte_t      content[EXAMPLE_PAYLOAD_SIZE + TWDIW_ML_DSA_65_SIGNATURE_SIZE];
+  byte_t      key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE];
+
+  read_example_key(key);
+
+  require(twdiw_jws_parse(ML_DSA_65_KEY_JWS, strlen(ML_DSA_65_KEY_JWS), &jws) == TWDIW_SUCCESS);
+  require(twdiw_jws_decode_payload(&jws, payload, sizeof(payload), &payload_length) == TWDIW_SUCCESS);
+
+  memcpy(example, payload, payload_length);
+
+  require(
+    twdiw_base64url_decode(
+      jws.signature,
+      jws.signature_length,
+      &example[payload_length],
+      sizeof(example) - payload_length,
+      &signature_length) == TWDIW_SUCCESS);
+  require(signature_length == TWDIW_ML_DSA_65_SIGNATURE_SIZE);
+
+  const size_t content_size = payload_length + signature_length;
+
+  memcpy(content, example, content_size);
+
+  if (size > POSITION_SIZE)
+  {
+    const size_t position = (((size_t)data[0] << 8U) | (size_t)data[1]) % content_size;
+    const size_t room     = content_size - position;
+    const size_t rest     = size - POSITION_SIZE;
+
+    memcpy(&content[position], &data[POSITION_SIZE], (rest < room) ? rest : room);
+  }
+
+  char   token[EXAMPLE_TOKEN_SIZE];
+  size_t length  = jws.header_length;
+  size_t written = 0U;
+
+  memcpy(token, jws.header, jws.header_length);
+
+  token[length] = '.';
+  ++length;
+
+  require(twdiw_base64url_encode(content, payload_length, &token[length], sizeof(token) - length, &written) == TWDIW_SUCCESS);
+
+  length        += written;
+  token[length] = '.';
+  ++length;
+
+  require(
+    twdiw_base64url_encode(&content[payload_length], signature_length, &token[length], sizeof(token) - length, &written) ==
+    TWDIW_SUCCESS);
+
+  length += written;
+
+  require(twdiw_jws_parse(token, length, &jws) == TWDIW_SUCCESS);
+  check_layout(&jws, token, length);
+
+  const bool          is_intact = memcmp(content, example, content_size) == 0;
+  const twdiw_error_t result    = twdiw_jws_verify_ml_dsa_65(&jws, key, sizeof(key));
+
+  require(result == (is_intact ? TWDIW_SUCCESS : TWDIW_ERROR_INVALID_SIGNATURE));
+  require(twdiw_jws_verify_es256(&jws, PUBLIC_KEY, sizeof(PUBLIC_KEY)) == TWDIW_ERROR_UNSUPPORTED);
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 /**
  * \brief Reads the key a header carries in its \c jwk member, the way a presentation names the
  *        key of its holder, and verifies the token with it.
  *
- * A key that cannot be read must leave a key of zeros.
+ * A key that cannot be read must leave a key of zeros. No key may be read both as a P-256 key
+ * and, when the library has that function, as an ML-DSA-65 key.
  *
  * \param[in] jws The token.
  * \param[in] header The decoded header.
@@ -180,7 +406,7 @@ check_layout(const twdiw_jws_t* jws, const char* token, const size_t size)
  * \param[out] tokens Scratch space for the values of the header. It must hold as many tokens
  *             as the header has characters, plus one.
  *
- * \return true if the header carries a key that could be read, false otherwise.
+ * \return true if the header carries a P-256 key that could be read, false otherwise.
  */
 static bool
 verify_with_header_key(const twdiw_jws_t* jws, const char* header, const size_t header_length, twdiw_json_token_t* tokens)
@@ -218,6 +444,12 @@ verify_with_header_key(const twdiw_jws_t* jws, const char* header, const size_t 
       require(key[i] == 0U);
     }
   }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+  const bool has_ml_dsa_65_key = verify_with_ml_dsa_65_jwk(jws, &json, jwk);
+
+  require(!has_key || !has_ml_dsa_65_key);
+#endif /* TWDIW_ML_DSA_ENABLED */
 
   return has_key;
 }
@@ -306,6 +538,10 @@ check_built_token(const uint8_t* data, const size_t size, const size_t header_in
  *
  * The input is then used a second time as the payload and the signature of a token behind each
  * of the fixed headers, see \ref check_built_token.
+ *
+ * With the ML-DSA-65 functions in the library, the text is verified with that algorithm as
+ * well, and the input is used a third time to change a signed example, see
+ * \ref check_changed_example.
  */
 int
 LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
@@ -363,6 +599,10 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
       require(header_length == 0U);
       require((verify_result == TWDIW_ERROR_DECODING) || (verify_result == TWDIW_ERROR_UNSUPPORTED));
     }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+    check_ml_dsa_65_answer(&jws, verify_result, header_result, payload_result);
+#endif /* TWDIW_ML_DSA_ENABLED */
   }
   else
   {
@@ -374,6 +614,12 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     require(twdiw_jws_verify_es256(&jws, PUBLIC_KEY, sizeof(PUBLIC_KEY)) == TWDIW_ERROR_INVALID_ARGUMENT);
     require(twdiw_jws_decode_header(&jws, header, buffer_size, &header_length) == TWDIW_ERROR_INVALID_ARGUMENT);
     require(twdiw_jws_decode_payload(&jws, payload, buffer_size, &payload_length) == TWDIW_ERROR_INVALID_ARGUMENT);
+
+#ifdef TWDIW_ML_DSA_ENABLED
+    static const byte_t ml_dsa_65_key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE] = { 0U };
+
+    require(twdiw_jws_verify_ml_dsa_65(&jws, ml_dsa_65_key, sizeof(ml_dsa_65_key)) == TWDIW_ERROR_INVALID_ARGUMENT);
+#endif /* TWDIW_ML_DSA_ENABLED */
   }
 
   free(token);
@@ -385,6 +631,10 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
   {
     check_built_token(data, size, i);
   }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+  check_changed_example(data, size);
+#endif /* TWDIW_ML_DSA_ENABLED */
 
   return 0;
 }

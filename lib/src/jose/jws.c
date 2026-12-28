@@ -237,19 +237,21 @@ decode_part(
 }
 
 /**
- * \brief Checks that the JOSE header of a token announces ES256 and nothing the library does
- *        not understand.
+ * \brief Checks that the JOSE header of a token announces the expected algorithm and nothing the
+ *        library does not understand.
  *
  * \param[in] jws The token. Its parts must be present.
+ * \param[in] algorithm The only value of the \c alg member to accept.
+ * \param[in] algorithm_length Number of characters in \p algorithm.
  *
  * \return \ref TWDIW_SUCCESS if the header is a JSON object whose \c alg member is the string
- *         \c ES256 and that has no \c crit member. \ref TWDIW_ERROR_UNSUPPORTED if the header is
- *         larger than the limits, has no \c alg member, has one with another value, or has a
+ *         \p algorithm and that has no \c crit member. \ref TWDIW_ERROR_UNSUPPORTED if the header
+ *         is larger than the limits, has no \c alg member, has one with another value, or has a
  *         \c crit member. \ref TWDIW_ERROR_DECODING if the header is not valid base64url, is not
  *         a JSON object, or has more than one \c alg or \c crit member.
  */
 static twdiw_error_t
-check_header(const twdiw_jws_t* jws)
+check_header(const twdiw_jws_t* jws, const char* algorithm, const size_t algorithm_length)
 {
   if (twdiw_base64url_get_decoded_length(jws->header_length) > TWDIW_JWS_MAX_HEADER_SIZE)
   {
@@ -301,7 +303,7 @@ check_header(const twdiw_jws_t* jws)
     return alg_result;
   }
 
-  if (!twdiw_json_string_equals(&json, alg, "ES256", 5U))
+  if (!twdiw_json_string_equals(&json, alg, algorithm, algorithm_length))
   {
     return TWDIW_ERROR_UNSUPPORTED;
   }
@@ -315,6 +317,46 @@ check_header(const twdiw_jws_t* jws)
   }
 
   return (crit_result == TWDIW_ERROR_ELEMENT_NOT_FOUND) ? TWDIW_SUCCESS : crit_result;
+}
+
+/**
+ * \brief Makes every check on a token that comes before the signature is decoded.
+ *
+ * \param[in] jws The token. Its parts must be present.
+ * \param[in] algorithm The only algorithm the header may announce.
+ * \param[in] algorithm_length Number of characters in \p algorithm.
+ * \param[in] signature_size Number of bytes in a signature of that algorithm.
+ *
+ * \return \ref TWDIW_SUCCESS if every check passes, otherwise the result of the first one that
+ *         fails: the result of \ref check_header, \ref TWDIW_ERROR_DECODING if the payload is not
+ *         valid base64url, or \ref TWDIW_ERROR_INVALID_SIGNATURE if the signature has the length
+ *         of another number of bytes.
+ */
+static twdiw_error_t
+check_parts(
+  const twdiw_jws_t* jws,
+  const char*        algorithm,
+  const size_t       algorithm_length,
+  const size_t       signature_size)
+{
+  const twdiw_error_t header_result = check_header(jws, algorithm, algorithm_length);
+
+  if (header_result != TWDIW_SUCCESS)
+  {
+    return header_result;
+  }
+
+  if (!is_base64url(jws->payload, jws->payload_length))
+  {
+    return TWDIW_ERROR_DECODING;
+  }
+
+  if (twdiw_base64url_get_decoded_length(jws->signature_length) != signature_size)
+  {
+    return TWDIW_ERROR_INVALID_SIGNATURE;
+  }
+
+  return TWDIW_SUCCESS;
 }
 
 /* DEFINITIONS ***************************************************************/
@@ -394,21 +436,11 @@ twdiw_jws_verify_es256(const twdiw_jws_t* jws, const byte_t* public_key, const s
     return TWDIW_ERROR_INVALID_ARGUMENT;
   }
 
-  const twdiw_error_t header_result = check_header(jws);
+  const twdiw_error_t check_result = check_parts(jws, "ES256", 5U, TWDIW_ES256_SIGNATURE_SIZE);
 
-  if (header_result != TWDIW_SUCCESS)
+  if (check_result != TWDIW_SUCCESS)
   {
-    return header_result;
-  }
-
-  if (!is_base64url(jws->payload, jws->payload_length))
-  {
-    return TWDIW_ERROR_DECODING;
-  }
-
-  if (twdiw_base64url_get_decoded_length(jws->signature_length) != TWDIW_ES256_SIGNATURE_SIZE)
-  {
-    return TWDIW_ERROR_INVALID_SIGNATURE;
+    return check_result;
   }
 
   byte_t signature[TWDIW_ES256_SIGNATURE_SIZE] = { 0 };
@@ -430,6 +462,50 @@ twdiw_jws_verify_es256(const twdiw_jws_t* jws, const byte_t* public_key, const s
     signature,
     signature_size);
 }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+
+twdiw_error_t
+twdiw_jws_verify_ml_dsa_65(const twdiw_jws_t* jws, const byte_t* public_key, const size_t public_key_size)
+{
+  if ((jws == NULL) || (public_key == NULL))
+  {
+    return TWDIW_ERROR_POINTER_IS_NULL;
+  }
+
+  if ((public_key_size != TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE) || !is_parsed(jws))
+  {
+    return TWDIW_ERROR_INVALID_ARGUMENT;
+  }
+
+  const twdiw_error_t check_result = check_parts(jws, "ML-DSA-65", 9U, TWDIW_ML_DSA_65_SIGNATURE_SIZE);
+
+  if (check_result != TWDIW_SUCCESS)
+  {
+    return check_result;
+  }
+
+  byte_t signature[TWDIW_ML_DSA_65_SIGNATURE_SIZE] = { 0 };
+  size_t signature_size                            = 0U;
+
+  const twdiw_error_t decode_result =
+    twdiw_base64url_decode(jws->signature, jws->signature_length, signature, sizeof(signature), &signature_size);
+
+  if (decode_result != TWDIW_SUCCESS)
+  {
+    return decode_result;
+  }
+
+  return twdiw_ml_dsa_65_verify(
+    (const byte_t*)jws->header,
+    jws->signing_input_length,
+    public_key,
+    public_key_size,
+    signature,
+    signature_size);
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */
 
 twdiw_error_t
 twdiw_jws_decode_header(const twdiw_jws_t* jws, char* output, const size_t output_size, size_t* output_length)

@@ -89,6 +89,16 @@ See [command-line.md](command-line.md).
 - [ ] Multithreaded C programs call `twdiw_gzip_initialize` once at start-up; bindings do this for you.
 - [ ] The library version is pinned, and upgrades are tested against your own fixtures.
 
+A library built with the experimental option `TWDIW_ML_DSA_ENABLED` adds these points. See
+[post-quantum.md](post-quantum.md).
+
+- [ ] An ML-DSA-65 issuer identifier is trusted on its own, by the same lookup as any other. A valid ML-DSA-65
+      signature does not make an issuer trusted.
+- [ ] The ES256 identifier of an issuer that has moved to ML-DSA-65 is no longer trusted. Until then its ES256
+      credentials verify, forged ones included if its key is broken.
+- [ ] The stack has room for about 18 to 19 KB instead of 6 to 8 KB, more without optimization, and the workspace
+      and the request limits have room for credentials of about 11 KB instead of 2.5 KB.
+
 ## Choosing the interface
 
 | You are writing | Use |

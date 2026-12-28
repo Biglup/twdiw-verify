@@ -23,6 +23,7 @@
 #include <twdiw/twdiw.h>
 
 #include "../fixtures/credentials.h"
+#include "../fixtures/ml_dsa_credentials.h"
 #include "../fixtures/status_lists.h"
 
 #include <gtest/gtest.h>
@@ -918,6 +919,24 @@ token_with_header(const std::string& header)
   return encode(header) + token.substr(token.find('.'));
 }
 
+/**
+ * \brief Gives the result a fixture of an ML-DSA-65 issuer must have in the library the tests are
+ *        built with.
+ *
+ * \param[in] fixture The fixture.
+ *
+ * \return The expected result.
+ */
+twdiw_error_t
+expected_result(const ml_dsa_fixture_t& fixture)
+{
+#ifdef TWDIW_ML_DSA_ENABLED
+  return fixture.expected;
+#else
+  return fixture.expected_without_option;
+#endif /* TWDIW_ML_DSA_ENABLED */
+}
+
 } // namespace
 
 /* UNIT TESTS ****************************************************************/
@@ -1242,6 +1261,56 @@ TEST(twdiw_simple_credential_verify, givesTheExpectedResultForEveryFixture)
   }
 }
 
+TEST(twdiw_simple_credential_verify, givesTheExpectedResultForEveryMlDsa65Fixture)
+{
+  for (const ml_dsa_fixture_t& fixture: ML_DSA_CREDENTIAL_FIXTURES)
+  {
+    const twdiw_error_t expected = expected_result(fixture);
+    Case                item;
+
+    item.operation = "credential";
+    item.input     = fixture.text;
+    item.now       = FIXTURE_NOW;
+
+    const Outcome outcome = run(call_of(item));
+
+    EXPECT_EQ(outcome.result, expected) << fixture.comment;
+
+    if (expected != TWDIW_SUCCESS)
+    {
+      EXPECT_EQ(outcome.json, failure(expected)) << fixture.comment;
+    }
+  }
+}
+
+#ifdef TWDIW_ML_DSA_ENABLED
+
+TEST(twdiw_simple_credential_verify, writesTheDocumentOfTheEs256CredentialWithAnotherIssuerForAnMlDsa65One)
+{
+  Case item;
+
+  item.operation = "credential";
+  item.input     = CREDENTIAL_FIXTURES[0].text;
+  item.now       = FIXTURE_NOW;
+
+  std::string       expected = run(call_of(item)).json;
+  const std::string issuer   = FIXTURE_ISSUER_DID;
+  const size_t      where    = expected.find(issuer);
+
+  ASSERT_NE(where, std::string::npos);
+
+  expected.replace(where, issuer.size(), FIXTURE_ML_DSA_65_ISSUER_DID);
+
+  item.input = ML_DSA_CREDENTIAL_FIXTURES[0].text;
+
+  const Outcome outcome = run(call_of(item));
+
+  EXPECT_EQ(outcome.result, TWDIW_SUCCESS);
+  EXPECT_EQ(outcome.json, expected);
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 TEST(twdiw_simple_credential_verify, returnsErrorIfTimeIsNegative)
 {
   Case item = find_case("credential_valid");
@@ -1419,6 +1488,31 @@ TEST(twdiw_simple_presentation_verify, givesTheExpectedResultForEveryFixture)
     if (fixture.expected != TWDIW_SUCCESS)
     {
       EXPECT_EQ(outcome.json, failure(fixture.expected)) << fixture.comment;
+    }
+  }
+}
+
+TEST(twdiw_simple_presentation_verify, givesTheExpectedResultForEveryMlDsa65Fixture)
+{
+  for (const ml_dsa_fixture_t& fixture: ML_DSA_PRESENTATION_FIXTURES)
+  {
+    const twdiw_error_t expected = expected_result(fixture);
+    Case                item;
+
+    item.operation = "presentation";
+    item.input     = fixture.text;
+    item.now       = FIXTURE_NOW;
+    item.audience  = Text { FIXTURE_AUDIENCE, true };
+    item.nonce     = Text { FIXTURE_NONCE, true };
+
+    const Outcome outcome = run(call_of(item));
+
+    EXPECT_EQ(outcome.result, expected) << fixture.comment;
+    EXPECT_TRUE(Json(outcome.json).is_valid()) << fixture.comment;
+
+    if (expected != TWDIW_SUCCESS)
+    {
+      EXPECT_EQ(outcome.json, failure(expected)) << fixture.comment;
     }
   }
 }

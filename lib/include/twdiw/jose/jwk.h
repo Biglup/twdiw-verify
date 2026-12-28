@@ -1,9 +1,14 @@
 /**
  * \file jwk.h
- * \brief Declares the readers of P-256 public keys in JSON Web Key form.
+ * \brief Declares the readers of public keys in JSON Web Key form.
  *
  * Contains \ref twdiw_jwk_to_es256_public_key, which reads one key, and
- * \ref twdiw_jwk_set_get_es256_public_key, which selects a key from a key set by its key ID.
+ * \ref twdiw_jwk_set_get_es256_public_key, which selects a key from a key set by its key ID. Both
+ * read P-256 keys.
+ *
+ * A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also has
+ * \ref twdiw_jwk_to_ml_dsa_65_public_key, which reads one ML-DSA-65 key. That part is
+ * experimental and off by default.
  *
  * \ingroup jose
  *
@@ -32,6 +37,7 @@
 /* INCLUDES ******************************************************************/
 
 #include <twdiw/crypto/es256.h>
+#include <twdiw/crypto/ml_dsa_65.h>
 #include <twdiw/error.h>
 #include <twdiw/export.h>
 #include <twdiw/json/json.h>
@@ -144,6 +150,55 @@ TWDIW_EXPORT twdiw_error_t twdiw_jwk_set_get_es256_public_key(
   size_t              key_id_length,
   byte_t*             public_key,
   size_t              public_key_size);
+
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Reads an ML-DSA-65 public key from a JSON Web Key (RFC 9964 section 3).
+ *
+ * The object must have a \c kty member with the value \c AKP, an \c alg member with the value
+ * \c ML-DSA-65, and the key in \c pub as an unpadded base64url string of exactly
+ * \ref TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE bytes. A required member that appears more than once is
+ * rejected, and so is a key with a \c priv member. Other members are ignored.
+ *
+ * Experimental. The library has this function only when it is built with the CMake option
+ * \c TWDIW_ML_DSA_ENABLED.
+ *
+ * \param[in] json The parsed document that holds the key.
+ * \param[in] object_index Index of the object token of the key.
+ * \param[out] public_key Buffer that receives the key, in the encoding of FIPS 204. On failure
+ *             its first \ref TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE bytes are zero, including when
+ *             \p json is NULL, unless it is too small.
+ * \param[in] public_key_size Size of \p public_key in bytes. Must be at least
+ *            \ref TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE.
+ *
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p json or \p public_key is NULL, or the text or tokens of
+ *         \p json are NULL.
+ * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p public_key is too small.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p object_index is not an object of \p json.
+ * \retval TWDIW_ERROR_UNSUPPORTED \c kty or \c alg is missing or names another kind of key.
+ * \retval TWDIW_ERROR_DECODING \c kty or \c alg appears more than once, the key has a \c priv
+ *         member, or \c pub is missing, appears more than once, is not a string, is not valid
+ *         base64url or does not have the length of a key.
+ *
+ * \remarks The length is read strictly, unlike the coordinates of a P-256 key: an ML-DSA public
+ *          key has one encoding, of one size.
+ *
+ * \remarks The \c priv member of such a key is the seed of the private key. A key that is given
+ *          to a verifier must never carry it, and one that does can be used by anyone who saw it,
+ *          so it is refused whatever the value of the member is.
+ *
+ * \see twdiw_did_key_to_ml_dsa_65_public_key, twdiw_ml_dsa_65_verify
+ */
+TWDIW_NODISCARD
+TWDIW_EXPORT twdiw_error_t twdiw_jwk_to_ml_dsa_65_public_key(
+  const twdiw_json_t* json,
+  size_t              object_index,
+  byte_t*             public_key,
+  size_t              public_key_size);
+
+#endif /* TWDIW_ML_DSA_ENABLED */
 
 #ifdef __cplusplus
 }

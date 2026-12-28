@@ -106,7 +106,6 @@ public class MemoryTests
         long growth = after - before;
 
         Assert.Equal(Rounds * (TestData.Cases.Count + 2), calls);
-        Assert.Equal(32000, calls);
         Assert.True(
             growth < AllowedGrowth,
             "The working set grew by " + growth.ToString(CultureInfo.InvariantCulture) + " bytes over " +

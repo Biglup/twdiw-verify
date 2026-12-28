@@ -1,9 +1,13 @@
 /**
  * \file did_key.h
- * \brief Declares the reader of the P-256 public key in a \c did:key identifier.
+ * \brief Declares the readers of the public key in a \c did:key identifier.
  *
- * Contains \ref twdiw_did_key_to_es256_public_key and the limits on the JSON Web Key an
- * identifier may carry.
+ * Contains \ref twdiw_did_key_to_es256_public_key, which reads a P-256 key, and the limits on the
+ * JSON Web Key an identifier may carry.
+ *
+ * A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also has
+ * \ref twdiw_did_key_to_ml_dsa_65_public_key, which reads an ML-DSA-65 key. That part is
+ * experimental and off by default.
  *
  * \ingroup did
  *
@@ -32,6 +36,7 @@
 /* INCLUDES ******************************************************************/
 
 #include <twdiw/crypto/es256.h>
+#include <twdiw/crypto/ml_dsa_65.h>
 #include <twdiw/error.h>
 #include <twdiw/export.h>
 #include <twdiw/typedefs.h>
@@ -51,13 +56,28 @@
  */
 #define TWDIW_DID_KEY_MAX_JWK_SIZE 512U
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Maximum size, in bytes of JSON text, of the JWK an identifier may carry for
+ *        \ref twdiw_did_key_to_ml_dsa_65_public_key to accept it.
+ *
+ * The identifier is decoded on the stack into a buffer of this size plus the key type prefix. A
+ * JWK with only the required members and no white space has 2643 bytes, of which 2603 are the
+ * text of the key.
+ */
+#define TWDIW_DID_KEY_MAX_ML_DSA_65_JWK_SIZE 2816U
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 /**
  * \brief Maximum number of JSON values in the JWK of an identifier for
  *        \ref twdiw_did_key_to_es256_public_key to accept it.
  *
  * The key object, every member name, every member value and everything nested in a value count
  * as one value each. A P-256 public key has 9 values. An array of this many
- * \ref twdiw_json_token_t is kept on the stack next to the decoded identifier.
+ * \ref twdiw_json_token_t is kept on the stack next to the decoded identifier. The same limit
+ * applies to an identifier of an ML-DSA-65 key, which has 7 values.
  */
 #define TWDIW_DID_KEY_MAX_JWK_VALUES 32U
 
@@ -142,6 +162,68 @@ TWDIW_EXPORT twdiw_error_t twdiw_did_key_to_es256_public_key(
   size_t      did_length,
   byte_t*     public_key,
   size_t      public_key_size);
+
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Reads the ML-DSA-65 public key that an issuer identifier carries.
+ *
+ * The identifier is built the way \ref twdiw_did_key_to_es256_public_key describes. Only the JSON
+ * Web Key inside is another one: it is the key type \c AKP of RFC 9964 with the algorithm
+ * \c ML-DSA-65.
+ *
+ * Experimental. The library has this function only when it is built with the CMake option
+ * \c TWDIW_ML_DSA_ENABLED. The wallet does not issue such identifiers.
+ *
+ * \param[in] did The identifier. It does not need a null terminator.
+ * \param[in] did_length Number of characters in \p did.
+ * \param[out] public_key Buffer that receives the key, in the encoding of FIPS 204. On failure
+ *             its first \ref TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE bytes are zero, including when
+ *             \p did is NULL, unless it is too small.
+ * \param[in] public_key_size Size of \p public_key in bytes. Must be at least
+ *            \ref TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE.
+ *
+ * \return \ref TWDIW_SUCCESS on success.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p did or \p public_key is NULL.
+ * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p public_key is too small.
+ * \retval TWDIW_ERROR_DECODING \p did does not start with \c did: or has no key after the
+ *         multibase letter, the base58 text is not valid, the decoded bytes are too few to hold
+ *         a key type, the JWK text is not a JSON object, \c kty or \c alg is repeated, the JWK
+ *         has a \c priv member, or \c pub is missing, repeated or not valid.
+ * \retval TWDIW_ERROR_UNSUPPORTED The method is not \c key, the multibase letter is not \c z, the
+ *         base58 text is longer than \ref TWDIW_BASE58_MAX_INPUT_LENGTH, the key type is not
+ *         \c 0xeb51, the JWK is larger than \ref TWDIW_DID_KEY_MAX_ML_DSA_65_JWK_SIZE or holds
+ *         more values than \ref TWDIW_DID_KEY_MAX_JWK_VALUES, or \c kty or \c alg is missing or
+ *         does not name an ML-DSA-65 key.
+ *
+ * \remarks The envelope and the JWK text are read with the rules of
+ *          \ref twdiw_did_key_to_es256_public_key, and the key with
+ *          \ref twdiw_jwk_to_ml_dsa_65_public_key. One key has more than one identifier here too.
+ *
+ * \remarks An identifier of a P-256 key is refused with \ref TWDIW_ERROR_UNSUPPORTED, and
+ *          \ref twdiw_did_key_to_es256_public_key refuses one of an ML-DSA-65 key with the same
+ *          code. No identifier is accepted by both.
+ *
+ * \remarks The multicodec table also has a draft code for ML-DSA-65 keys in raw form, \c 0x1211.
+ *          Identifiers with it are not supported.
+ *
+ * \remarks Stack use: nothing is allocated. The decoded identifier, the JSON values of its JWK
+ *          and a copy of the text of the key live on the stack. Including the functions it
+ *          calls, the function was measured at 7.3 to 7.4 KB with optimization and 7.7 KB
+ *          without. The method is the one described in \ref twdiw_es256_verify.
+ *
+ * \warning Compare identifiers by the key they decode to, not as text.
+ *
+ * \see twdiw_jwk_to_ml_dsa_65_public_key, twdiw_base58_decode, twdiw_ml_dsa_65_verify
+ */
+TWDIW_NODISCARD
+TWDIW_EXPORT twdiw_error_t twdiw_did_key_to_ml_dsa_65_public_key(
+  const char* did,
+  size_t      did_length,
+  byte_t*     public_key,
+  size_t      public_key_size);
+
+#endif /* TWDIW_ML_DSA_ENABLED */
 
 #ifdef __cplusplus
 }

@@ -26,6 +26,10 @@
 
 #include "../fixtures/status_lists.h"
 
+#ifdef TWDIW_ML_DSA_ENABLED
+#include "../fixtures/ml_dsa_65_key.h"
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 #include <gtest/gtest.h>
 
 #include <cstdint>
@@ -429,6 +433,146 @@ const std::string OPEN_JWK = "{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"f83OJ3D2
  */
 const std::vector<uint8_t> NO_KEY(TWDIW_ES256_PUBLIC_KEY_SIZE, 0U);
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * The \c pub member of the ML-DSA-65 key of RFC 9964 appendix A.1.
+ */
+const std::string ML_DSA_PUB = ML_DSA_65_KEY_PUB;
+
+/**
+ * The same key as a JWK without its closing brace, so that a test can add members.
+ */
+const std::string OPEN_ML_DSA_JWK = "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"";
+
+/**
+ * Values of \c pub that must be refused: keys of the wrong length, text that is not unpadded
+ * base64url, text whose unused bits are not zero and values that are not strings.
+ */
+const std::vector<std::string> REJECTED_PUBS = {
+  "\"\"",
+  "\"AA\"",
+  "\"" + ML_DSA_PUB.substr(0U, 1750U) + "\"",
+  "\"" + ML_DSA_PUB.substr(0U, 2600U) + "\"",
+  "\"" + ML_DSA_PUB.substr(0U, 2601U) + "\"",
+  "\"" + ML_DSA_PUB.substr(0U, 2601U) + "A\"",
+  "\"" + ML_DSA_PUB.substr(0U, 2602U) + "\"",
+  "\"" + ML_DSA_PUB + "A\"",
+  "\"" + ML_DSA_PUB + "AA\"",
+  "\"AAAA" + ML_DSA_PUB + "\"",
+  "\"" + ML_DSA_PUB + ML_DSA_PUB + "\"",
+  "\"" + ML_DSA_PUB + "=\"",
+  "\"" + ML_DSA_PUB.substr(0U, 2602U) + "=\"",
+  "\"" + ML_DSA_PUB.substr(0U, 2602U) + "p\"",
+  "\"" + ML_DSA_PUB.substr(0U, 2602U) + "r\"",
+  "\"" + ML_DSA_PUB.substr(0U, 2602U) + "+\"",
+  "\"+" + ML_DSA_PUB.substr(1U) + "\"",
+  "\"" + ML_DSA_PUB.substr(0U, 1300U) + "/" + ML_DSA_PUB.substr(1301U) + "\"",
+  "\"" + ML_DSA_PUB.substr(0U, 1300U) + " " + ML_DSA_PUB.substr(1301U) + "\"",
+  "\"" + ML_DSA_PUB.substr(0U, 1300U) + "\\u0000" + ML_DSA_PUB.substr(1301U) + "\"",
+  "\"" + ML_DSA_PUB + "\\u0000\"",
+  "\"" + ML_DSA_PUB.substr(0U, 1300U) + "\\n" + ML_DSA_PUB.substr(1300U) + "\"",
+  "null",
+  "true",
+  "7",
+  "[\"" + ML_DSA_PUB + "\"]",
+  "{\"pub\":\"" + ML_DSA_PUB + "\"}"
+};
+
+/**
+ * ML-DSA-65 keys that must be refused because of a member other than the value of \c pub.
+ */
+const std::vector<RejectedKey> REJECTED_ML_DSA_KEYS = {
+  { "{}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"alg\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"akp\",\"alg\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"OKP\",\"alg\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"EC\",\"alg\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"\",\"alg\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":[\"AKP\"],\"alg\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"KTY\":\"AKP\",\"alg\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"crv\":\"ML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-44\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-87\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"ml-dsa-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-6\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65 \",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"HashML-DSA-65\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"ES256\",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":65,\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\"}", TWDIW_ERROR_DECODING },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\",\"PUB\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_DECODING },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\",\"x\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"kty\":\"AKP\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"kty\":\"EC\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"alg\":\"ML-DSA-65\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"\\u0061lg\":\"ML-DSA-44\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"pub\":\"" + ML_DSA_PUB + "\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"p\\u0075b\":\"\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"priv\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"priv\":\"\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"priv\":null}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"\\u0070riv\":\"\"}", TWDIW_ERROR_DECODING },
+  { OPEN_ML_DSA_JWK + ",\"priv\":\"\",\"priv\":\"\"}", TWDIW_ERROR_DECODING }
+};
+
+/**
+ * \brief Gives the ML-DSA-65 key of RFC 9964 appendix A.1.
+ *
+ * \return The 1952 bytes of the key.
+ */
+std::vector<uint8_t>
+ml_dsa_key()
+{
+  const std::string    hex = ML_DSA_65_KEY_HEX;
+  std::vector<uint8_t> bytes;
+
+  for (size_t i = 0U; i < hex.size(); i += 2U)
+  {
+    bytes.push_back(static_cast<uint8_t>(std::stoul(hex.substr(i, 2U), nullptr, 16)));
+  }
+
+  return bytes;
+}
+
+/**
+ * \brief Parses a JSON text and reads the ML-DSA-65 key at one of its tokens.
+ *
+ * \param[in] text The JSON text.
+ * \param[in] object_index Index of the token to read as a key.
+ * \param[out] key Receives the output buffer, which is filled with \ref FILLER before the
+ *             call.
+ *
+ * \return The result of \ref twdiw_jwk_to_ml_dsa_65_public_key.
+ */
+twdiw_error_t
+read_ml_dsa_key_at(const std::string& text, const size_t object_index, std::vector<uint8_t>& key)
+{
+  const Document document(text);
+
+  key.assign(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, FILLER);
+
+  return twdiw_jwk_to_ml_dsa_65_public_key(document.get(), object_index, key.data(), key.size());
+}
+
+/**
+ * \brief Checks that a key is refused with a given code and leaves a key of zeros.
+ *
+ * \param[in] text The JSON text of the key.
+ * \param[in] expected The code reading it must give.
+ */
+void
+expect_ml_dsa_key_rejected(const std::string& text, const twdiw_error_t expected)
+{
+  std::vector<uint8_t> key;
+
+  EXPECT_EQ(read_ml_dsa_key_at(text, 0U, key), expected) << text;
+  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, 0U)) << text;
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 } // namespace
 
 /* UNIT TESTS ****************************************************************/
@@ -755,3 +899,125 @@ TEST(twdiw_jwk_set_get_es256_public_key, clearsKeyIfOtherInputIsNull)
   EXPECT_EQ(twdiw_jwk_set_get_es256_public_key(document.get(), 0U, nullptr, 1U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ES256_PUBLIC_KEY_SIZE, 0U));
 }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, readsTheRfc9964Key)
+{
+  std::vector<uint8_t> key;
+
+  ASSERT_EQ(read_ml_dsa_key_at(OPEN_ML_DSA_JWK + "}", 0U, key), TWDIW_SUCCESS);
+  EXPECT_EQ(key, ml_dsa_key());
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, readsTheSameKeyHoweverTheJwkIsWritten)
+{
+  const std::vector<std::string> texts = {
+    "{\"pub\":\"" + ML_DSA_PUB + "\",\"alg\":\"ML-DSA-65\",\"kty\":\"AKP\"}",
+    "{\"alg\":\"ML-DSA-65\",\"kty\":\"AKP\",\"pub\":\"" + ML_DSA_PUB + "\"}",
+    " {\r\n\t\"kty\" : \"AKP\",\n  \"alg\" : \"ML-DSA-65\",\n  \"pub\" : \"" + ML_DSA_PUB + "\"\n}\n",
+    "{\"kid\":\"key-1\",\"kty\":\"AKP\",\"use\":\"sig\",\"alg\":\"ML-DSA-65\",\"key_ops\":[\"verify\"],\"pub\":\"" + ML_DSA_PUB + "\",\"x\":{\"priv\":1}}",
+    "{\"\\u006bty\":\"\\u0041KP\",\"a\\u006cg\":\"ML\\u002dDSA-65\",\"p\\u0075b\":\"\\u0051" + ML_DSA_PUB.substr(1U) + "\"}"
+  };
+
+  for (const std::string& text: texts)
+  {
+    std::vector<uint8_t> key;
+
+    ASSERT_EQ(read_ml_dsa_key_at(text, 0U, key), TWDIW_SUCCESS) << text;
+    EXPECT_EQ(key, ml_dsa_key()) << text;
+  }
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, readsAKeyNestedInADocument)
+{
+  std::vector<uint8_t> key;
+
+  ASSERT_EQ(read_ml_dsa_key_at("[" + OPEN_ML_DSA_JWK + "}]", 1U, key), TWDIW_SUCCESS);
+  EXPECT_EQ(key, ml_dsa_key());
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, rejectsAPubThatIsNotAccepted)
+{
+  for (const std::string& pub: REJECTED_PUBS)
+  {
+    expect_ml_dsa_key_rejected("{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\",\"pub\":" + pub + "}", TWDIW_ERROR_DECODING);
+  }
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, rejectsOtherKeysPrivateKeysAndMissingOrDuplicateMembers)
+{
+  for (const RejectedKey& rejected: REJECTED_ML_DSA_KEYS)
+  {
+    expect_ml_dsa_key_rejected(rejected.text, rejected.expected);
+  }
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, rejectsAP256KeyAndTheReverse)
+{
+  expect_ml_dsa_key_rejected(make_key(RFC_X, RFC_Y), TWDIW_ERROR_UNSUPPORTED);
+
+  std::vector<uint8_t> key;
+
+  EXPECT_EQ(read_key(OPEN_ML_DSA_JWK + "}", key), TWDIW_ERROR_UNSUPPORTED);
+  expect_zeroed(key);
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, returnsErrorIfIndexIsNotAnObject)
+{
+  const std::string text = "[" + OPEN_ML_DSA_JWK + "},\"AKP\",7]";
+
+  for (const size_t index: { 0U, 2U, 3U, 8U, 9U, 10U, 1000U })
+  {
+    std::vector<uint8_t> key;
+
+    EXPECT_EQ(read_ml_dsa_key_at(text, index, key), TWDIW_ERROR_INVALID_ARGUMENT) << index;
+    EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, 0U)) << index;
+  }
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, returnsErrorIfDocumentHoldsNoTokens)
+{
+  const twdiw_json_t   json = {};
+  std::vector<uint8_t> key(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, FILLER);
+
+  EXPECT_EQ(twdiw_jwk_to_ml_dsa_65_public_key(&json, 0U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, 0U));
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, acceptsALargerBufferAndWritesOnlyTheKey)
+{
+  const Document       document(OPEN_ML_DSA_JWK + "}");
+  std::vector<uint8_t> key(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE + 8U, FILLER);
+  std::vector<uint8_t> expected = ml_dsa_key();
+
+  expected.insert(expected.end(), 8U, FILLER);
+
+  ASSERT_EQ(twdiw_jwk_to_ml_dsa_65_public_key(document.get(), 0U, key.data(), key.size()), TWDIW_SUCCESS);
+  EXPECT_EQ(key, expected);
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, returnsErrorIfBufferIsTooSmall)
+{
+  const Document document(OPEN_ML_DSA_JWK + "}");
+
+  for (const size_t size: { 0U, 1U, 64U, 1951U })
+  {
+    std::vector<uint8_t> key(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, FILLER);
+
+    EXPECT_EQ(twdiw_jwk_to_ml_dsa_65_public_key(document.get(), 0U, key.data(), size), TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE) << size;
+    EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, FILLER)) << size;
+  }
+}
+
+TEST(twdiw_jwk_to_ml_dsa_65_public_key, returnsErrorIfGivenNull)
+{
+  const Document       document(OPEN_ML_DSA_JWK + "}");
+  std::vector<uint8_t> key(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, FILLER);
+
+  EXPECT_EQ(twdiw_jwk_to_ml_dsa_65_public_key(document.get(), 0U, nullptr, key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(twdiw_jwk_to_ml_dsa_65_public_key(nullptr, 0U, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(key, std::vector<uint8_t>(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, 0U));
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */

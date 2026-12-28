@@ -94,7 +94,8 @@ They are not proofs for inputs of unbounded length.
 No cryptography is written by hand. Signature verification and hashing come from
 [HACL\*](https://github.com/hacl-star/hacl-star), a library whose C code is generated from implementations
 proven correct, memory safe and free of secret-dependent timing in [F\*](https://www.fstar-lang.org/). The
-vendored files are unmodified; see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+vendored files are unmodified; see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md). This does not extend to
+the experimental ML-DSA-65 verification, see [The ML-DSA-65 option](#the-ml-dsa-65-option).
 
 ES256 is tested against all 262 [Wycheproof](https://github.com/C2SP/wycheproof) P-256 vectors and the
 RFC 7515 known-answer example.
@@ -114,6 +115,53 @@ then run each binary in `build/fuzz/fuzz/`.
 |-------|---------|
 | AddressSanitizer and UBSan | `cmake -S . -B build -DTESTING_ENABLED=ON -DSANITIZERS_ENABLED=ON && cmake --build build && ctest --test-dir build` |
 | Valgrind | `valgrind --error-exitcode=1 --leak-check=full ./build/lib/twdiw-verify-tests` |
+
+## The ML-DSA-65 option
+
+The CMake option `TWDIW_ML_DSA_ENABLED`, off by default, adds the experimental verification described in
+[post-quantum.md](post-quantum.md). Its ML-DSA code is
+[mldsa-native](https://github.com/pq-code-package/mldsa-native) 2.1.0, vendored unmodified and compiled as
+portable C, for verification only, with `MLD_CONFIG_REDUCE_RAM`, which trades speed for a smaller stack.
+
+### What is proven about mldsa-native
+
+These statements come from the README, the
+[SOUNDNESS.md](https://github.com/pq-code-package/mldsa-native/blob/c9999d77599a9f0f0281ad745ad59a83f177b22c/SOUNDNESS.md)
+and the
+[CI configuration](https://github.com/pq-code-package/mldsa-native/blob/c9999d77599a9f0f0281ad745ad59a83f177b22c/.github/workflows/cbmc.yml)
+of the vendored version. The proofs are the work of its authors. They were not run again here.
+
+| Claim of mldsa-native | Applies to this build? |
+|-----------------------|------------------------|
+| CBMC proofs show the absence of various classes of undefined behavior in the C code, including out-of-bounds memory access and integer overflow. They cover all C code of its `src` and `src/fips202` folders except the Armv8.1-M backend and the debug code | Yes, as proofs about the C source. The CI of mldsa-native runs them for ML-DSA-65 with and without `MLD_CONFIG_REDUCE_RAM`. Its proof configuration differs from this build in other settings, for example it does not leave out signing |
+| HOL Light proofs show that its AArch64 and x86-64 assembly and its RV32IM arithmetic backend are functionally correct and memory safe | No. No assembly backend is compiled here |
+| The assembly is proven to have secret-independent timing | No, for the same reason. Verification uses no private key |
+| Isabelle proofs cover ways to compute the decomposition used in ML-DSA | No. Its README calls them experimental and says they do not operate on the source level |
+
+What this leaves open:
+
+- **The C code is not proven to compute ML-DSA.** The proofs of the C code are about undefined behavior, not
+  about the result. That the result is right rests on tests. This is the main difference from ES256 here, whose
+  C code is generated from an implementation proven correct.
+- **The compiler is not covered.** The proofs are about the C source. An ordinary compiler, gcc, clang or MSVC,
+  turns it into machine code, and nothing is proven about its output.
+- **Some proofs rest on one solver.** SOUNDNESS.md says that a few of the CBMC proofs, mostly of top-level
+  functions, are discharged by Z3 only, so an error in that solver could go undetected.
+- **The proofs stop at mldsa-native.** The wrapper, the key readers and the choice of the algorithm in this
+  library have no proofs. The harnesses in `proofs/cbmc` are built without the option.
+
+### How the option is checked here
+
+| Practice | With the option |
+|----------|-----------------|
+| Test vectors | 203 of the 210 Wycheproof ML-DSA-65 verification vectors. The other 7 use a context string, which JOSE does not. The example key and token of RFC 9964 |
+| Unit tests and sanitizers | The whole test suite, with gcc and clang on x86-64 Linux, gcc on arm64 Linux and Apple clang on arm64 macOS. On Windows with MSVC, without sanitizers |
+| Substitution | Fixtures that mix keys, header algorithms and signatures of both schemes, and ML-DSA-65 keys in `sub` and `cnf` |
+| Fuzzing | The three targets that reach this code, `did_key_fuzzer`, `jws_fuzzer` and `verify_fuzzer`, for 60 seconds each on pull requests. They start from the example of RFC 9964 and from signed fixtures |
+| Valgrind | The tests of this part, except the two that change a token one character at a time, which take minutes there |
+| clang-tidy, cppcheck and MISRA C:2012 | The sources in `lib/src`, including the code of the option. mldsa-native is outside their scope, like the other vendored code |
+
+There is no real data to test with, because the wallet does not issue such credentials.
 
 ## The bindings
 
@@ -141,3 +189,5 @@ real status list, and verified a presentation of it made by the official iPhone 
 - The unit tests run on x86-64 and arm64 Linux, arm64 and x86-64 macOS and x86-64 Windows. MISRA, the proofs,
   fuzzing and valgrind run on x86-64 Linux only.
 - The library has not had an external security audit.
+- The ML-DSA-65 option is experimental, and its C code is not proven to compute ML-DSA. See
+  [The ML-DSA-65 option](#the-ml-dsa-65-option).

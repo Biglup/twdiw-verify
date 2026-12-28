@@ -607,9 +607,8 @@ the folders can be named for.
   the platform, an initialization that 32 threads ask for at the same moment and that runs once, one that
   fails and is reported to every later caller, a call that wrote no document and a size no buffer has.
 - Threads: 16 threads and 32 tasks run every case at the same moment, the threads 4 times and the tasks
-  twice, with the texts as bytes and as strings in turn, 16128 calls of which 4736 are status list checks,
-  and each document is compared.
-- Memory: every case runs 250 more times after a warm-up, 32000 calls with some misuse among them, and the
+  twice, with the texts as bytes and as strings in turn, and each document is compared.
+- Memory: every case runs 250 more times after a warm-up, with some misuse among the calls, and the
   working set of the process may grow by 64 MiB.
 
 What that does and does not show:

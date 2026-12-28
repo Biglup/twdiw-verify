@@ -75,6 +75,15 @@ const std::string ALL_BYTES =
  */
 const std::string ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
+/**
+ * Number of bytes the largest text the decoder accepts decodes to when all its characters are z.
+ */
+#ifdef TWDIW_ML_DSA_ENABLED
+const size_t LARGEST_DECODED_SIZE = 3000U;
+#else
+const size_t LARGEST_DECODED_SIZE = 750U;
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 std::vector<uint8_t>
 from_hex(const std::string& hex)
 {
@@ -250,7 +259,7 @@ TEST(twdiw_base58_decode, decodesTextOfTheLargestLength)
   std::vector<uint8_t> out;
 
   ASSERT_EQ(decode(text, out), TWDIW_SUCCESS);
-  EXPECT_EQ(out.size(), 750U);
+  EXPECT_EQ(out.size(), LARGEST_DECODED_SIZE);
 
   const std::string zeros(TWDIW_BASE58_MAX_INPUT_LENGTH, '1');
 
@@ -289,4 +298,13 @@ TEST(twdiw_base58_decode, clearsOutputLengthIfOtherInputIsNull)
 
   EXPECT_EQ(twdiw_base58_decode("2g", 2U, nullptr, sizeof(out), &length), TWDIW_ERROR_POINTER_IS_NULL);
   EXPECT_EQ(length, 0U);
+}
+
+TEST(twdiw_base58_decode, limitsTheLengthOfTheText)
+{
+#ifdef TWDIW_ML_DSA_ENABLED
+  EXPECT_EQ(TWDIW_BASE58_MAX_INPUT_LENGTH, 4096U);
+#else
+  EXPECT_EQ(TWDIW_BASE58_MAX_INPUT_LENGTH, 1024U);
+#endif /* TWDIW_ML_DSA_ENABLED */
 }

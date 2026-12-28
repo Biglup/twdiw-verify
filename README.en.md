@@ -286,6 +286,28 @@ Adding a language: [bindings/ADDING-A-BINDING.md](bindings/ADDING-A-BINDING.md).
 receives a presentation from the wallet, verifies it with the binding and stores the result in SQLite. A mock
 wallet drives both through 22 end-to-end scenarios in CI.
 
+## Experimental: post-quantum signatures
+
+The C library has a build option, off by default, that verifies credentials whose issuer signed with the
+post-quantum algorithm ML-DSA-65 (FIPS 204), in the format of RFC 9964:
+
+```bash
+cmake -S . -B build -DTWDIW_ML_DSA_ENABLED=ON
+```
+
+- **The ministry's wallet does not issue such credentials.** It signs every credential with ES256. This part has
+  been tested with synthetic credentials only.
+- This is an independent experiment. It is not affiliated with the ministry and not endorsed by it.
+- It covers issuer signatures only. Holder keys, the signature of a presentation and status lists are still
+  ES256, and the language bindings do not have it.
+- Turning it on does not make existing ES256 credentials safe: an attacker with a large enough quantum computer
+  can forge the credentials of an issuer for as long as the verifier trusts its ES256 identifier.
+- The ML-DSA code comes from [mldsa-native](https://github.com/pq-code-package/mldsa-native). What is proven about
+  its C code is not what is proven about HACL\*: it does not include that the results are correct.
+
+What is supported, how the algorithm is chosen, and the measured sizes, stack and time:
+[docs/post-quantum.md](docs/post-quantum.md).
+
 ## Status
 
 | | |
@@ -306,6 +328,7 @@ wallet drives both through 22 end-to-end scenarios in CI.
 | [docs/platform.md](docs/platform.md) | Link-time symbols, threads, stack use and tested platforms |
 | [docs/command-line.md](docs/command-line.md) | The `twdiw-verify-cli` tool |
 | [docs/credential-format.md](docs/credential-format.md) | The wire format of credentials, presentations and status lists |
+| [docs/post-quantum.md](docs/post-quantum.md) | Experimental: verifying issuers that sign with ML-DSA-65 |
 | [docs/testing-with-the-sandbox.md](docs/testing-with-the-sandbox.md) | Running real sandbox credentials through the library |
 | API reference | Build with `doxygen docs/Doxyfile`; output in `build/docs/html` |
 

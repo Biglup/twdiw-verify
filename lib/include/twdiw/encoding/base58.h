@@ -45,8 +45,20 @@
  * Decoding base58 is arithmetic on one large number, so its cost grows with the square of the
  * length of the text. The limit bounds that cost. The identifiers the wallet uses are shorter
  * than 250 characters.
+ *
+ * The limit is 1024 characters. It is 4096 in a library built with the CMake option
+ * \c TWDIW_ML_DSA_ENABLED, because an identifier that carries an ML-DSA-65 key has about 3620.
+ *
+ * The most expensive text of 1024 characters was measured at about 0.17 ms with optimization and
+ * 0.36 ms without, and that of 4096 characters at about 2.7 ms and 6 ms. These are the shortest
+ * of 300 runs on one x86-64 laptop, with gcc 11 and clang 14 at \c -O0, \c -O2, \c -O3 and
+ * \c -Os. Measure on the target when the time matters.
  */
+#ifdef TWDIW_ML_DSA_ENABLED
+#define TWDIW_BASE58_MAX_INPUT_LENGTH 4096U
+#else
 #define TWDIW_BASE58_MAX_INPUT_LENGTH 1024U
+#endif /* TWDIW_ML_DSA_ENABLED */
 
 /* DECLARATIONS **************************************************************/
 

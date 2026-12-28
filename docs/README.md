@@ -8,6 +8,7 @@
 | [platform.md](platform.md) | You are linking the C library into a product: symbols, threads, stack, tested platforms |
 | [command-line.md](command-line.md) | You want to check a credential, presentation or status list from a terminal |
 | [credential-format.md](credential-format.md) | You need the exact wire format of credentials, presentations and status lists |
+| [post-quantum.md](post-quantum.md) | You want to try the experimental verification of issuers that sign with ML-DSA-65 |
 | [testing-with-the-sandbox.md](testing-with-the-sandbox.md) | You want to run real sandbox credentials through the library |
 | [Doxyfile](Doxyfile) | You want the C API reference: run `doxygen docs/Doxyfile`, then open `build/docs/html/index.html` |
 

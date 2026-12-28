@@ -27,6 +27,17 @@ jobs:
       - name: Run Unit Tests Under Valgrind
         run: valgrind --leak-check=full --error-exitcode=1 ./build/lib/twdiw-verify-tests
 
+      - name: Build With ML-DSA-65
+        run: |
+          cmake -S . -B build-ml-dsa -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON -DTWDIW_ML_DSA_ENABLED=ON
+          cmake --build build-ml-dsa
+
+      # The tests left out verify a token once for each of its characters, which takes minutes here.
+      - name: Run ML-DSA-65 Unit Tests Under Valgrind
+        run: |
+          valgrind --leak-check=full --error-exitcode=1 ./build-ml-dsa/lib/twdiw-verify-tests \
+                   --gtest_filter='*ml_dsa_65*:*MlDsa65*:-*IfAnyCharacterChanges:*rejectsEveryChangeOfOneCharacter'
+
       - name: Run Command Line Tool Under Valgrind
         working-directory: tools/twdiw-verify-cli/tests/fixtures
         run: |

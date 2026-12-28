@@ -24,3 +24,10 @@ ADD_FUZZER (verify_fuzzer)
 TARGET_INCLUDE_DIRECTORIES (simple_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)
 TARGET_INCLUDE_DIRECTORIES (status_list_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)
 TARGET_INCLUDE_DIRECTORIES (verify_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)
+
+# With the ML-DSA-65 functions in the library, these two start from the example key and the example
+# token of RFC 9964.
+IF (TWDIW_ML_DSA_ENABLED)
+  TARGET_INCLUDE_DIRECTORIES (did_key_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)
+  TARGET_INCLUDE_DIRECTORIES (jws_fuzzer PRIVATE ${PROJECT_SOURCE_DIR}/lib/tests)
+ENDIF ()

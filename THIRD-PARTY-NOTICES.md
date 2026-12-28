@@ -41,17 +41,47 @@ Files, all under `lib/external/puff`:
 | `puff.c` | `contrib/puff` | Compiled into the library. Not modified. |
 | `puff.h` | `contrib/puff` | Header of the source above. Not modified. |
 
+## mldsa-native
+
+mldsa-native is a portable C implementation of ML-DSA, the signature scheme of FIPS 204. twdiw-verify uses it
+for the experimental verification of ML-DSA-65 signatures, and compiles it into the library only when the CMake
+option `TWDIW_ML_DSA_ENABLED` is ON. The option is off by default. Key generation and signing are left out of
+the build by the configuration in `lib/src/crypto/ml_dsa_native_config.h`, which is part of twdiw-verify.
+
+- Source: https://github.com/pq-code-package/mldsa-native
+- Commit: `c9999d77599a9f0f0281ad745ad59a83f177b22c`
+- Version: 2.1.0
+- License: Apache License 2.0, ISC or MIT, at the choice of the user. The full text is in
+  [lib/external/mldsa-native/LICENSE](lib/external/mldsa-native/LICENSE).
+- Copyright (c) The mldsa-native project authors. Some files also state: Copyright (c) The mlkem-native project
+  authors. The license file also names Dougall Johnson (2020) and Arm Limited (2022).
+
+Files, all under `lib/external/mldsa-native` and none of them modified:
+
+| Files | Taken from | Use |
+|-------|------------|-----|
+| `LICENSE` | the top folder | The license text. |
+| `mldsa_native.c` | `mldsa` | Compiled into the library. It includes every other source below. |
+| `mldsa_native.h` | `mldsa` | The public header. |
+| `src/*.c`, `src/*.h`, `src/zetas.inc` | `mldsa/src` | Sources and headers of the portable C implementation. |
+| `src/fips202/*.c`, `src/fips202/*.h` | `mldsa/src/fips202` | The SHAKE functions, in portable C. |
+
+The assembly and intrinsics backends in the `native` folders and the default configuration file are not included.
+
 ## Wycheproof
 
 Wycheproof is a collection of test vectors that check cryptographic implementations against known attacks. The
-ECDSA P-256 with SHA-256 vectors are used by the unit tests only. They are not part of the built library.
+ECDSA P-256 with SHA-256 vectors and the ML-DSA-65 vectors are used by the unit tests only. They are not part of
+the built library.
 
 - Source: https://github.com/C2SP/wycheproof
 - License: Apache License 2.0.
-- File used: `testvectors_v1/ecdsa_secp256r1_sha256_p1363_test.json`.
+- Files used: `testvectors_v1/ecdsa_secp256r1_sha256_p1363_test.json` and
+  `testvectors_v1/mldsa_65_verify_test.json`.
 
-Files:
+Files, both converted to a C++ header by `scripts/generate-wycheproof-vectors.py`:
 
 | File | Content |
 |------|---------|
-| `lib/tests/crypto/es256_wycheproof_vectors.h` | The test vectors, converted to a C++ header by `scripts/generate-wycheproof-vectors.py`. |
+| `lib/tests/crypto/es256_wycheproof_vectors.h` | The ECDSA P-256 with SHA-256 vectors. |
+| `lib/tests/crypto/ml_dsa_65_wycheproof_vectors.h` | The ML-DSA-65 vectors. Of the 210 cases, 203 are checked for the outcome Wycheproof gives. The other 7 have a context string, which the library does not take: JOSE signatures always use an empty one. |

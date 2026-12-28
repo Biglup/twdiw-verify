@@ -28,3 +28,15 @@ jobs:
             mkdir -p "corpus/$(basename "$fuzzer")"
             "$fuzzer" -max_total_time=60 -max_len=4096 "corpus/$(basename "$fuzzer")"
           done
+
+      - name: Build With ML-DSA-65
+        run: |
+          cmake -S . -B build-ml-dsa -DCMAKE_BUILD_TYPE=Fuzz -DCMAKE_C_COMPILER=clang -DTWDIW_ML_DSA_ENABLED=ON
+          cmake --build build-ml-dsa
+
+      - name: Run Each Fuzzer That Reaches ML-DSA-65 For One Minute
+        run: |
+          for name in did_key_fuzzer jws_fuzzer verify_fuzzer; do
+            mkdir -p "corpus-ml-dsa/$name"
+            "build-ml-dsa/fuzz/$name" -max_total_time=60 -max_len=4096 -len_control=0 "corpus-ml-dsa/$name"
+          done

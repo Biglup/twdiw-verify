@@ -25,6 +25,10 @@
 #include <twdiw/jose/jwk.h>
 #include <twdiw/json/json.h>
 
+#ifdef TWDIW_ML_DSA_ENABLED
+#include "fixtures/ml_dsa_65_key.h"
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -36,7 +40,8 @@
 typedef struct
 {
     /**
-     * \brief The JWK text, with \ref X_MARK and \ref Y_MARK where the coordinates go.
+     * \brief The JWK text, with \ref X_MARK and \ref Y_MARK where the coordinates go, or
+     *        \ref PUB_MARK where an ML-DSA-65 key goes.
      */
     const char* text;
 
@@ -86,6 +91,12 @@ typedef struct
  *        every byte it carries.
  */
 #define BUILT_DID_SIZE (ENVELOPE_LENGTH + (BUILT_BYTES_SIZE * 2U))
+
+/**
+ * \brief Number of bytes the base58 encoder takes at once. The time to encode grows with the
+ *        square of the length, and this many bytes times 58 still fit 64 bits.
+ */
+#define ENCODED_AT_ONCE 7U
 
 /**
  * \brief Character of a template that stands for the X coordinate.
@@ -188,6 +199,61 @@ static const byte_t PUBLIC_KEY[TWDIW_ES256_PUBLIC_KEY_SIZE] = {
   0xadU
 };
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Size of the buffer an ML-DSA-65 key is encoded in: its 2603 characters of base64url and
+ *        a null terminator.
+ */
+#define PUB_TEXT_SIZE 2604U
+
+/**
+ * \brief Size of the buffer the JWK of an ML-DSA-65 key is built in. It is the largest JWK the
+ *        library accepts.
+ */
+#define BUILT_ML_DSA_65_JWK_SIZE TWDIW_DID_KEY_MAX_ML_DSA_65_JWK_SIZE
+
+/**
+ * \brief Size of the buffer the bytes of a built identifier of an ML-DSA-65 key are put together
+ *        in: the key type and the JWK.
+ */
+#define BUILT_ML_DSA_65_BYTES_SIZE (KEY_TYPE_SIZE + BUILT_ML_DSA_65_JWK_SIZE)
+
+/**
+ * \brief Size of the buffer an identifier of an ML-DSA-65 key is built in: the envelope and two
+ *        characters for every byte it carries.
+ */
+#define BUILT_ML_DSA_65_DID_SIZE (ENVELOPE_LENGTH + (BUILT_ML_DSA_65_BYTES_SIZE * 2U))
+
+/**
+ * \brief Character of a template that stands for an ML-DSA-65 key.
+ */
+#define PUB_MARK '@'
+
+/**
+ * \brief Number of templates an identifier of an ML-DSA-65 key is built with.
+ */
+#define ML_DSA_65_TEMPLATE_COUNT 7U
+
+/**
+ * \brief The forms the JWK of an ML-DSA-65 key is built in: the required members, the same in
+ *        another order with white space, among members that are not part of the key, with the
+ *        name of another parameter set, without a name, with a private part and with the key
+ *        repeated.
+ */
+static const template_t ML_DSA_65_TEMPLATES[ML_DSA_65_TEMPLATE_COUNT] = {
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\",\"pub\":\"@\"}", TWDIW_SUCCESS },
+  { " {\n  \"pub\" : \"@\",\n  \"alg\" : \"ML-DSA-65\",\n  \"kty\" : \"AKP\"\n}\r\n", TWDIW_SUCCESS },
+  { "{\"kid\":\"key-1\",\"use\":\"sig\",\"kty\":\"AKP\",\"key_ops\":[\"verify\"],\"alg\":\"ML-DSA-65\",\"pub\":\"@\",\"ext\":true}",
+    TWDIW_SUCCESS },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-44\",\"pub\":\"@\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"pub\":\"@\"}", TWDIW_ERROR_UNSUPPORTED },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\",\"pub\":\"@\",\"priv\":\"\"}", TWDIW_ERROR_DECODING },
+  { "{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\",\"pub\":\"@\",\"pub\":\"\"}", TWDIW_ERROR_DECODING }
+};
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 /* STATIC FUNCTIONS **********************************************************/
 
 /**
@@ -232,13 +298,21 @@ encode(const uint8_t* data, const size_t size, char* text)
   char*  digits = &text[zeros];
   size_t count  = 0U;
 
-  for (size_t i = zeros; i < size; ++i)
+  for (size_t i = zeros; i < size;)
   {
-    uint32_t carry = data[i];
+    uint64_t carry = 0U;
+    uint64_t scale = 1U;
+
+    for (size_t j = 0U; (j < ENCODED_AT_ONCE) && (i < size); ++j)
+    {
+      carry = (carry << 8U) | data[i];
+      scale <<= 8U;
+      ++i;
+    }
 
     for (size_t j = 0U; j < count; ++j)
     {
-      carry     += (uint32_t)(uint8_t)digits[j] * 256U;
+      carry     += (uint64_t)(uint8_t)digits[j] * scale;
       digits[j] = (char)(carry % 58U);
       carry     /= 58U;
     }
@@ -301,6 +375,41 @@ read_key(const char* did, const size_t did_length, byte_t* key)
 }
 
 /**
+ * \brief Parses JWK text the way an identifier that carries that text must be parsed.
+ *
+ * \param[in] text The JWK text.
+ * \param[in] size Number of characters in \p text.
+ * \param[in] largest_size Largest number of characters to accept.
+ * \param[out] tokens Receives the values of the JWK. It must have room for
+ *             \ref TWDIW_DID_KEY_MAX_JWK_VALUES of them.
+ * \param[out] json Receives the parsed JWK.
+ *
+ * \return The answer an identifier that carries \p text must get before its key is read.
+ */
+static twdiw_error_t
+parse_jwk(const char* text, const size_t size, const size_t largest_size, twdiw_json_token_t* tokens, twdiw_json_t* json)
+{
+  if (size > largest_size)
+  {
+    return TWDIW_ERROR_UNSUPPORTED;
+  }
+
+  const twdiw_error_t result = twdiw_json_parse(text, size, tokens, TWDIW_DID_KEY_MAX_JWK_VALUES, json);
+
+  if (result == TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE)
+  {
+    return TWDIW_ERROR_UNSUPPORTED;
+  }
+
+  if (result != TWDIW_SUCCESS)
+  {
+    return result;
+  }
+
+  return (json->tokens[0].type == TWDIW_JSON_TYPE_OBJECT) ? TWDIW_SUCCESS : TWDIW_ERROR_DECODING;
+}
+
+/**
  * \brief Reads a key straight from JWK text, the way an identifier that carries that text
  *        must be read.
  *
@@ -318,26 +427,11 @@ read_jwk(const char* text, const size_t size, byte_t* key)
 
   memset(key, 0, TWDIW_ES256_PUBLIC_KEY_SIZE);
 
-  if (size > TWDIW_DID_KEY_MAX_JWK_SIZE)
-  {
-    return TWDIW_ERROR_UNSUPPORTED;
-  }
-
-  const twdiw_error_t result = twdiw_json_parse(text, size, tokens, TWDIW_DID_KEY_MAX_JWK_VALUES, &json);
-
-  if (result == TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE)
-  {
-    return TWDIW_ERROR_UNSUPPORTED;
-  }
+  const twdiw_error_t result = parse_jwk(text, size, TWDIW_DID_KEY_MAX_JWK_SIZE, tokens, &json);
 
   if (result != TWDIW_SUCCESS)
   {
     return result;
-  }
-
-  if (json.tokens[0].type != TWDIW_JSON_TYPE_OBJECT)
-  {
-    return TWDIW_ERROR_DECODING;
   }
 
   return twdiw_jwk_to_es256_public_key(&json, 0U, key, TWDIW_ES256_PUBLIC_KEY_SIZE);
@@ -476,6 +570,162 @@ check_built_identifiers(const uint8_t* data, const size_t size)
   check_built_identifier(template, key);
 }
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Reads the ML-DSA-65 key of an identifier and checks what holds for every answer.
+ *
+ * An identifier that is refused must leave a key of zeros.
+ *
+ * \param[in] did The identifier.
+ * \param[in] did_length Number of characters in \p did.
+ * \param[out] key Receives the key.
+ *
+ * \return The answer of the library.
+ */
+static twdiw_error_t
+read_ml_dsa_65_key(const char* did, const size_t did_length, byte_t* key)
+{
+  memset(key, 0xa5, TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE);
+
+  const twdiw_error_t result = twdiw_did_key_to_ml_dsa_65_public_key(did, did_length, key, TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE);
+
+  require(result != TWDIW_ERROR_POINTER_IS_NULL);
+  require(result != TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE);
+  require(result != TWDIW_ERROR_INVALID_ARGUMENT);
+
+  if (result != TWDIW_SUCCESS)
+  {
+    for (size_t i = 0U; i < TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE; ++i)
+    {
+      require(key[i] == 0U);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * \brief Reads an ML-DSA-65 key straight from JWK text, the way an identifier that carries that
+ *        text must be read.
+ *
+ * \param[in] text The JWK text.
+ * \param[in] size Number of characters in \p text.
+ * \param[out] key Receives the key. It is zero on failure.
+ *
+ * \return The answer an identifier that carries \p text must get.
+ */
+static twdiw_error_t
+read_ml_dsa_65_jwk(const char* text, const size_t size, byte_t* key)
+{
+  twdiw_json_token_t tokens[TWDIW_DID_KEY_MAX_JWK_VALUES];
+  twdiw_json_t       json = { NULL, 0U, NULL, 0U };
+
+  memset(key, 0, TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE);
+
+  const twdiw_error_t result = parse_jwk(text, size, TWDIW_DID_KEY_MAX_ML_DSA_65_JWK_SIZE, tokens, &json);
+
+  if (result != TWDIW_SUCCESS)
+  {
+    return result;
+  }
+
+  return twdiw_jwk_to_ml_dsa_65_public_key(&json, 0U, key, TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE);
+}
+
+/**
+ * \brief Reads the input and the identifier that carries it as those of an ML-DSA-65 key.
+ *
+ * The identifier must get the answer, and the key, that reading the input as a JWK gets. No
+ * identifier may give both a P-256 key and an ML-DSA-65 key.
+ *
+ * \param[in] text The input.
+ * \param[in] size Number of characters in \p text.
+ * \param[in] did The identifier that carries the input as its JWK text.
+ * \param[in] did_length Number of characters in \p did.
+ * \param[in] es256_result The answer \p did gets when it is read as that of a P-256 key.
+ */
+static void
+check_as_ml_dsa_65(
+  const char*         text,
+  const size_t        size,
+  const char*         did,
+  const size_t        did_length,
+  const twdiw_error_t es256_result)
+{
+  byte_t key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE];
+  byte_t expected_key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE];
+
+  (void)read_ml_dsa_65_key(text, size, key);
+
+  const twdiw_error_t expected = read_ml_dsa_65_jwk(text, size, expected_key);
+
+  require(read_ml_dsa_65_key(did, did_length, key) == expected);
+  require(memcmp(key, expected_key, sizeof(key)) == 0);
+  require((expected != TWDIW_SUCCESS) || (es256_result != TWDIW_SUCCESS));
+}
+
+/**
+ * \brief Reads an identifier built from a template and an ML-DSA-65 key taken from the input.
+ *
+ * The size of the input picks the template. The key is the example key of RFC 9964 appendix A.1
+ * with its first bytes replaced by the input, up to the size of a key, so an empty input gives
+ * the example key itself. Every string of that size is a key. The identifier must get the answer
+ * of the template, and the key it was built with when that answer is success. It must never be
+ * read as that of a P-256 key.
+ *
+ * \param[in] data The input.
+ * \param[in] size Number of bytes in \p data.
+ */
+static void
+check_built_ml_dsa_65_identifier(const uint8_t* data, const size_t size)
+{
+  const template_t* template = &ML_DSA_65_TEMPLATES[size % ML_DSA_65_TEMPLATE_COUNT];
+  const char*  mark          = strchr(template->text, PUB_MARK);
+  const size_t key_size      = (size < TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE) ? size : TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE;
+  size_t       length        = 0U;
+  byte_t       key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE];
+  byte_t       actual_key[TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE];
+  byte_t       es256_key[TWDIW_ES256_PUBLIC_KEY_SIZE];
+  char         pub[PUB_TEXT_SIZE];
+  char         jwk[BUILT_ML_DSA_65_JWK_SIZE];
+  uint8_t      bytes[BUILT_ML_DSA_65_BYTES_SIZE];
+  char         did[BUILT_ML_DSA_65_DID_SIZE];
+
+  require(mark != NULL);
+  require(twdiw_base64url_decode(ML_DSA_65_KEY_PUB, strlen(ML_DSA_65_KEY_PUB), key, sizeof(key), &length) == TWDIW_SUCCESS);
+  require(length == sizeof(key));
+
+  if (key_size > 0U)
+  {
+    memcpy(key, data, key_size);
+  }
+
+  require(twdiw_base64url_encode(key, sizeof(key), pub, sizeof(pub), &length) == TWDIW_SUCCESS);
+
+  const size_t prefix_length = (size_t)(mark - template->text);
+  const size_t suffix_length = strlen(&mark[1]);
+  const size_t jwk_length    = prefix_length + length + suffix_length;
+
+  require(jwk_length <= sizeof(jwk));
+
+  memcpy(jwk, template->text, prefix_length);
+  memcpy(&jwk[prefix_length], pub, length);
+  memcpy(&jwk[prefix_length + length], &mark[1], suffix_length);
+
+  const size_t did_length = wrap(jwk, jwk_length, bytes, did);
+
+  require(read_ml_dsa_65_key(did, did_length, actual_key) == template->expected);
+  require(read_key(did, did_length, es256_key) == TWDIW_ERROR_UNSUPPORTED);
+
+  if (template->expected == TWDIW_SUCCESS)
+  {
+    require(memcmp(actual_key, key, sizeof(actual_key)) == 0);
+  }
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 /* DEFINITIONS ***************************************************************/
 
 /**
@@ -488,6 +738,9 @@ check_built_identifiers(const uint8_t* data, const size_t size)
  *
  * The input is then used a third time as the coordinates of a key inside one of the fixed
  * JWK forms, see \ref check_built_identifiers.
+ *
+ * With the ML-DSA-65 functions in the library, the same is done for a key of that kind, see
+ * \ref check_as_ml_dsa_65 and \ref check_built_ml_dsa_65_identifier.
  */
 int
 LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
@@ -515,11 +768,19 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
   require(read_key(did, did_length, key) == expected);
   require(memcmp(key, expected_key, sizeof(key)) == 0);
 
+#ifdef TWDIW_ML_DSA_ENABLED
+  check_as_ml_dsa_65(text, size, did, did_length, expected);
+#endif /* TWDIW_ML_DSA_ENABLED */
+
   free(text);
   free(bytes);
   free(did);
 
   check_built_identifiers(data, size);
+
+#ifdef TWDIW_ML_DSA_ENABLED
+  check_built_ml_dsa_65_identifier(data, size);
+#endif /* TWDIW_ML_DSA_ENABLED */
 
   return 0;
 }

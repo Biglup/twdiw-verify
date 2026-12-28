@@ -14,6 +14,9 @@ What the static library needs from the platform it is linked into, and where it 
 | Stack | About 5.5 to 8 KB with optimization, 9 to 10 KB without, measured on x86-64 |
 | Symbol clashes | Exports `Hacl_*` and `puff`; do not link another copy of HACL\* or puff |
 
+These are the requirements of the default build. The experimental option `TWDIW_ML_DSA_ENABLED` changes the stack
+and the exported symbols, see [The ML-DSA-65 option](#the-ml-dsa-65-option).
+
 ## Details
 
 The sources of the library, in `lib/src`, do not allocate, do no input or output and call no function of the
@@ -66,3 +69,21 @@ status list:
   The stack figures above were measured on x86-64 Linux only. MSVC has no variable length arrays, so one
   header of HACL\* comes from its MSVC-compatible distribution, see
   [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+
+## The ML-DSA-65 option
+
+The CMake option `TWDIW_ML_DSA_ENABLED`, off by default, adds the experimental verification described in
+[post-quantum.md](post-quantum.md). A build without it is not affected. With it:
+
+- **Stack.** A credential of an ML-DSA-65 issuer was measured at 17.8 to 18.1 kilobytes of stack in
+  `twdiw_credential_verify` and at 18.3 to 18.6 in `twdiw_presentation_verify` with optimization, and at about
+  18.8 and 19.4 kilobytes without, by the method and with the limits given above. A credential signed with ES256
+  needs practically the same stack as in the default build.
+- **Symbols.** The archive also exports the four ML-DSA functions of the headers and six symbols that start with
+  `twdiw_mldsa_native_`. The prefix is set in the configuration of the vendored mldsa-native, so another copy of
+  mldsa-native can be linked into the same program. With gcc 11.4 on x86-64 Linux at `-O3`, `nm -u` lists the
+  same C library functions as in the default build.
+- **Compiler.** mldsa-native is compiled as portable C, without its assembly backends and intrinsics. On Windows it
+  includes `windows.h` for `SecureZeroMemory`.
+- **Tested platforms.** CI builds the option and runs the tests with it on x86-64 Linux with gcc and clang, arm64
+  Linux with gcc, arm64 macOS with Apple clang and x86-64 Windows with MSVC. x86-64 macOS is not tested with it.

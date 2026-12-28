@@ -8,6 +8,7 @@ on:
       - 'bindings/**'
       - 'lib/**'
       - 'tools/**'
+      - 'CMakeLists.txt'
       - 'testdata/**'
       - 'scripts/generate-test-credentials.py'
       - 'VERSION'
@@ -23,6 +24,7 @@ on:
       - 'bindings/**'
       - 'lib/**'
       - 'tools/**'
+      - 'CMakeLists.txt'
       - 'testdata/**'
       - 'scripts/generate-test-credentials.py'
       - 'VERSION'
@@ -66,6 +68,47 @@ jobs:
         run: |
           "$RUNNER_TEMP/example/bin/python" e2e/run.py --cli build/tools/twdiw-verify-cli -- \
             "$RUNNER_TEMP/example/bin/python" examples/python/verifier.py
+
+  post_quantum_demo:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.14']
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Build The Command Line Tool With ML-DSA-65
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOOLS_ENABLED=ON -DTWDIW_ML_DSA_ENABLED=ON
+          cmake --build build --target twdiw-verify-cli
+
+      - name: Install The Demonstration
+        run: |
+          python --version
+          gcc --version
+          python -m venv "$RUNNER_TEMP/demo"
+          "$RUNNER_TEMP/demo/bin/pip" install -r examples/pq-demo/requirements.txt
+
+      - name: Compile The Python Sources
+        run: |
+          "$RUNNER_TEMP/demo/bin/python" -m compileall -q examples/pq-demo
+
+      - name: Run The Unit Tests
+        run: |
+          "$RUNNER_TEMP/demo/bin/python" -m unittest discover -s examples/pq-demo/tests -v
+
+      - name: Run The Demonstration In Both Languages
+        run: |
+          "$RUNNER_TEMP/demo/bin/python" examples/pq-demo/demo.py --html "$RUNNER_TEMP/report.en.html"
+          "$RUNNER_TEMP/demo/bin/python" examples/pq-demo/demo.py --html "$RUNNER_TEMP/report.zh-TW.html" \
+            --language zh-TW
 
   typescript_example:
     runs-on: ubuntu-22.04

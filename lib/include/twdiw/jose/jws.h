@@ -1,9 +1,13 @@
 /**
  * \file jws.h
- * \brief Declares the parsing, decoding and ES256 verification of JSON Web Signatures.
+ * \brief Declares the parsing, decoding and verification of JSON Web Signatures.
  *
  * Contains \ref twdiw_jws_parse, \ref twdiw_jws_verify_es256, the functions that decode the
  * header and the payload of a token, and the limits on the JOSE header.
+ *
+ * A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also has
+ * \ref twdiw_jws_verify_ml_dsa_65, which verifies ML-DSA-65 signatures. That part is
+ * experimental and off by default.
  *
  * \ingroup jose
  *
@@ -32,6 +36,7 @@
 /* INCLUDES ******************************************************************/
 
 #include <twdiw/crypto/es256.h>
+#include <twdiw/crypto/ml_dsa_65.h>
 #include <twdiw/error.h>
 #include <twdiw/export.h>
 #include <twdiw/jose/jws_view.h>
@@ -48,7 +53,9 @@
  *
  * The header is decoded on the stack into a buffer of this size plus a null terminator. The
  * headers the wallet and the issuer produce hold the algorithm, the type and either a key ID
- * with a key set URL or one P-256 public key, which is well under half of this size.
+ * with a key set URL or one P-256 public key, which is well under half of this size. The same
+ * limit applies to a token signed with ML-DSA-65. A header that carries an ML-DSA-65 public key
+ * exceeds it.
  */
 #define TWDIW_JWS_MAX_HEADER_SIZE 512U
 
@@ -59,7 +66,7 @@
  * The header object, every member name, every member value and everything nested in a value
  * count as one value each. A header that carries a P-256 public key next to the algorithm and
  * the type has 15 values. An array of this many \ref twdiw_json_token_t is kept on the stack
- * next to the decoded header.
+ * next to the decoded header. The same limit applies to a token signed with ML-DSA-65.
  */
 #define TWDIW_JWS_MAX_HEADER_VALUES 32U
 
@@ -170,6 +177,56 @@ TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t
 twdiw_jws_verify_es256(const twdiw_jws_t* jws, const byte_t* public_key, size_t public_key_size);
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Verifies the ML-DSA-65 signature of a JWS and the header that announces it (RFC 9964).
+ *
+ * The header must announce ML-DSA-65 and no critical extension, and the signature must verify
+ * with the given key over the encoded header, a period and the encoded payload. The key is
+ * never taken from the header, and neither is the algorithm: this function accepts only
+ * ML-DSA-65 and \ref twdiw_jws_verify_es256 accepts only ES256. The caller chooses between them
+ * by the type of the key that must have signed the token, never by what the token says.
+ *
+ * Experimental. The library has this function only when it is built with the CMake option
+ * \c TWDIW_ML_DSA_ENABLED. The wallet does not issue such tokens.
+ *
+ * \param[in] jws The token, as split by \ref twdiw_jws_parse.
+ * \param[in] public_key The public key of the signer, in the encoding of FIPS 204.
+ * \param[in] public_key_size Size of \p public_key in bytes. Must be
+ *            \ref TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE.
+ *
+ * \return \ref TWDIW_SUCCESS only if every check passes.
+ * \retval TWDIW_ERROR_POINTER_IS_NULL \p jws or \p public_key is NULL.
+ * \retval TWDIW_ERROR_INVALID_ARGUMENT \p public_key_size is wrong, or \p jws does not hold the
+ *         parts of a parsed token.
+ * \retval TWDIW_ERROR_UNSUPPORTED The header exceeds \ref TWDIW_JWS_MAX_HEADER_SIZE or
+ *         \ref TWDIW_JWS_MAX_HEADER_VALUES, has no \c alg member, has an \c alg other than the
+ *         string \c ML-DSA-65, or has a \c crit member.
+ * \retval TWDIW_ERROR_DECODING The header, payload or signature is not valid base64url, the
+ *         header is not a JSON object, or the header has more than one \c alg or \c crit
+ *         member.
+ * \retval TWDIW_ERROR_INVALID_SIGNATURE The signature does not decode to
+ *         \ref TWDIW_ML_DSA_65_SIGNATURE_SIZE bytes or does not verify with the key.
+ *
+ * \remarks The checks are those of \ref twdiw_jws_verify_es256, in the same order and with the
+ *          same results, with one exception: this function has no limit on the length of the
+ *          signing input, so it does not refuse one of 4 GiB or more. Apart from that, only the
+ *          algorithm and the sizes of the key and the signature differ.
+ *
+ * \remarks Stack use: nothing is allocated. The decoded signature lives on the stack while
+ *          \ref twdiw_ml_dsa_65_verify runs. Including the functions it calls, the function was
+ *          measured at 15.6 to 15.8 KB with optimization and about 16.5 KB without. The method is
+ *          the one described in \ref twdiw_es256_verify.
+ *
+ * \see twdiw_jws_parse, twdiw_ml_dsa_65_verify, twdiw_did_key_to_ml_dsa_65_public_key
+ */
+TWDIW_NODISCARD
+TWDIW_EXPORT twdiw_error_t
+twdiw_jws_verify_ml_dsa_65(const twdiw_jws_t* jws, const byte_t* public_key, size_t public_key_size);
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 /**
  * \brief Decodes the JOSE header of a JWS into its JSON text.
  *
@@ -190,9 +247,11 @@ twdiw_jws_verify_es256(const twdiw_jws_t* jws, const byte_t* public_key, size_t 
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p output is too small.
  * \retval TWDIW_ERROR_DECODING The header is not valid base64url.
  *
- * \warning Do not trust the header until \ref twdiw_jws_verify_es256 accepts the token.
+ * \warning Do not trust the header until the verification function for the type of the signer's
+ *          key accepts the token: \ref twdiw_jws_verify_es256 for a P-256 key,
+ *          \ref twdiw_jws_verify_ml_dsa_65 for an ML-DSA-65 key.
  *
- * \see twdiw_jws_decode_payload, twdiw_jws_verify_es256
+ * \see twdiw_jws_decode_payload, twdiw_jws_verify_es256, twdiw_jws_verify_ml_dsa_65
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t
@@ -219,9 +278,11 @@ twdiw_jws_decode_header(const twdiw_jws_t* jws, char* output, size_t output_size
  * \retval TWDIW_ERROR_INSUFFICIENT_BUFFER_SIZE \p output is too small.
  * \retval TWDIW_ERROR_DECODING The payload is not valid base64url.
  *
- * \warning Do not trust the payload until \ref twdiw_jws_verify_es256 accepts the token.
+ * \warning Do not trust the payload until the verification function for the type of the signer's
+ *          key accepts the token: \ref twdiw_jws_verify_es256 for a P-256 key,
+ *          \ref twdiw_jws_verify_ml_dsa_65 for an ML-DSA-65 key.
  *
- * \see twdiw_jws_decode_header, twdiw_jws_verify_es256
+ * \see twdiw_jws_decode_header, twdiw_jws_verify_es256, twdiw_jws_verify_ml_dsa_65
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t

@@ -92,7 +92,7 @@ extern "C" {
  *          function was measured at 12.2 to 12.7 KB of stack with optimization and about 13 KB
  *          without. The method is the one described in \ref twdiw_es256_verify.
  *
- * \see twdiw_es256_verify
+ * \see twdiw_jws_verify_ml_dsa_65, twdiw_es256_verify
  */
 TWDIW_NODISCARD
 TWDIW_EXPORT twdiw_error_t twdiw_ml_dsa_65_verify(

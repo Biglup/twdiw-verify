@@ -117,8 +117,9 @@
  * \defgroup jose JOSE
  * \brief Parses and verifies JSON Web Signatures and reads P-256 JSON Web Keys.
  *
- * A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also reads ML-DSA-65 JSON Web
- * Keys. That part is experimental and off by default.
+ * A library built with the CMake option \c TWDIW_ML_DSA_ENABLED also verifies ML-DSA-65
+ * signatures of tokens and reads ML-DSA-65 JSON Web Keys. That part is experimental and off by
+ * default.
  */
 
 /**

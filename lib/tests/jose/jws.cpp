@@ -27,6 +27,11 @@
 
 #include "jws_vectors.h"
 
+#ifdef TWDIW_ML_DSA_ENABLED
+#include "../fixtures/ml_dsa_65_key.h"
+#include "ml_dsa_65_jws_vectors.h"
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 #include <gtest/gtest.h>
 
 #include <cstdint>
@@ -288,6 +293,86 @@ unparsed_views()
 
   return views;
 }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * The ML-DSA-65 example of RFC 9964 appendix A.1.
+ */
+const std::string ML_DSA_TOKEN = ML_DSA_65_KEY_JWS;
+
+/**
+ * Number of characters in the encoded header of \ref ML_DSA_TOKEN.
+ */
+const size_t ML_DSA_HEADER_LENGTH = ML_DSA_TOKEN.find('.');
+
+/**
+ * Number of characters in \ref ML_DSA_TOKEN up to its signature, not counting the period.
+ */
+const size_t ML_DSA_SIGNING_INPUT_LENGTH = ML_DSA_TOKEN.rfind('.');
+
+/**
+ * \brief Gives the public key of RFC 9964 appendix A.1.
+ *
+ * \return The key, in the encoding of FIPS 204.
+ */
+std::vector<uint8_t>
+ml_dsa_key()
+{
+  const std::string    hex = ML_DSA_65_KEY_HEX;
+  std::vector<uint8_t> bytes;
+
+  for (size_t i = 0U; i < hex.size(); i += 2U)
+  {
+    bytes.push_back(static_cast<uint8_t>(std::stoul(hex.substr(i, 2U), nullptr, 16)));
+  }
+
+  return bytes;
+}
+
+/**
+ * \brief Splits a token and verifies it with the public key of RFC 9964 appendix A.1.
+ *
+ * \param[in] token The token.
+ *
+ * \return The result of \ref twdiw_jws_parse if it fails, otherwise the result of
+ *         \ref twdiw_jws_verify_ml_dsa_65.
+ */
+twdiw_error_t
+parse_and_verify_ml_dsa(const std::string& token)
+{
+  static const std::vector<uint8_t> key = ml_dsa_key();
+
+  twdiw_jws_t         jws    = {};
+  const twdiw_error_t result = parse(token, jws);
+
+  if (result != TWDIW_SUCCESS)
+  {
+    return result;
+  }
+
+  return twdiw_jws_verify_ml_dsa_65(&jws, key.data(), key.size());
+}
+
+/**
+ * \brief Lays a view over a text the way the parser lays it over \ref ML_DSA_TOKEN, without
+ *        looking at the characters of the text.
+ *
+ * \param[in] text The text. It must have as many characters as \ref ML_DSA_TOKEN and outlive
+ *            the view.
+ *
+ * \return The view.
+ */
+twdiw_jws_t
+ml_dsa_view_over(const std::string& text)
+{
+  const size_t payload_start   = ML_DSA_HEADER_LENGTH + 1U;
+  const size_t signature_start = ML_DSA_SIGNING_INPUT_LENGTH + 1U;
+
+  return { text.data(), ML_DSA_HEADER_LENGTH, text.data() + payload_start, ML_DSA_SIGNING_INPUT_LENGTH - payload_start, text.data() + signature_start, text.size() - signature_start, ML_DSA_SIGNING_INPUT_LENGTH };
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */
 
 } // namespace
 
@@ -867,3 +952,267 @@ TEST(twdiw_jws_decode_header_and_payload, clearsOutputsIfOtherInputIsNull)
     EXPECT_EQ(output[0], '\0');
   }
 }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+
+TEST(twdiw_jws_verify_ml_dsa_65, verifiesTheRfc9964Example)
+{
+  EXPECT_EQ(parse_and_verify_ml_dsa(ML_DSA_TOKEN), TWDIW_SUCCESS);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, givesTheExpectedResultForEveryVector)
+{
+  size_t accepted = 0U;
+  size_t count    = 0U;
+
+  for (const JwsVector& vector: ML_DSA_65_JWS_VECTORS)
+  {
+    const twdiw_error_t result = parse_and_verify_ml_dsa(vector.token);
+
+    EXPECT_EQ(result, vector.expected) << vector.comment;
+
+    ++count;
+
+    if (result == TWDIW_SUCCESS)
+    {
+      ++accepted;
+    }
+  }
+
+  EXPECT_EQ(count, 37U);
+  EXPECT_EQ(accepted, 8U);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, rejectsEveryTokenOfAnES256Signer)
+{
+  size_t count = 0U;
+
+  for (const JwsVector& vector: JWS_VECTORS)
+  {
+    const twdiw_error_t result = parse_and_verify_ml_dsa(vector.token);
+
+    EXPECT_NE(result, TWDIW_SUCCESS) << vector.comment;
+
+    if (vector.expected == TWDIW_SUCCESS)
+    {
+      EXPECT_EQ(result, TWDIW_ERROR_UNSUPPORTED) << vector.comment;
+
+      ++count;
+    }
+  }
+
+  EXPECT_EQ(count, 12U);
+  EXPECT_EQ(parse_and_verify_ml_dsa(RFC_TOKEN), TWDIW_ERROR_UNSUPPORTED);
+}
+
+TEST(twdiw_jws_verify_es256, rejectsEveryTokenOfAnMlDsa65Signer)
+{
+  size_t count = 0U;
+
+  for (const JwsVector& vector: ML_DSA_65_JWS_VECTORS)
+  {
+    const twdiw_error_t result = parse_and_verify(vector.token);
+
+    EXPECT_NE(result, TWDIW_SUCCESS) << vector.comment;
+
+    if (vector.expected == TWDIW_SUCCESS)
+    {
+      EXPECT_EQ(result, TWDIW_ERROR_UNSUPPORTED) << vector.comment;
+
+      ++count;
+    }
+  }
+
+  EXPECT_EQ(count, 8U);
+  EXPECT_EQ(parse_and_verify(ML_DSA_TOKEN), TWDIW_ERROR_UNSUPPORTED);
+}
+
+TEST(twdiw_jws_verify_es256, rejectsAValidES256SignatureThatIsAnnouncedAsMlDsa65)
+{
+  const std::string token = ES256_SIGNED_ML_DSA_65_TOKEN;
+  twdiw_jws_t       jws   = {};
+
+  ASSERT_EQ(parse(token, jws), TWDIW_SUCCESS);
+
+  std::vector<uint8_t> signature(TWDIW_ES256_SIGNATURE_SIZE);
+  size_t               signature_size = 0U;
+
+  ASSERT_EQ(twdiw_base64url_decode(jws.signature, jws.signature_length, signature.data(), signature.size(), &signature_size), TWDIW_SUCCESS);
+
+  const byte_t*       message = reinterpret_cast<const byte_t*>(jws.header);
+  const twdiw_error_t signature_result =
+    twdiw_es256_verify(message, jws.signing_input_length, RFC_PUBLIC_KEY.data(), RFC_PUBLIC_KEY.size(), signature.data(), signature_size);
+
+  EXPECT_EQ(signature_result, TWDIW_SUCCESS);
+  EXPECT_EQ(parse_and_verify(token), TWDIW_ERROR_UNSUPPORTED);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, rejectsAValidMlDsa65SignatureThatIsAnnouncedAsAnotherAlgorithm)
+{
+  const std::vector<uint8_t> key   = ml_dsa_key();
+  size_t                     count = 0U;
+
+  for (const JwsVector& vector: ML_DSA_65_JWS_VECTORS)
+  {
+    const std::string token = vector.token;
+    twdiw_jws_t       jws   = {};
+
+    if (vector.expected != TWDIW_ERROR_UNSUPPORTED)
+    {
+      continue;
+    }
+
+    ASSERT_EQ(parse(token, jws), TWDIW_SUCCESS) << vector.comment;
+
+    std::vector<uint8_t> signature(TWDIW_ML_DSA_65_SIGNATURE_SIZE);
+    size_t               signature_size = 0U;
+
+    ASSERT_EQ(twdiw_base64url_decode(jws.signature, jws.signature_length, signature.data(), signature.size(), &signature_size), TWDIW_SUCCESS);
+
+    const byte_t*       message = reinterpret_cast<const byte_t*>(jws.header);
+    const twdiw_error_t signature_result =
+      twdiw_ml_dsa_65_verify(message, jws.signing_input_length, key.data(), key.size(), signature.data(), signature_size);
+
+    EXPECT_EQ(signature_result, TWDIW_SUCCESS) << vector.comment;
+    EXPECT_EQ(parse_and_verify_ml_dsa(token), TWDIW_ERROR_UNSUPPORTED) << vector.comment;
+
+    ++count;
+  }
+
+  EXPECT_EQ(count, 15U);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, rejectsTheRfc9964ExampleIfAnyCharacterChanges)
+{
+  for (size_t i = 0U; i < ML_DSA_TOKEN.size(); ++i)
+  {
+    std::string token = ML_DSA_TOKEN;
+
+    token[i] = another_character(token[i]);
+
+    EXPECT_NE(parse_and_verify_ml_dsa(token), TWDIW_SUCCESS) << "position " << i;
+  }
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, rejectsAnAlteredPayloadOrSignature)
+{
+  std::string payload   = ML_DSA_TOKEN;
+  std::string signature = ML_DSA_TOKEN;
+
+  payload[ML_DSA_HEADER_LENGTH + 1U]          = another_character(payload[ML_DSA_HEADER_LENGTH + 1U]);
+  signature[ML_DSA_SIGNING_INPUT_LENGTH + 1U] = another_character(signature[ML_DSA_SIGNING_INPUT_LENGTH + 1U]);
+
+  EXPECT_EQ(parse_and_verify_ml_dsa(payload), TWDIW_ERROR_INVALID_SIGNATURE);
+  EXPECT_EQ(parse_and_verify_ml_dsa(signature), TWDIW_ERROR_INVALID_SIGNATURE);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, rejectsAHeaderTakenFromAnotherToken)
+{
+  const std::string other = ML_DSA_65_JWS_VECTORS[0].token;
+
+  EXPECT_EQ(parse_and_verify_ml_dsa(other.substr(0U, other.find('.')) + ML_DSA_TOKEN.substr(ML_DSA_HEADER_LENGTH)), TWDIW_ERROR_INVALID_SIGNATURE);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, rejectsASignatureOfTheWrongLength)
+{
+  const std::string signing_input = ML_DSA_TOKEN.substr(0U, ML_DSA_SIGNING_INPUT_LENGTH + 1U);
+
+  EXPECT_EQ(parse_and_verify_ml_dsa(ML_DSA_TOKEN.substr(0U, ML_DSA_TOKEN.size() - 1U)), TWDIW_ERROR_INVALID_SIGNATURE);
+  EXPECT_EQ(parse_and_verify_ml_dsa(ML_DSA_TOKEN + "AA"), TWDIW_ERROR_INVALID_SIGNATURE);
+  EXPECT_EQ(parse_and_verify_ml_dsa(ML_DSA_TOKEN + ML_DSA_TOKEN.substr(signing_input.size())), TWDIW_ERROR_INVALID_SIGNATURE);
+  EXPECT_EQ(parse_and_verify_ml_dsa(signing_input + "A"), TWDIW_ERROR_INVALID_SIGNATURE);
+  EXPECT_EQ(parse_and_verify_ml_dsa(signing_input + RFC_SIGNATURE), TWDIW_ERROR_INVALID_SIGNATURE);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, rejectsPartsThatAreNotBase64url)
+{
+  const std::string header = ML_DSA_TOKEN.substr(0U, ML_DSA_HEADER_LENGTH);
+  const std::string rest   = ML_DSA_TOKEN.substr(ML_DSA_HEADER_LENGTH);
+
+  EXPECT_EQ(parse_and_verify_ml_dsa(header + "A" + rest), TWDIW_ERROR_DECODING);
+  EXPECT_EQ(parse_and_verify_ml_dsa(ML_DSA_TOKEN + "A"), TWDIW_ERROR_DECODING);
+  EXPECT_EQ(parse_and_verify_ml_dsa(ML_DSA_TOKEN + "="), TWDIW_ERROR_DECODING);
+
+  for (const size_t position: { ML_DSA_HEADER_LENGTH - 1U, ML_DSA_SIGNING_INPUT_LENGTH - 1U, ML_DSA_SIGNING_INPUT_LENGTH + 1U, ML_DSA_TOKEN.size() - 1U })
+  {
+    std::string text = ML_DSA_TOKEN;
+
+    text[position] = '~';
+
+    const std::vector<uint8_t> key  = ml_dsa_key();
+    const twdiw_jws_t          view = ml_dsa_view_over(text);
+
+    EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(&view, key.data(), key.size()), TWDIW_ERROR_DECODING) << "position " << position;
+  }
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, checksTheHeaderBeforeThePayloadAndTheSignature)
+{
+  const std::string valid = ML_DSA_TOKEN.substr(0U, ML_DSA_HEADER_LENGTH);
+
+  EXPECT_EQ(parse_and_verify_ml_dsa(RFC_HEADER + ".A.A"), TWDIW_ERROR_UNSUPPORTED);
+  EXPECT_EQ(parse_and_verify_ml_dsa(valid + ".A.A"), TWDIW_ERROR_DECODING);
+  EXPECT_EQ(parse_and_verify_ml_dsa(valid + ".QQ.A"), TWDIW_ERROR_INVALID_SIGNATURE);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, rejectsAnotherKey)
+{
+  std::vector<uint8_t> key = ml_dsa_key();
+  twdiw_jws_t          jws = {};
+
+  ASSERT_EQ(parse(ML_DSA_TOKEN, jws), TWDIW_SUCCESS);
+
+  key.back() ^= 1U;
+
+  EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(&jws, key.data(), key.size()), TWDIW_ERROR_INVALID_SIGNATURE);
+
+  key.assign(TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE, 0U);
+
+  EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(&jws, key.data(), key.size()), TWDIW_ERROR_INVALID_SIGNATURE);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, returnsErrorIfKeySizeIsWrong)
+{
+  std::vector<uint8_t> key   = ml_dsa_key();
+  twdiw_jws_t          jws   = {};
+  twdiw_jws_t          es256 = {};
+
+  key.push_back(0U);
+
+  ASSERT_EQ(parse(ML_DSA_TOKEN, jws), TWDIW_SUCCESS);
+  ASSERT_EQ(parse(RFC_TOKEN, es256), TWDIW_SUCCESS);
+
+  for (const size_t size: { size_t { 0U }, size_t { TWDIW_ES256_PUBLIC_KEY_SIZE }, size_t { TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE - 1U }, size_t { TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE + 1U } })
+  {
+    EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(&jws, key.data(), size), TWDIW_ERROR_INVALID_ARGUMENT) << size;
+    EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(&es256, key.data(), size), TWDIW_ERROR_INVALID_ARGUMENT) << size;
+  }
+
+  EXPECT_EQ(twdiw_jws_verify_es256(&jws, key.data(), TWDIW_ML_DSA_65_PUBLIC_KEY_SIZE), TWDIW_ERROR_INVALID_ARGUMENT);
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, returnsErrorIfViewWasNotParsed)
+{
+  const std::vector<uint8_t> key = ml_dsa_key();
+
+  for (const twdiw_jws_t& view: unparsed_views())
+  {
+    EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(&view, key.data(), key.size()), TWDIW_ERROR_INVALID_ARGUMENT);
+  }
+}
+
+TEST(twdiw_jws_verify_ml_dsa_65, returnsErrorIfGivenNull)
+{
+  const std::vector<uint8_t> key   = ml_dsa_key();
+  twdiw_jws_t                jws   = {};
+  twdiw_jws_t                es256 = {};
+
+  ASSERT_EQ(parse(ML_DSA_TOKEN, jws), TWDIW_SUCCESS);
+  ASSERT_EQ(parse(RFC_TOKEN, es256), TWDIW_SUCCESS);
+
+  EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(nullptr, key.data(), key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(&jws, nullptr, key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+  EXPECT_EQ(twdiw_jws_verify_ml_dsa_65(&es256, nullptr, key.size()), TWDIW_ERROR_POINTER_IS_NULL);
+}
+
+#endif /* TWDIW_ML_DSA_ENABLED */

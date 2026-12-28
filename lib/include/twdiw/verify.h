@@ -186,7 +186,7 @@ extern "C" {
  *          \ref twdiw_es256_verify for the measurement method and its limits. A credential with
  *          an ML-DSA-65 issuer needs more, most of it in \ref twdiw_jws_verify_ml_dsa_65. It was
  *          measured at 17.8 to 18.1 KB with optimization and about 18.8 KB without. A
- *          credential signed with ES256 needs none of that extra stack, with or without the
+ *          credential signed with ES256 needs practically the same stack with or without the
  *          option.
  *
  * \warning Not checked: three checks need the network and are left to the caller.

@@ -140,6 +140,10 @@ flowchart TB
 | Formats | `twdiw/sdjwt/`, `twdiw/jose/`, `twdiw/did/`, `twdiw/json/` | Strict parsers, each with a fuzzer; the splitters have CBMC proofs. |
 | Primitives | `twdiw/crypto/`, `twdiw/encoding/` | Cryptography from HACL\*; inflate from zlib's puff. Both vendored unmodified. |
 
+The CMake option `TWDIW_ML_DSA_ENABLED`, off by default, adds an experimental check of issuer signatures made with
+ML-DSA-65. It adds functions to the JWS, JWK and `did:key` formats and one primitive, `twdiw/crypto/ml_dsa_65.h`,
+whose cryptography comes from mldsa-native. The bindings do not have it. See [post-quantum.md](post-quantum.md).
+
 ## Design rules
 
 | Rule | Why |

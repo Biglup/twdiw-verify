@@ -296,7 +296,9 @@ TWDIW_EXPORT size_t twdiw_simple_credential_get_json_size(size_t length);
  *          describes, about 0.3 KB deeper. Including the functions it calls, the function was
  *          measured with a wallet credential at 5.9 to 7.8 KB with optimization and about
  *          9.3 KB without. See \ref twdiw_es256_verify for the measurement method and its
- *          limits.
+ *          limits. In a library built with the CMake option \c TWDIW_ML_DSA_ENABLED, a
+ *          credential of an ML-DSA-65 issuer needs more: see the larger figures of
+ *          \ref twdiw_credential_verify.
  *
  * \warning \p work must not be read-only memory, must not be shared with another thread that
  *          uses it during the call, and must not overlap \p text or \p json.
@@ -449,7 +451,10 @@ TWDIW_EXPORT size_t twdiw_simple_presentation_get_json_size(size_t length);
  *          \ref twdiw_presentation_verify describes, 0.4 to 0.6 KB deeper. Including the
  *          functions it calls, the function was measured with a wallet presentation of one
  *          credential at 6.7 to 8.6 KB with optimization and about 10.3 KB without. See
- *          \ref twdiw_es256_verify for the measurement method and its limits.
+ *          \ref twdiw_es256_verify for the measurement method and its limits. In a library
+ *          built with the CMake option \c TWDIW_ML_DSA_ENABLED, a presentation with a
+ *          credential of an ML-DSA-65 issuer needs more: see the larger figures of
+ *          \ref twdiw_presentation_verify.
  *
  * \warning Skipping a check must be a deliberate choice, see \ref twdiw_presentation_verify.
  *

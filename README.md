@@ -268,6 +268,22 @@ Console.WriteLine(presentation is null
 
 [examples/](examples/README.md) 提供 Python 與 TypeScript 的小型驗證端服務：顯示 QR Code、接收皮夾送來的憑證出示、以綁定驗證，並將結果存入 SQLite。CI 中以模擬皮夾對兩者執行 22 個端對端情境。
 
+## 實驗性功能：後量子數位簽章
+
+C 函式庫另有一個預設關閉的編譯選項，可驗證發行端使用後量子密碼學演算法 ML-DSA-65（FIPS 204）簽章的憑證，格式依照 RFC 9964：
+
+```bash
+cmake -S . -B build -DTWDIW_ML_DSA_ENABLED=ON
+```
+
+- **數位憑證皮夾並不發行這種憑證**，其憑證一律以 ES256 簽章。此功能僅以自行產生的測試憑證測試過。
+- 這是獨立開發的實驗，與數位發展部沒有隸屬關係，也未獲其認可。
+- 只涵蓋發行端簽章。持有人金鑰、憑證出示的簽章與狀態清單仍為 ES256，各程式語言綁定也不含此功能。
+- 啟用此選項並不會讓既有的 ES256 憑證變得安全：只要驗證端仍信任發行端的 ES256 識別碼，擁有足夠強大的量子電腦的攻擊者就能偽造該發行端的憑證。
+- ML-DSA 的程式碼取自 [mldsa-native](https://github.com/pq-code-package/mldsa-native)，其 C 程式碼的證明範圍不同於 HACL\*：不包含運算結果的正確性。
+
+支援範圍、演算法的選定方式，以及憑證大小、堆疊用量與驗證時間的實測數據：[docs/post-quantum.md](docs/post-quantum.md)（英文）。
+
 ## 狀態
 
 | | |
@@ -288,6 +304,7 @@ Console.WriteLine(presentation is null
 | [docs/platform.md](docs/platform.md) | 連結時所需符號、執行緒、堆疊用量與已測試平台 |
 | [docs/command-line.md](docs/command-line.md) | `twdiw-verify-cli` 命令列工具 |
 | [docs/credential-format.md](docs/credential-format.md) | 憑證、憑證出示與狀態清單的資料格式 |
+| [docs/post-quantum.md](docs/post-quantum.md) | 實驗性功能：驗證發行端的 ML-DSA-65 簽章 |
 | [docs/testing-with-the-sandbox.md](docs/testing-with-the-sandbox.md) | 以沙盒的實際憑證測試函式庫 |
 | API 參考文件 | 執行 `doxygen docs/Doxyfile`，產出位於 `build/docs/html` |
 

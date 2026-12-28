@@ -24,6 +24,10 @@
 
 #include "fixtures/credentials.h"
 
+#ifdef TWDIW_ML_DSA_ENABLED
+#include "fixtures/ml_dsa_credentials.h"
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -49,6 +53,34 @@
  */
 #define PRESENTATION_FIXTURE_COUNT (sizeof(PRESENTATION_FIXTURES) / sizeof(PRESENTATION_FIXTURES[0]))
 
+#ifdef TWDIW_ML_DSA_ENABLED
+
+/**
+ * \brief Number of credential fixtures of ML-DSA-65 issuers.
+ */
+#define ML_DSA_CREDENTIAL_FIXTURE_COUNT (sizeof(ML_DSA_CREDENTIAL_FIXTURES) / sizeof(ML_DSA_CREDENTIAL_FIXTURES[0]))
+
+/**
+ * \brief Number of presentation fixtures with credentials of ML-DSA-65 issuers.
+ */
+#define ML_DSA_PRESENTATION_FIXTURE_COUNT (sizeof(ML_DSA_PRESENTATION_FIXTURES) / sizeof(ML_DSA_PRESENTATION_FIXTURES[0]))
+
+#else
+
+/**
+ * \brief Number of credential fixtures of ML-DSA-65 issuers: none, since the library refuses
+ *        them all.
+ */
+#define ML_DSA_CREDENTIAL_FIXTURE_COUNT   0U
+
+/**
+ * \brief Number of presentation fixtures with credentials of ML-DSA-65 issuers: none, for the
+ *        same reason.
+ */
+#define ML_DSA_PRESENTATION_FIXTURE_COUNT 0U
+
+#endif /* TWDIW_ML_DSA_ENABLED */
+
 /* TYPES *********************************************************************/
 
 /**
@@ -71,6 +103,28 @@ typedef struct
      */
     size_t position;
 } input_t;
+
+/**
+ * \brief A signed fixture the input varies.
+ */
+typedef struct
+{
+    /**
+     * \brief The credential or the presentation.
+     */
+    const char* text;
+
+    /**
+     * \brief Expected result at the time of the fixtures.
+     */
+    twdiw_error_t expected;
+
+    /**
+     * \brief Whether the fixture is the first one of its table, which is valid and has the
+     *        validity period of the fixtures.
+     */
+    bool is_first;
+} fixture_t;
 
 /**
  * \brief The sizes of the arrays of a workspace.
@@ -599,6 +653,72 @@ make_recipe(input_t* input, const char* fixture, const sizes_t* enough, recipe_t
 }
 
 /**
+ * \brief Takes a credential fixture from the input.
+ *
+ * \param[in,out] input The input.
+ *
+ * \return The fixture: one of the ES256 issuers or, when the library verifies ML-DSA-65, one of
+ *         those issuers.
+ */
+static fixture_t
+take_credential_fixture(input_t* input)
+{
+  const size_t index   = (size_t)take(input) % (CREDENTIAL_FIXTURE_COUNT + ML_DSA_CREDENTIAL_FIXTURE_COUNT);
+  fixture_t    fixture = { NULL, TWDIW_SUCCESS, false };
+
+  if (index < CREDENTIAL_FIXTURE_COUNT)
+  {
+    fixture.text     = CREDENTIAL_FIXTURES[index].text;
+    fixture.expected = CREDENTIAL_FIXTURES[index].expected;
+    fixture.is_first = index == 0U;
+  }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+  if (index >= CREDENTIAL_FIXTURE_COUNT)
+  {
+    fixture.text     = ML_DSA_CREDENTIAL_FIXTURES[index - CREDENTIAL_FIXTURE_COUNT].text;
+    fixture.expected = ML_DSA_CREDENTIAL_FIXTURES[index - CREDENTIAL_FIXTURE_COUNT].expected;
+    fixture.is_first = index == CREDENTIAL_FIXTURE_COUNT;
+  }
+#endif /* TWDIW_ML_DSA_ENABLED */
+
+  return fixture;
+}
+
+/**
+ * \brief Takes a presentation fixture from the input.
+ *
+ * \param[in,out] input The input.
+ *
+ * \return The fixture: one with credentials of ES256 issuers or, when the library verifies
+ *         ML-DSA-65, one with credentials of those issuers.
+ */
+static fixture_t
+take_presentation_fixture(input_t* input)
+{
+  const size_t index   = (size_t)take(input) % (PRESENTATION_FIXTURE_COUNT + ML_DSA_PRESENTATION_FIXTURE_COUNT);
+  fixture_t    fixture = { NULL, TWDIW_SUCCESS, false };
+
+  if (index < PRESENTATION_FIXTURE_COUNT)
+  {
+    fixture.text     = PRESENTATION_FIXTURES[index].text;
+    fixture.expected = PRESENTATION_FIXTURES[index].expected;
+    fixture.is_first = index == 0U;
+  }
+
+#ifdef TWDIW_ML_DSA_ENABLED
+  if (index >= PRESENTATION_FIXTURE_COUNT)
+  {
+    fixture.text     = ML_DSA_PRESENTATION_FIXTURES[index - PRESENTATION_FIXTURE_COUNT].text;
+    fixture.expected = ML_DSA_PRESENTATION_FIXTURES[index - PRESENTATION_FIXTURE_COUNT].expected;
+    fixture.is_first = index == PRESENTATION_FIXTURE_COUNT;
+  }
+#endif /* TWDIW_ML_DSA_ENABLED */
+
+  return fixture;
+}
+
+/**
  * \brief Verifies a signed credential fixture the way the input varies it.
  *
  * The library cannot sign, so the fuzzer starts from credentials that were signed when the
@@ -608,22 +728,22 @@ make_recipe(input_t* input, const char* fixture, const sizes_t* enough, recipe_t
  * that the workspace is too small.
  *
  * A fixture that is left intact must give its expected result at the time of the fixtures,
- * and the first fixture, which is valid, must be accepted exactly inside its validity period.
- * A fixture with a changed character must never be accepted: every character of a credential
- * is covered by the signature of the issuer or by a digest that signature covers.
+ * and the first fixture of a table, which is valid, must be accepted exactly inside its
+ * validity period. A fixture with a changed character must never be accepted: every character
+ * of a credential is covered by the signature of the issuer or by a digest that signature
+ * covers.
  *
  * \param[in,out] input The input.
  */
 static void
 run_credential_fixture(input_t* input)
 {
-  const size_t                index   = (size_t)take(input) % CREDENTIAL_FIXTURE_COUNT;
-  const credential_fixture_t* fixture = &CREDENTIAL_FIXTURES[index];
-  const size_t                length  = strlen(fixture->text);
-  const sizes_t               enough  = { TWDIW_CREDENTIAL_MAX_TEXT_SIZE(length), 256U, 8U, 0U };
-  recipe_t                    recipe;
+  const fixture_t fixture = take_credential_fixture(input);
+  const size_t    length  = strlen(fixture.text);
+  const sizes_t   enough  = { TWDIW_CREDENTIAL_MAX_TEXT_SIZE(length), 256U, 8U, 0U };
+  recipe_t        recipe;
 
-  make_recipe(input, fixture->text, &enough, &recipe);
+  make_recipe(input, fixture.text, &enough, &recipe);
 
   const twdiw_error_t result = run_credential(recipe.text, recipe.length, recipe.now, recipe.clock_skew, &recipe.enough);
 
@@ -633,15 +753,15 @@ run_credential_fixture(input_t* input)
   }
   else if ((recipe.now == FIXTURE_NOW) && (recipe.clock_skew == 0U))
   {
-    require(result == fixture->expected);
+    require(result == fixture.expected);
   }
-  else if (index == 0U)
+  else if (fixture.is_first)
   {
     require(result == expected_at(recipe.now, FIXTURE_NOT_BEFORE, FIXTURE_EXPIRES_AT, recipe.clock_skew));
   }
   else
   {
-    require(is_result_of_time(result, fixture->expected));
+    require(is_result_of_time(result, fixture.expected));
   }
 
   const twdiw_error_t limited = run_credential(recipe.text, recipe.length, recipe.now, recipe.clock_skew, &recipe.chosen);
@@ -685,28 +805,27 @@ take_expected(input_t* input, const bool is_changed, const char* value, bool* is
  *
  * It works like \ref run_credential_fixture, with the request on top: one more byte chooses
  * whether the verifier expects another audience or another nonce than the fixtures carry, and
- * whether it skips either check. The first fixture, which is valid, must be accepted exactly
- * when the time is inside its validity period and the audience and the nonce are the expected
- * ones or their checks are skipped, and must be refused with the code of the first of those
- * that does not hold.
+ * whether it skips either check. The first fixture of a table, which is valid, must be accepted
+ * exactly when the time is inside its validity period and the audience and the nonce are the
+ * expected ones or their checks are skipped, and must be refused with the code of the first of
+ * those that does not hold.
  *
  * \param[in,out] input The input.
  */
 static void
 run_presentation_fixture(input_t* input)
 {
-  const size_t                  index            = (size_t)take(input) % PRESENTATION_FIXTURE_COUNT;
-  const presentation_fixture_t* fixture          = &PRESENTATION_FIXTURES[index];
-  const size_t                  length           = strlen(fixture->text);
-  const uint8_t                 request          = take(input);
-  bool                          is_same_audience = true;
-  bool                          is_same_nonce    = true;
-  twdiw_presentation_options_t  options;
-  recipe_t                      recipe;
+  const fixture_t              fixture          = take_presentation_fixture(input);
+  const size_t                 length           = strlen(fixture.text);
+  const uint8_t                request          = take(input);
+  bool                         is_same_audience = true;
+  bool                         is_same_nonce    = true;
+  twdiw_presentation_options_t options;
+  recipe_t                     recipe;
 
   const sizes_t enough = { TWDIW_PRESENTATION_MAX_TEXT_SIZE(length), 512U, 16U, CREDENTIAL_CAPACITY };
 
-  make_recipe(input, fixture->text, &enough, &recipe);
+  make_recipe(input, fixture.text, &enough, &recipe);
 
   char* audience = take_expected(input, (request & 1U) != 0U, FIXTURE_AUDIENCE, &is_same_audience);
   char* nonce    = take_expected(input, (request & 2U) != 0U, FIXTURE_NONCE, &is_same_nonce);
@@ -730,9 +849,9 @@ run_presentation_fixture(input_t* input)
   }
   else if ((recipe.now == FIXTURE_NOW) && (recipe.clock_skew == 0U) && is_default_request)
   {
-    require(result == fixture->expected);
+    require(result == fixture.expected);
   }
-  else if (index == 0U)
+  else if (fixture.is_first)
   {
     twdiw_error_t expected =
       expected_at(recipe.now, FIXTURE_PRESENTATION_NOT_BEFORE, FIXTURE_PRESENTATION_EXPIRES_AT, recipe.clock_skew);
@@ -751,10 +870,10 @@ run_presentation_fixture(input_t* input)
   }
   else
   {
-    require((result != TWDIW_SUCCESS) || (fixture->expected != TWDIW_ERROR_INVALID_SIGNATURE));
-    require((result != TWDIW_SUCCESS) || (fixture->expected != TWDIW_ERROR_HOLDER_MISMATCH));
-    require((result != TWDIW_SUCCESS) || (fixture->expected != TWDIW_ERROR_DECODING));
-    require((result != TWDIW_SUCCESS) || (fixture->expected != TWDIW_ERROR_UNSUPPORTED));
+    require((result != TWDIW_SUCCESS) || (fixture.expected != TWDIW_ERROR_INVALID_SIGNATURE));
+    require((result != TWDIW_SUCCESS) || (fixture.expected != TWDIW_ERROR_HOLDER_MISMATCH));
+    require((result != TWDIW_SUCCESS) || (fixture.expected != TWDIW_ERROR_DECODING));
+    require((result != TWDIW_SUCCESS) || (fixture.expected != TWDIW_ERROR_UNSUPPORTED));
   }
 
   const twdiw_error_t limited = run_presentation(recipe.text, recipe.length, recipe.now, &options, &recipe.chosen);

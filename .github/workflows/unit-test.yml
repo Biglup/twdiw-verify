@@ -19,6 +19,8 @@ jobs:
         compiler:
           - { cc: gcc, cxx: g++ }
           - { cc: clang, cxx: clang++ }
+          - { cc: gcc, cxx: g++, options: -DTWDIW_ML_DSA_ENABLED=ON }
+          - { cc: clang, cxx: clang++, options: -DTWDIW_ML_DSA_ENABLED=ON }
     steps:
       - name: Install Dependencies
         run: |
@@ -35,7 +37,8 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON -DSANITIZERS_ENABLED=ON \
                 -DCLANG_TIDY_ENABLED=ON -DTOOLS_ENABLED=ON \
-                -DCMAKE_C_COMPILER=${{ matrix.compiler.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler.cxx }}
+                -DCMAKE_C_COMPILER=${{ matrix.compiler.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler.cxx }} \
+                ${{ matrix.compiler.options }}
           cmake --build build
 
       - name: Run Unit Tests And Command Line Tool Tests
@@ -52,6 +55,9 @@ jobs:
           - { os: macos-15, cc: clang, cxx: clang++ }
           - { os: macos-15-intel, cc: clang, cxx: clang++ }
           - { os: windows-2022, cc: cl, cxx: cl }
+          - { os: ubuntu-22.04-arm, cc: gcc, cxx: g++, options: -DTWDIW_ML_DSA_ENABLED=ON }
+          - { os: macos-15, cc: clang, cxx: clang++, options: -DTWDIW_ML_DSA_ENABLED=ON }
+          - { os: windows-2022, cc: cl, cxx: cl, options: -DTWDIW_ML_DSA_ENABLED=ON }
     steps:
       - name: Install Dependencies On Linux
         if: runner.os == 'Linux'
@@ -93,7 +99,7 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING_ENABLED=ON -DSANITIZERS_ENABLED=${TWDIW_SANITIZERS:-OFF} \
                 -DTOOLS_ENABLED=ON -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
-                ${TWDIW_CMAKE_OPTIONS:-}
+                ${TWDIW_CMAKE_OPTIONS:-} ${{ matrix.options }}
           cmake --build build --config Debug
 
       - name: Run Unit Tests And Command Line Tool Tests

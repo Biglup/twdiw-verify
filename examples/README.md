@@ -1,6 +1,6 @@
 # Examples
 
-Each folder here is the same small verifier service, written with one language binding of the library. It
+The examples are the same small verifier service, each written with one language binding of the library. It
 shows a link and a QR code, receives the presentation a wallet sends in answer, verifies it with the binding
 and stores the result in a SQLite database the service owns.
 
@@ -13,6 +13,9 @@ There is no example for the Rust binding yet.
 
 [SPEC.md](SPEC.md) says what every example does: the paths, the answers, the tables of the database and the
 limits. The examples differ in language only.
+
+[pq-demo](pq-demo) is something else: a [demonstration](#the-post-quantum-demonstration) of an issuer that signs
+with ML-DSA-65. It is not one of the examples this page and SPEC.md describe.
 
 ## What they are and are not
 
@@ -91,6 +94,16 @@ python e2e/run.py --cli build/tools/twdiw-verify-cli -- node examples/typescript
 
 The command after `--` starts the example. The driver adds the options of the specification to it, prints
 one line for each scenario and exits with 0 when all of them passed.
+
+## The post-quantum demonstration
+
+[pq-demo](pq-demo/README.md) plays an issuer, a wallet and a verifier in one Python process and compares an
+ES256 issuer with an ML-DSA-65 one. It is not a service: it opens no port, has no database and ends with a
+report. It does not follow [SPEC.md](SPEC.md), and the end to end test does not cover it. It has unit tests of
+its own.
+
+It uses the command line tool of the C library, built with the experimental
+[ML-DSA-65 option](../docs/post-quantum.md), because the bindings do not support that algorithm.
 
 ## What was run
 

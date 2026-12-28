@@ -89,6 +89,10 @@ ML-DSA is designed to resist that attack.
   attacker who computes its private key and has the credential can present it as the holder.
 - **Status lists are not protected.** They are signed with ES256.
 
+[examples/pq-demo](../examples/pq-demo/README.md) shows what the trust list and a P-256 holder key mean for an
+attack, with a simulated issuer, wallet and verifier. Its README lists what would have to change in the wallet
+app, issuers, verifiers and the trust registry.
+
 ## Cost
 
 The figures compare the first ES256 credential and presentation of the unit test fixtures with the same ones

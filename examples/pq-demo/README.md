@@ -103,7 +103,6 @@ python -m unittest discover -s examples/pq-demo/tests
 
 | Function | What it does | Change |
 |----------|--------------|--------|
-| `applyVCKx` in `openid_vc_vp.dart` | Returns the credential the issuer sent, to be stored, without checking its signature. | None found |
 | `generateVPKx` in `openid_vc_vp.dart` | Signs the presentation with ES256 and the key of the phone, without looking at the algorithm of the issuer. | None found |
 | `verifyVC` and `verifyVCOffline` in `openid_vc_vp.dart` | Check the issuer signature with the key the trust registry gives, through the two functions below. | Choose the algorithm by the type of the key |
 | `convertJwkToECPublicKey` in `did_key_gen.dart`, `verifyJwt` in `utils/utils.dart` | Read a P-256 key and verify with it. | Add the same for ML-DSA-65 |

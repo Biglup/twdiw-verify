@@ -24,8 +24,7 @@ keeps its key in the phone, and it gets and gives texts in one process, with no 
 What it does with the signature of an issuer follows the published source of the app,
 https://github.com/moda-gov-tw/TWDIW-official-app at commit ec02482, folder APP/APPSDK/lib:
 
-- applyVCKx in openid_vc_vp.dart returns the credential the issuer sent without checking its signature.
-- generateVPKx in the same file puts credentials in a presentation signed with ES256 by the key
+- generateVPKx in openid_vc_vp.dart puts credentials in a presentation signed with ES256 by the key
   of the phone, without looking at the algorithm of their issuers.
 - verifyVC and verifyVCOffline in the same file check the signature of the issuer with the key the
   trust registry gives for it. convertJwkToECPublicKey in did_key_gen.dart reads that key and takes
@@ -218,7 +217,7 @@ class Wallet:
         return jose.sign_es256(self.private_key, message)
 
     def store(self, credential: str) -> None:
-        """Stores a credential as it was received. The check of its signature does not decide whether it is stored.
+        """Stores a credential as it was received.
 
         Args:
             credential: The credential as the issuer sent it.

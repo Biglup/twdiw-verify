@@ -83,12 +83,10 @@ TEXTS = {
         "exchange.title": "1. The same exchange with both issuers",
         "exchange.intro": (
             "A credential goes from the issuer to the wallet, and from the wallet to the verifier.\n"
-            "The wallet stores the credential whatever the check of its signature says, as the published app does.\n"
             "The two cases differ only in the algorithm of the issuer."
         ),
         "exchange.note": (
-            "The functions of the published app that store and present a credential do not look at the algorithm of "
-            "its issuer. Its check of the issuer signature handles P-256 only and cannot accept an ML-DSA-65 "
+            "The check of the issuer signature in the published app handles P-256 only and cannot accept an ML-DSA-65 "
             "signature until the app learns that algorithm. The Android app runs that check again before it presents "
             "a credential, so the app has to be updated before it can be relied on to present the new one.\n"
             "The trust registry of the ministry would have to list the new identifier too, because the app marks a "
@@ -207,12 +205,10 @@ TEXTS = {
         "exchange.title": "1. 兩種發行端，同一套流程",
         "exchange.intro": (
             "憑證由發行端交給皮夾，再由皮夾出示給驗證端。\n"
-            "無論簽章檢查結果為何，皮夾都會儲存憑證，與公開版 App 的作法相同。\n"
             "兩種情況只差在發行端使用的演算法。"
         ),
         "exchange.note": (
-            "依公開的原始碼，官方 App 儲存與出示憑證的功能不會檢查發行端使用的演算法；"
-            "但檢查發行端簽章的功能只支援 P-256，在 App 支援 ML-DSA-65 之前，新的憑證無法通過這項檢查。"
+            "依公開的原始碼，官方 App 檢查發行端簽章的功能只支援 P-256，在 App 支援 ML-DSA-65 之前，新的憑證無法通過這項檢查。"
             "Android 版在出示憑證前會再次檢查發行端簽章，因此必須先更新 App，才能確保新的憑證可以出示。\n"
             "數位發展部的信任清單也必須納入新的識別碼，因為 App 會將清單外發行端的憑證標示為無效。\n"
             "以上是閱讀 App 原始碼（moda-gov-tw/TWDIW-official-app，commit ec02482）所得，"
